@@ -17,6 +17,7 @@ import os
 import pathlib
 import subprocess
 import sys
+import tempfile
 import time
 from typing import Any
 
@@ -145,6 +146,59 @@ def _verificar_outputs_novos(spec: dict[str, Any], cwd: pathlib.Path) -> None:
             raise ProofError(f"output deve estar ausente antes da prova: {item}")
 
 
+def _verificar_destino_recibo(
+    destino: pathlib.Path,
+    protegidos: list[pathlib.Path],
+    esperado: pathlib.Path | None = None,
+) -> pathlib.Path:
+    """Checa identidade e caminho antes e depois da execução isolada."""
+    try:
+        resolvido = destino.resolve()
+        if destino.is_symlink() or (esperado is not None and resolvido != esperado):
+            raise ProofError("destino do recibo mudou ou e link simbolico")
+        for protegido in protegidos:
+            if resolvido == protegido.resolve() or (
+                destino.exists() and protegido.exists() and destino.samefile(protegido)
+            ):
+                raise ProofError("recibo nao pode substituir spec, input ou output")
+    except (OSError, RuntimeError) as exc:
+        raise ProofError("falha ao verificar destino do recibo") from exc
+    return resolvido
+
+
+def _gravar_recibo_atomico(
+    destino: pathlib.Path,
+    protegidos: list[pathlib.Path],
+    esperado: pathlib.Path,
+    recibo: dict[str, Any],
+) -> None:
+    """Troca o nome, nunca escreve no inode existente (inclusive hardlink)."""
+    temporario: pathlib.Path | None = None
+    try:
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        _verificar_destino_recibo(destino, protegidos, esperado)
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=destino.parent,
+            prefix=".proof-receipt-", delete=False,
+        ) as arquivo:
+            temporario = pathlib.Path(arquivo.name)
+            arquivo.write(json.dumps(recibo, ensure_ascii=False, indent=2) + "\n")
+            arquivo.flush()
+            os.fsync(arquivo.fileno())
+        # Revalida após o comando e imediatamente antes da troca de nome.
+        _verificar_destino_recibo(destino, protegidos, esperado)
+        os.replace(temporario, destino)
+        temporario = None
+    except OSError as exc:
+        raise ProofError("falha ao gravar recibo atomicamente") from exc
+    finally:
+        if temporario is not None:
+            try:
+                temporario.unlink(missing_ok=True)
+            except OSError as exc:
+                raise ProofError("falha ao limpar recibo temporario") from exc
+
+
 def _calcular_token(spec_sha: str, spec: dict[str, Any], input_hashes: dict[str, str | None]) -> str:
     payload = {
         "spec_sha256": spec_sha,
@@ -199,17 +253,13 @@ def run_spec(
         raise ProofError("token de aprovação inválido ou desatualizado")
 
     _verificar_outputs_novos(spec, cwd)
-    if receipt_path is not None:
-        destino_recibo = pathlib.Path(receipt_path)
-        protegidos = [sp, *(
-            _resolver_arquivo(nome, cwd) for nome in spec["inputs"] + spec["outputs"]
-        )]
-        for protegido in protegidos:
-            if destino_recibo.resolve() == protegido.resolve() or (
-                destino_recibo.exists() and protegido.exists()
-                and destino_recibo.samefile(protegido)
-            ):
-                raise ProofError("recibo nao pode substituir spec, input ou output")
+    destino_recibo = pathlib.Path(receipt_path).absolute() if receipt_path is not None else None
+    protegidos = [sp, *(
+        _resolver_arquivo(nome, cwd) for nome in spec["inputs"] + spec["outputs"]
+    )]
+    destino_resolvido = (
+        _verificar_destino_recibo(destino_recibo, protegidos) if destino_recibo is not None else None
+    )
 
     env = {k: os.environ[k] for k in _SAFE_ENV_KEYS if k in os.environ}
     for k in spec["env_allow"]:
@@ -238,6 +288,11 @@ def run_spec(
     except OSError as exc:
         raise ProofError(f"falha ao executar comando: {exc.__class__.__name__}") from exc
     duracao = round(time.monotonic() - inicio, 4)
+
+    # O comando pode ter criado um alias para um arquivo protegido: nunca
+    # grave um recibo antes de revalidar os nomes e identidades resultantes.
+    if destino_recibo is not None:
+        _verificar_destino_recibo(destino_recibo, protegidos, destino_resolvido)
 
     try:
         spec_sha_pos = _sha256_bytes(sp.read_bytes()) if sp.is_file() else None
@@ -282,10 +337,8 @@ def run_spec(
         "stderr_sha256": stderr_sha,
         "timestamp_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
     }
-    if receipt_path is not None:
-        rp = pathlib.Path(receipt_path)
-        rp.parent.mkdir(parents=True, exist_ok=True)
-        rp.write_text(json.dumps(recibo, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if destino_recibo is not None and destino_resolvido is not None:
+        _gravar_recibo_atomico(destino_recibo, protegidos, destino_resolvido, recibo)
     return recibo
 
 

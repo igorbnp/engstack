@@ -1,9 +1,11 @@
 """Prova de frescor: asserções antes, durante e depois do comando."""
 import json
+import os
 import pathlib
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from ferramentas.qualidade import proof_run
 
@@ -105,3 +107,76 @@ class TestOutputsNovos(unittest.TestCase):
                     proof_run.run_spec(self.spec, ins["token"], nome)
                 self.assertEqual(nome.read_bytes() if nome.exists() else None, before)
             self.assertFalse(self.saida.exists())
+
+    def _exigir_hardlink(self):
+        alvo = self.base / "capability.txt"
+        alias = self.base / "capability-link.txt"
+        alvo.write_bytes(b"fixture")
+        try:
+            os.link(alvo, alias)
+        except (OSError, NotImplementedError):
+            self.skipTest("hardlinks indisponiveis neste destino")
+        alias.unlink()
+        alvo.unlink()
+
+    def test_colisao_criada_pelo_comando_preserva_arquivo_protegido(self):
+        self._exigir_hardlink()
+        for protegido in ("out.txt", "spec.json", "gerar.py"):
+            with self.subTest(protegido=protegido):
+                self.escrever()
+                script = self.base / "gerar.py"
+                script.write_text(
+                    "from pathlib import Path\nimport os\n"
+                    "Path('out.txt').write_bytes(b'42')\n"
+                    f"os.link({protegido!r}, 'recibo.json')\n",
+                    encoding="utf-8",
+                )
+                spec_bytes, script_bytes = self.spec.read_bytes(), script.read_bytes()
+                try:
+                    with self.assertRaises(proof_run.ProofError):
+                        self.executar()
+                    self.assertEqual(self.saida.read_bytes(), b"42")
+                    self.assertEqual(self.spec.read_bytes(), spec_bytes)
+                    self.assertEqual(script.read_bytes(), script_bytes)
+                    self.assertTrue(self.recibo.samefile(self.base / protegido))
+                finally:
+                    self.recibo.unlink(missing_ok=True)
+                    self.saida.unlink(missing_ok=True)
+
+    def test_recibo_atomico_nao_escreve_em_inode_compartilhado(self):
+        self._exigir_hardlink()
+        self.escrever()
+        alheio = self.base / "alheio.txt"
+        alheio.write_bytes(b"preservar")
+        os.link(alheio, self.recibo)
+        self.assertEqual(self.executar()["status"], "PASS")
+        self.assertEqual(alheio.read_bytes(), b"preservar")
+        self.assertFalse(self.recibo.samefile(alheio))
+        self.assertEqual(proof_run.verify_receipt(self.spec, self.recibo)["status"], "VALID")
+
+    def test_recibo_atomico_erro_preserva_anterior_e_remove_temporario(self):
+        self.escrever()
+        self.recibo.write_bytes(b"anterior")
+        with mock.patch.object(proof_run.os, "replace", side_effect=OSError("fixture")):
+            with self.assertRaises(proof_run.ProofError):
+                self.executar()
+        self.assertEqual(self.recibo.read_bytes(), b"anterior")
+        self.assertEqual(self.saida.read_bytes(), b"42")
+        self.assertEqual({p.name for p in self.base.iterdir()},
+                         {"spec.json", "gerar.py", "out.txt", "recibo.json"})
+
+    def test_colisao_simbolica_criada_pelo_comando(self):
+        capacidade = self.base / "capability-link.txt"
+        try:
+            capacidade.symlink_to(self.base / "capability.txt")
+            capacidade.unlink()
+        except (OSError, NotImplementedError):
+            self.skipTest("links simbolicos indisponiveis neste destino")
+        self.escrever()
+        (self.base / "gerar.py").write_text(
+            "from pathlib import Path\nPath('out.txt').write_bytes(b'42')\n"
+            "Path('recibo.json').symlink_to('out.txt')\n", encoding="utf-8")
+        with self.assertRaises(proof_run.ProofError):
+            self.executar()
+        self.assertEqual(self.saida.read_bytes(), b"42")
+        self.assertTrue(self.recibo.is_symlink())
