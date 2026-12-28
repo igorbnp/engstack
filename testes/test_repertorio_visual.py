@@ -4,6 +4,7 @@ Não é avaliação estética; testes de uso e o piloto estão no próprio labor
 """
 from pathlib import Path
 import hashlib
+import ast
 import json
 import re
 import tempfile
@@ -35,6 +36,11 @@ def verificar_manifesto(pasta: Path, manifesto: str) -> list[str]:
             erros.append(f'evidência ausente ou alterada: {relativo}')
     if not vistos:
         erros.append('manifesto sem evidências')
+    reais = {p.relative_to(pasta) for p in pasta.rglob('*')
+             if (p.is_file() or p.is_symlink()) and p.relative_to(pasta) != Path(manifesto)
+             and '__pycache__' not in p.relative_to(pasta).parts and p.suffix != '.pyc'}
+    if reais - vistos:
+        erros.append('arquivos omitidos no manifesto: '+', '.join(sorted(map(str, reais-vistos))))
     return erros
 
 
@@ -59,7 +65,7 @@ class RepertorioVisualTest(unittest.TestCase):
         self.assertEqual(referencias_usadas, set(refs))
 
     def test_capturas_e_fontes_versionadas(self):
-        for pasta, nome in [('tecnicas', 'SHA256SUMS'), ('laboratorio', 'MANIFEST.sha256')]:
+        for pasta, nome in [('tecnicas', 'SHA256SUMS'), ('laboratorio', 'MANIFEST.sha256'), ('benchmark/ensaio-exploratorio', 'MANIFEST.sha256')]:
             with self.subTest(pasta=pasta):
                 self.assertEqual(verificar_manifesto(ATLAS / pasta, nome), [])
 
@@ -71,10 +77,18 @@ class RepertorioVisualTest(unittest.TestCase):
             linha = f"{hashlib.sha256(b'fixture').hexdigest()}  ./captura.png\n"
             manifesto.write_text(linha, encoding='utf-8')
             self.assertEqual(verificar_manifesto(p, 'manifesto'), [])
+            (p / 'omitido.png').write_bytes(b'outro recurso')
+            self.assertTrue(any('omitidos' in e for e in verificar_manifesto(p, 'manifesto')))
+            (p / 'omitido.png').unlink()
             (p / 'captura.png').write_bytes(b'alterado')
             self.assertIn('evidência ausente ou alterada: captura.png', verificar_manifesto(p, 'manifesto'))
             manifesto.write_text(linha + linha.replace('./captura.png', '../externo.png'), encoding='utf-8')
             self.assertTrue(any('caminho inválido' in erro for erro in verificar_manifesto(p, 'manifesto')))
+
+    def test_sintaxe_padrão_python_311(self):
+        for p in ATLAS.rglob('*.py'):
+            with self.subTest(arquivo=str(p.relative_to(ATLAS))):
+                ast.parse(p.read_text(encoding='utf-8'), filename=str(p.relative_to(ATLAS)), feature_version=(3, 11))
 
     def test_piloto_arquivado_declara_limite(self):
         resumo = json.loads((ATLAS / 'benchmark' / 'pilot-delivery' / 'summary.json').read_text(encoding='utf-8'))

@@ -7,6 +7,8 @@ import assert from 'node:assert/strict'
 const {chromium}=await import(process.env.PLAYWRIGHT_PATH||'playwright-core')
 const root=dirname(dirname(fileURLToPath(import.meta.url)))
 const names=(await readdir(join(root,'prototipos'))).filter(x=>x.endsWith('.html')).sort()
+const expected=['01-inscricao-etapas.html','02-inscricao-ficha.html','03-campo-curvas.html','04-campo-matriz.html','05-margem-leitura.html','06-margem-estudo.html']
+assert.deepEqual(names,expected,'Inventário dos seis protótipos divergiu; não iniciar uma prova vazia')
 const sources=new Map(await Promise.all(names.map(async n=>[n,await readFile(join(root,'prototipos',n),'utf8')])))
 const mutation='<script>window.addEventListener("click",e=>{if(e.target.closest("#confirm,#consult,#save")){e.preventDefault();e.stopImmediatePropagation()}},true)</script>'
 const server=createServer((req,res)=>{
@@ -78,10 +80,18 @@ async function service(p,keyboard,guided,capture){
  if(keyboard){await press(p,'Tab');await activate(p,'#edit')}else await p.locator('#edit').click()
  assert.ok(await p.locator('input[name=slot]').nth(1).isChecked())
  assert.equal(await p.locator('#alias').inputValue(),'Pessoa Teste')
- if(guided){await p.locator('[data-step="1"] [data-next]').click();await p.locator('[data-step="2"] [data-next]').click()}
- await p.locator('#confirm').click()
+ if(keyboard){
+   await focusIs(p,'input[name=slot]');await press(p,'Tab')
+   if(guided){await activate(p,'[data-step="1"] [data-next]');await press(p,'Tab')}
+   await focusIs(p,'#alias');await press(p,'Tab')
+   if(guided){await focusIs(p,'[data-step="2"] [data-back]');await press(p,'Tab');await activate(p,'[data-step="2"] [data-next]');await press(p,'Tab');await focusIs(p,'[data-step="3"] [data-back]');await press(p,'Tab')}
+   await activate(p,'#confirm')
+ }else{
+   if(guided){await p.locator('[data-step="1"] [data-next]').click();await p.locator('[data-step="2"] [data-next]').click()}
+   await p.locator('#confirm').click()
+ }
  effect(await visible(p,'#receipt'),'confirmar após retorno')
- await p.locator('#restart').click()
+ if(keyboard){await focusIs(p,'#done');await press(p,'Tab');await focusIs(p,'#edit');await press(p,'Tab');await activate(p,'#restart')}else await p.locator('#restart').click()
  assert.equal(await p.locator('input[name=slot]:checked').count(),0)
  assert.equal(await p.locator('#alias').inputValue(),'')
 }
@@ -188,6 +198,11 @@ try{
   await runPage(name,{width:250,height:541},1.5,false,'zoom150')
   await runPage(name,{width:375,height:812},1,false,'mutant',true)
  }
+ assert.deepEqual(report.journeys.map(x=>x.name+'/'+x.kind).sort(),expected.flatMap(n=>['desktop','mobile','zoom150'].map(k=>n+'/'+k)).sort(),'Matriz de jornadas incompleta ou duplicada')
+ assert.ok(report.journeys.every(x=>x.result==='PASSOU'&&x.offline===true),'Jornada sem efeito comprovado')
+ assert.deepEqual(report.mutants.map(x=>x.name).sort(),expected,'Matriz de mutantes incompleta')
+ assert.ok(report.mutants.every(x=>x.failedAsExpected),'Mutante não detectado')
+ assert.deepEqual(report.visual.map(x=>x.file).sort(),expected.flatMap(n=>['desktop','mobile','resultado-mobile'].map(k=>n.replace('.html','')+'-'+k+'.png')).sort(),'Matriz de capturas incompleta ou duplicada')
  console.log(JSON.stringify({engine:report.engine,captures:report.visual.length,journeys:report.journeys.length,mutants:report.mutants.length},null,2))
 } catch(e){report.error=String(e?.stack||e);console.error(e);process.exitCode=1}
 finally{await writeFile(join(root,'provas','resultado.json'),JSON.stringify(report,null,2)+'\n');await browser?.close();server.close()}

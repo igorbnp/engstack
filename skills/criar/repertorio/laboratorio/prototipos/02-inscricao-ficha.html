@@ -54,6 +54,6 @@ form.addEventListener('input',()=>{alias.setCustomValidity('');sync()});form.add
 document.querySelectorAll('[data-next]').forEach(b=>b.addEventListener('click',()=>{if(step===1&&!form.querySelector('input[name=slot]:checked')){form.querySelector('input[name=slot]').reportValidity();return}if(step===2&&!validAlias())return;showStep(step+1)}));
 document.querySelectorAll('[data-back]').forEach(b=>b.addEventListener('click',()=>showStep(step-1)));
 form.addEventListener('submit',e=>{e.preventDefault();if(!validAlias())return;sync();form.hidden=true;receipt.hidden=false;document.querySelector('#done').focus()});
-document.querySelector('#edit').addEventListener('click',()=>{receipt.hidden=true;form.hidden=false;if(guided)showStep(1);else form.querySelector('input[name=slot]').focus()});
+document.querySelector('#edit').addEventListener('click',()=>{receipt.hidden=true;form.hidden=false;if(guided)showStep(1);else (form.querySelector('input[name=slot]:checked')||form.querySelector('input[name=slot]')).focus()});
 document.querySelector('#restart').addEventListener('click',()=>{form.reset();alias.setCustomValidity('');sync();receipt.hidden=true;form.hidden=false;if(guided)showStep(1);else form.querySelector('input[name=slot]').focus()});sync();
 </script></body></html>

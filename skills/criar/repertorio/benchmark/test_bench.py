@@ -60,17 +60,89 @@ class Protocol(unittest.TestCase):
         def asset(name,value):
             p=base/"assets"/name;bench.write(p,value)
             return {"path":"assets/"+name,"sha256":bench.sha(p.read_bytes())}
-        receipt=asset("run.json",{"synthetic":True})
+        def gen(v,study):
+            budget=study["budget"]
+            return asset("run-"+v["id"]+".json",{"schema":1,"variant":v["id"],"contract":v["contract"],"model":budget["model"],"effort":budget["effort"],"tools":budget["tools"],"seconds":10,"tokens":20,"environment":"fixture sintética","observation":"apenas schema"})
         task=asset("task.json",{"schema":1,"task":"nova-reserva","criterion":"ação altera estado","state":"FALHOU","elapsed_ms":1000,"errors":1,"observation":"fixture falha","environment":"fixture sintética"})
         study=deepcopy(self.study);study["scope"]="PAIRED_PROTOCOL"
         for r in study["reviewers"]:r["kind"]="human" # only schema exercise
         for v in study["pairs"][0]["variants"]:
-            v["run"]={"seconds":10,"tokens":20,"receipt":receipt}
+            v["run"]={"seconds":10,"tokens":20,"receipt":gen(v,study)}
             v["evidence"].append({"id":"task","kind":"interaction","asset":task})
             v["effect"]={"state":"PASSOU","evidence":["task"]}
         with self.assertRaisesRegex(ValueError,"contradiz"):bench.validate_study(study,base)
         for v in study["pairs"][0]["variants"]:v["effect"]["state"]="FALHOU"
         bench.validate_study(study,base)
+    def test_png_signature_truncation_dimensions_and_crc(self):
+        import shutil, struct, zlib
+        base=Path(self.temp.name)/"images";shutil.copytree(self.root/"assets",base/"assets")
+        good=(base/"assets/split.png").read_bytes()
+        self.assertEqual(bench.png_dimensions(good),(1024,768))
+        def chunk(kind,data):return struct.pack(">I",len(data))+kind+data+struct.pack(">I",zlib.crc32(kind+data)&0xffffffff)
+        wrong=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",200,200,8,0,0,0,0))+chunk(b"IDAT",zlib.compress(b"\0"*201*200))+chunk(b"IEND",b"")
+        self.assertEqual(bench.png_dimensions(wrong),(200,200))
+        for data in [good[:8],good[:-3],good[:29]+b"\0\0\0\0"+good[33:],wrong]:
+            with self.subTest(size=len(data)):
+                p=base/"assets/bad.png";p.write_bytes(data)
+                study=deepcopy(self.study);study["pairs"][0]["variants"][0]["evidence"][0]["asset"]={"path":"assets/bad.png","sha256":bench.sha(data)}
+                with self.assertRaisesRegex(ValueError,"captura PNG"):bench.validate_study(study,base)
+        # Mesmo com manifesto e recibo consistentes entre si, o pacote não
+        # pode apresentar apenas uma assinatura sem pixels como prova de render.
+        packet=deepcopy(self.packet);e=packet["pairs"][0]["sides"]["A"]["evidence"][0]
+        target=self.out/"r1"/e["file"];target.write_bytes(good[:8]);e["sha256"]=bench.sha(good[:8]);review=pilot.sample_review(packet)
+        with self.assertRaisesRegex(ValueError,"captura PNG"):bench.validate_review(packet,review,self.out/"r1")
+
+    def test_receipt_cannot_hide_failed_attempt_and_cohorts_separate(self):
+        import shutil
+        base=Path(self.temp.name)/"cohorts";shutil.copytree(self.root/"assets",base/"assets")
+        def asset(name,value):
+            p=base/"assets"/name;bench.write(p,value);return {"path":"assets/"+name,"sha256":bench.sha(p.read_bytes())}
+        def gen(v,study):
+            budget=study["budget"]
+            return asset("run-"+v["id"]+".json",{"schema":1,"variant":v["id"],"contract":v["contract"],"model":budget["model"],"effort":budget["effort"],"tools":budget["tools"],"seconds":1,"tokens":2,"environment":"fixture sintética","observation":"apenas schema"})
+        def attempt(state):return {"schema":1,"task":"confirmar","criterion":"recibo correto","state":state,"elapsed_ms":1,"errors":0 if state=="PASSOU" else 1,"observation":"fixture","environment":"synthetic"}
+        ok=asset("ok.json",attempt("PASSOU"));bad=asset("bad.json",attempt("FALHOU"))
+        study=deepcopy(self.study);study["scope"]="PAIRED_PROTOCOL"
+        for r in study["reviewers"]:r["kind"]="human"
+        for v in study["pairs"][0]["variants"]:
+            v["run"]={"seconds":1,"tokens":2,"receipt":gen(v,study)}
+            v["evidence"].extend([{"id":"ok","kind":"interaction","asset":ok},{"id":"bad","kind":"interaction","asset":bad}])
+            v["effect"]={"state":"PASSOU","evidence":["ok"]}
+        with self.assertRaisesRegex(ValueError,"todas as tarefas"):bench.validate_study(study,base)
+        for v in study["pairs"][0]["variants"]:v["effect"]={"state":"FALHOU","evidence":["ok","bad"]}
+        bench.validate_study(study,base)
+        output=base/"panel";packets=bench.prepare(study,base,output,42);packet=packets["r1"]
+        review=pilot.sample_review(packet);entry=review["judgments"][0]["dimensions"]["usabilidade"]
+        entry.update(choice="A",reason="só uma tentativa de cada lado",evidence=["A-2","B-2"])
+        with self.assertRaisesRegex(ValueError,"todas as tarefas"):bench.validate_review(packet,review,output/"r1")
+        entry["evidence"]=["A-2","A-3","B-2","B-3"]
+        self.assertTrue(bench.validate_review(packet,review,output/"r1"))
+        study["reviewers"][1]["kind"]="independent-ai"
+        with self.assertRaisesRegex(ValueError,"coortes"):bench.validate_study(study,base)
+
+    def test_generation_receipt_not_content_or_wrong_arm(self):
+        import shutil
+        base=Path(self.temp.name)/"generation";shutil.copytree(self.root/"assets",base/"assets")
+        study=deepcopy(self.study);study["scope"]="PAIRED_PROTOCOL"
+        for r in study["reviewers"]:r["kind"]="human"
+        for v in study["pairs"][0]["variants"]:
+            v["run"]={"seconds":1,"tokens":2,"receipt":study["budget"]["content"]}
+        with self.assertRaises(ValueError):bench.validate_study(study,base)
+        for v in study["pairs"][0]["variants"]:
+            b=study["budget"];p=base/"assets"/("run-"+v["id"]+".json")
+            bench.write(p,{"schema":1,"variant":v["id"],"contract":v["contract"],"model":b["model"],"effort":b["effort"],"tools":b["tools"],"seconds":1,"tokens":2,"environment":"fixture","observation":"schema, não medição"})
+            v["run"]["receipt"]={"path":"assets/"+p.name,"sha256":bench.sha(p.read_bytes())}
+        bench.validate_study(study,base)
+        v,w=study["pairs"][0]["variants"];w["run"]["receipt"]=v["run"]["receipt"]
+        with self.assertRaisesRegex(ValueError,"variante/contrato"):bench.validate_study(study,base)
+
+    def test_identical_render_not_visual_winner(self):
+        study=deepcopy(self.study);v,w=study["pairs"][0]["variants"];w["evidence"]=deepcopy(v["evidence"])
+        output=Path(self.temp.name)/"equal";packets=bench.prepare(study,self.root,output,42)
+        packet=packets["r1"];review=pilot.sample_review(packet);self.assertTrue(bench.validate_review(packet,review,output/"r1"))
+        review["judgments"][0]["dimensions"]["hierarquia"]["choice"]="A"
+        with self.assertRaisesRegex(ValueError,"idênticas"):bench.validate_review(packet,review,output/"r1")
+
     def test_forced_winner_and_quality_seal_are_not_fields(self):
         for field,val in (("winner","A"),("overall_score",10),("quality_seal","PASSOU")):
             r=deepcopy(self.review);r[field]=val

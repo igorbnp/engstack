@@ -6,6 +6,8 @@ import html
 import json
 import random
 import re
+import struct
+import zlib
 from pathlib import Path
 
 DIMS = {
@@ -55,6 +57,47 @@ def asset(root,ref):
     require(p.stat().st_size<=8*1024*1024,"asset excede limite")
     data=p.read_bytes();require(sha(data)==ref["sha256"],"asset divergiu")
     return p,data
+def png_dimensions(data, expected=None):
+    """Validate bounded browser-style PNG data, not image provenance or aesthetics.
+
+    Narrow scope: non-interlaced 8-bit grayscale, RGB or RGBA; other PNG
+    variants can be exported as these formats before preparing a study.
+    """
+    require(data.startswith(b"\x89PNG\r\n\x1a\n"), "captura PNG exigida")
+    offset=8; header=None; idat=[]; end=False
+    while offset+12<=len(data):
+        length,kind=struct.unpack_from(">I4s",data,offset)
+        finish=offset+12+length
+        require(finish<=len(data),"captura PNG truncada")
+        payload=data[offset+8:offset+8+length]
+        crc=struct.unpack_from(">I",data,offset+8+length)[0]
+        require(zlib.crc32(kind+payload)&0xffffffff==crc,"captura PNG CRC inválido")
+        if offset==8:
+            require(kind==b"IHDR" and length==13,"captura PNG sem cabeçalho")
+        if kind==b"IHDR":
+            require(header is None and length==13,"captura PNG cabeçalho inválido")
+            width,height,depth,color,compression,filter_method,interlace=struct.unpack(">IIBBBBB",payload)
+            require(200<=width<=4096 and 200<=height<=4096,"captura PNG dimensões inválidas")
+            require(depth==8 and color in (0,2,6) and compression==filter_method==interlace==0,"captura PNG formato fora do escopo")
+            header=(width,height,{0:1,2:3,6:4}[color])
+            if expected is not None:require((width,height)==tuple(expected),"captura PNG não corresponde ao viewport")
+        elif kind==b"IDAT":
+            require(header is not None,"captura PNG sem cabeçalho")
+            idat.append(payload)
+        elif kind==b"IEND":
+            require(length==0 and finish==len(data),"captura PNG fim inválido")
+            end=True;break
+        offset=finish
+    require(header is not None and idat and end,"captura PNG incompleta")
+    width,height,channels=header; row=width*channels+1; limit=row*height
+    try:
+        dec=zlib.decompressobj(); pixels=dec.decompress(b"".join(idat),limit+1)
+        require(len(pixels)==limit and dec.eof and not dec.unconsumed_tail and not dec.unused_data,"captura PNG dados inválidos")
+    except zlib.error as exc:
+        raise ValueError("captura PNG dados inválidos") from exc
+    require(all(pixels[i] in (0,1,2,3,4) for i in range(0,limit,row)),"captura PNG filtro inválido")
+    return width,height
+
 def interaction_receipt(path):
     """A receipt is declared evidence; this cannot establish observation truth."""
     r=read(path)
@@ -67,6 +110,18 @@ def interaction_receipt(path):
     else:
         integer(r["elapsed_ms"],0);integer(r["errors"],0)
     return r
+
+def generation_receipt(path, variant, run, budget, contract):
+    """Tie the declared generation receipt to its own arm and frozen brief."""
+    require(path.suffix==".json","recibo da geração JSON exigido")
+    r=read(path)
+    exact(r,["schema","variant","contract","model","effort","tools","seconds","tokens","environment","observation"])
+    require(type(r["schema"]) is int and r["schema"]==1,"schema do recibo de geração inválido")
+    require(r["variant"]==variant and r["contract"]==contract,"recibo de geração não corresponde à variante/contrato")
+    for field in ("model","effort","tools"):require(r[field]==budget[field],"recibo de geração não corresponde ao limite comum")
+    for field in ("seconds","tokens"):
+        integer(r[field],1,budget[field]);require(r[field]==run[field],"recibo de geração não corresponde à medição declarada")
+    nonempty(r["environment"]);nonempty(r["observation"])
 
 def validate_study(study,root):
     exact(study,["schema","scope","id","brief","budget","pairs","reviewers"])
@@ -93,7 +148,8 @@ def validate_study(study,root):
             if study["scope"]=="MECHANISM_ONLY":
                 require(run=={"seconds":None,"tokens":None,"receipt":None},"piloto não mede geração")
             else:
-                integer(run["seconds"],0,budget["seconds"]);integer(run["tokens"],0,budget["tokens"]);asset(root,run["receipt"])
+                integer(run["seconds"],1,budget["seconds"]);integer(run["tokens"],1,budget["tokens"])
+                receipt_path,_=asset(root,run["receipt"]);generation_receipt(receipt_path,v["id"],run,budget,contract)
             ev=v["evidence"];require(type(ev) is list and 0<len(ev)<=10,"evidência ausente")
             evidence_ids=[];kinds=[];interaction={}
             for e in ev:
@@ -101,20 +157,22 @@ def validate_study(study,root):
                 require(e["kind"] in ("render","interaction"),"tipo de evidência inválido")
                 p,data=asset(root,e["asset"])
                 if e["kind"]=="render":
-                    require(p.suffix==".png" and data.startswith(b"\x89PNG\r\n\x1a\n"),"captura PNG exigida")
+                    require(p.suffix==".png","captura PNG exigida")
+                    png_dimensions(data,budget["viewport"])
                 else:
                     require(p.suffix==".json","recibo de interação JSON exigido")
                     interaction[e["id"]]=interaction_receipt(p)
             uniques(evidence_ids);require("render" in kinds,"captura ausente")
             effect=v["effect"];exact(effect,["state","evidence"])
             require(effect["state"] in STATES and type(effect["evidence"]) is list,"efeito inválido")
-            if effect["state"]=="NAO_MEDIDO":require(effect["evidence"]==[],"estado sem prova incoerente")
+            if study["scope"]=="MECHANISM_ONLY":
+                require(effect["state"]=="NAO_MEDIDO" and effect["evidence"]==[] and not interaction,"piloto não atesta efeito")
             else:
-                require(study["scope"]!="MECHANISM_ONLY","piloto não atesta efeito")
-                require(effect["evidence"] and set(effect["evidence"])<=set(interaction),"efeito sem interação")
-                states=[interaction[i]["state"] for i in effect["evidence"]]
-                if effect["state"]=="PASSOU":require(all(x=="PASSOU" for x in states),"efeito contradiz tarefas")
-                else:require("FALHOU" in states,"efeito contradiz tarefas")
+                uniques(effect["evidence"])
+                require(set(effect["evidence"])==set(interaction),"efeito deve contabilizar todas as tarefas declaradas")
+                states=[r["state"] for r in interaction.values()]
+                derived="FALHOU" if "FALHOU" in states else "PASSOU" if states and all(x=="PASSOU" for x in states) else "NAO_MEDIDO"
+                require(effect["state"]==derived,"efeito contradiz tarefas")
         require(set(arms)=={"control","candidate"},"braços inválidos")
     uniques(pair_ids);uniques(variant_ids)
     ids=[]
@@ -124,6 +182,7 @@ def validate_study(study,root):
         require(reviewer["kind"] in expected,"tipo de avaliador inválido")
         require(reviewer["id"] not in authors,"autor não é avaliador independente")
     uniques(ids)
+    require(len({r["kind"] for r in study["reviewers"]})==1,"não misture coortes de avaliadores")
     return contract
 
 def allocation(study,seed):
@@ -195,13 +254,17 @@ def validate_review(packet,review,root):
         exact(result,["pair","dimensions"]);pid=result["pair"];ids.append(pid);require(pid in assigned,"par desconhecido")
         dims=result["dimensions"];exact(dims,DIMS)
         sides=assigned[pid]["sides"]
-        evidence={};interactions={}
+        evidence={};interactions={};render_sizes=set()
         for side,info in sides.items():
             for e in info["evidence"]:
                 require(isinstance(e["file"],str) and re.fullmatch(r"pair-[0-9]+-[AB]-[0-9]+\.(png|json)",e["file"]),"arquivo de prova fora do pacote")
                 p=root/e["file"];require(p.is_file() and not p.is_symlink() and p.stat().st_size<=8*1024*1024 and sha(p.read_bytes())==e["sha256"],"prova física ausente/alterada")
                 evidence[e["id"]]=(side,e["kind"])
                 if e["kind"]=="interaction":interactions[e["id"]]=interaction_receipt(p)
+                else:render_sizes.add(png_dimensions(p.read_bytes()))
+        require(len(render_sizes)==1,"capturas de dimensões incompatíveis")
+        render_hashes={side:collections.Counter(e["sha256"] for e in info["evidence"] if e["kind"]=="render") for side,info in sides.items()}
+        identical=render_hashes["A"]==render_hashes["B"]
         for d,entry in dims.items():
             exact(entry,["choice","reason","evidence"])
             require(entry["choice"] in CHOICES and type(entry["evidence"]) is list,"veredito inválido")
@@ -210,8 +273,12 @@ def validate_review(packet,review,root):
             else:
                 require(all(e in evidence and evidence[e][1]==DIMS[d][0] for e in entry["evidence"]),"evidência ausente/errada")
                 require({evidence[e][0] for e in entry["evidence"]}=={"A","B"},"comparação sem evidência dos dois lados")
+                if DIMS[d][0]=="render":
+                    require(not identical or entry["choice"] not in ("A","B"),"capturas idênticas não sustentam preferência por um lado")
                 if DIMS[d][0]=="interaction":
-                    same={side:{(interactions[i]["task"],interactions[i]["criterion"]) for i in entry["evidence"] if evidence[i][0]==side and interactions[i]["state"]!="NAO_MEDIDO"} for side in "AB"}
+                    require(set(entry["evidence"])==set(interactions),"comparação deve contabilizar todas as tarefas declaradas")
+                    require(all(r["state"]!="NAO_MEDIDO" for r in interactions.values()),"tarefas não comparáveis ou não medidas")
+                    same={side:collections.Counter((r["task"],r["criterion"],r["environment"]) for i,r in interactions.items() if evidence[i][0]==side) for side in "AB"}
                     require(same["A"] and same["A"]==same["B"],"tarefas não comparáveis ou não medidas")
     uniques(ids);require(set(ids)==set(assigned),"julgamento incompleto")
     return True

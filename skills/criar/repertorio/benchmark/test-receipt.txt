@@ -3,15 +3,19 @@ test_conflict_of_interest_and_unmatched_brief (test_bench.Protocol.test_conflict
 test_duplicate_json_key (test_bench.Protocol.test_duplicate_json_key) ... ok
 test_duplicate_pairs_variants_reviewers_refused (test_bench.Protocol.test_duplicate_pairs_variants_reviewers_refused) ... ok
 test_forced_winner_and_quality_seal_are_not_fields (test_bench.Protocol.test_forced_winner_and_quality_seal_are_not_fields) ... ok
+test_generation_receipt_not_content_or_wrong_arm (test_bench.Protocol.test_generation_receipt_not_content_or_wrong_arm) ... ok
+test_identical_render_not_visual_winner (test_bench.Protocol.test_identical_render_not_visual_winner) ... ok
 test_inverted_mapping_and_removed_reviewer_are_refused (test_bench.Protocol.test_inverted_mapping_and_removed_reviewer_are_refused) ... ok
 test_missing_evidence_and_forged_effect (test_bench.Protocol.test_missing_evidence_and_forged_effect) ... ok
 test_missing_review_and_duplicate_judgment (test_bench.Protocol.test_missing_review_and_duplicate_judgment) ... ok
 test_packet_schema_cannot_add_or_forge_side_identity (test_bench.Protocol.test_packet_schema_cannot_add_or_forge_side_identity) ... ok
 test_packet_tampering (test_bench.Protocol.test_packet_tampering) ... ok
 test_paired_receipt_cannot_claim_pass_over_failed_task (test_bench.Protocol.test_paired_receipt_cannot_claim_pass_over_failed_task) ... ok
+test_png_signature_truncation_dimensions_and_crc (test_bench.Protocol.test_png_signature_truncation_dimensions_and_crc) ... ok
+test_receipt_cannot_hide_failed_attempt_and_cohorts_separate (test_bench.Protocol.test_receipt_cannot_hide_failed_attempt_and_cohorts_separate) ... ok
 test_tampered_physical_capture_detected (test_bench.Protocol.test_tampered_physical_capture_detected) ... ok
 
 ----------------------------------------------------------------------
-Ran 12 tests in 0.031s
+Ran 16 tests in 0.554s
 
 OK

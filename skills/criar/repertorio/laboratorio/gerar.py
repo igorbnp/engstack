@@ -66,7 +66,7 @@ form.addEventListener('input',()=>{alias.setCustomValidity('');sync()});form.add
 document.querySelectorAll('[data-next]').forEach(b=>b.addEventListener('click',()=>{if(step===1&&!form.querySelector('input[name=slot]:checked')){form.querySelector('input[name=slot]').reportValidity();return}if(step===2&&!validAlias())return;showStep(step+1)}));
 document.querySelectorAll('[data-back]').forEach(b=>b.addEventListener('click',()=>showStep(step-1)));
 form.addEventListener('submit',e=>{e.preventDefault();if(!validAlias())return;sync();form.hidden=true;receipt.hidden=false;document.querySelector('#done').focus()});
-document.querySelector('#edit').addEventListener('click',()=>{receipt.hidden=true;form.hidden=false;if(guided)showStep(1);else form.querySelector('input[name=slot]').focus()});
+document.querySelector('#edit').addEventListener('click',()=>{receipt.hidden=true;form.hidden=false;if(guided)showStep(1);else (form.querySelector('input[name=slot]:checked')||form.querySelector('input[name=slot]')).focus()});
 document.querySelector('#restart').addEventListener('click',()=>{form.reset();alias.setCustomValidity('');sync();receipt.hidden=true;form.hidden=false;if(guided)showStep(1);else form.querySelector('input[name=slot]').focus()});sync();
 """
 cssA=SERVICE+"""
@@ -120,7 +120,8 @@ def svgchart(compact):
         for path in parts:
             if len(path)>1:
                 d=' '.join(f'{"M" if i==0 else "L"}{x:.1f} {yy:.1f}' for i,(x,yy) in enumerate(path))
-                elements.append(f'<path d="{d}" fill="none" stroke="{color}" stroke-width="{2.3 if compact else 3}" {"stroke-dasharray=\'6 4\'" if name=="Sul" else ""}/>')
+                dash = "stroke-dasharray='6 4'" if name == "Sul" else ""
+                elements.append(f'<path d="{d}" fill="none" stroke="{color}" stroke-width="{2.3 if compact else 3}" {dash}/>')
         for i,v in enumerate(values):
             if v is None:continue
             x=xs[i];yy=y(v);tag=f'data-point="{name}-{i}" class="point {cls}" fill="{color}" stroke="#fff" stroke-width="1.4"'

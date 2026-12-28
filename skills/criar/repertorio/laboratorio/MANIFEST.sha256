@@ -1,4 +1,4 @@
-f9dcf8a633debcd94f7bdfa07cd811ba7dd5265144117a279f623925c27e6d47  ./README.md
+293381824e15e103dd4d2fc77b0a54ab5a1834366cbeabfcb83d9264e1ac0e3e  ./README.md
 3c4c36373dd2fe0558adb7974d00a5fc19aa786bb54843df950ce720c520102c  ./capturas/01-inscricao-etapas-desktop.png
 015b264e23bb5853f5047ff03dbcbeb2bed7c67fd04ac1244fe6eda65325f394  ./capturas/01-inscricao-etapas-mobile.png
 b97617013bd96553e2873ae46dac3861960b0ba2aae5ed6ea278032b47fc79e3  ./capturas/01-inscricao-etapas-resultado-mobile.png
@@ -17,12 +17,12 @@ c1174778fea9621822a7b605817df16243a0bbd08ce6637a5f25a9619aa1eb9d  ./capturas/05-
 df172953fee162614fb0e7cecf0e6c6227b7b1f43d1476a5cd73815810c17d88  ./capturas/06-margem-estudo-desktop.png
 db3e098bbcbd005af21c60df2919d7916211b7878a0b3f91f85a6d279875c926  ./capturas/06-margem-estudo-mobile.png
 42995082b69369eb5049ca325beaddd991877fb947fdf7d614e1a238027e3d0e  ./capturas/06-margem-estudo-resultado-mobile.png
-de7988a88ed4f7ee7678ee6335ae69973147685119b94aacadce970e3d00ce08  ./gerar.py
-c57fde623dd70a10d741c3128b59f18e1ded8920864ff74645c7787ffc8c19b3  ./prototipos/01-inscricao-etapas.html
-bc4e479b2a0f78f23d5e12e5cab2e5aca67c93f89fa0d0a2a3eca2b58e88c227  ./prototipos/02-inscricao-ficha.html
+c89afb1c665a4f1e08e4181a33559ef30f52604b7f2733f7848e6df900ff5db2  ./gerar.py
+831be1abb9fa549d6cfc59213c62f608e698e1e1a8cc0f37840287e2d755323c  ./prototipos/01-inscricao-etapas.html
+33f55455b5c98e0a6513e5826abf0727b8daf36735737b2e14021ff8d0a6c979  ./prototipos/02-inscricao-ficha.html
 b4018ff975eeec595143e9cf2bc21419b949546ff80c1add24ffc9d347912856  ./prototipos/03-campo-curvas.html
 c911ff877f00fc6a0fc2731a9d7745f0a2ed5fcb1f69e2b3685ffa58ae5f9def  ./prototipos/04-campo-matriz.html
 253484589576cd573e1a542617006db69fe62464235bef473611a3937eaa3122  ./prototipos/05-margem-leitura.html
 a2bb540e2a2db5313e0fa1d28045b0ddecb5d19a1838601ca83839ac6ad26279  ./prototipos/06-margem-estudo.html
 97b72f27dce2c72dceb21499265f1e26dac85fa61f6947626a823846fd37f20c  ./provas/resultado.json
-5cefa754ec2328f4381788662038faa68026d3e6ddd43fc7e22e699a43270f12  ./provas/testar.mjs
+2024f66651bbd063b9f5a04af3e0af1ecc64a2fe0618b7a1ed1d38f1e8d62e6c  ./provas/testar.mjs

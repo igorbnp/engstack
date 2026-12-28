@@ -1,0 +1,47 @@
+{
+  "seed": 20261228,
+  "pairs": {
+    "T1": {
+      "control": "cobre",
+      "candidate": "ardosia"
+    },
+    "T2": {
+      "control": "ambar",
+      "candidate": "azeviche"
+    },
+    "T3": {
+      "control": "jade",
+      "candidate": "onix"
+    }
+  },
+  "mapping": {
+    "r1": {
+      "T1": {
+        "A": "control",
+        "B": "candidate"
+      },
+      "T2": {
+        "A": "control",
+        "B": "candidate"
+      },
+      "T3": {
+        "A": "candidate",
+        "B": "control"
+      }
+    },
+    "r2": {
+      "T1": {
+        "A": "candidate",
+        "B": "control"
+      },
+      "T2": {
+        "A": "candidate",
+        "B": "control"
+      },
+      "T3": {
+        "A": "control",
+        "B": "candidate"
+      }
+    }
+  }
+}
