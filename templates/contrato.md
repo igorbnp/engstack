@@ -12,6 +12,12 @@ Descreva o estado final verificavel (1 a 3 frases objetivas).
 
 - `<ex.: comando X passa a retornar Y em caso valido e codigo 2 em caso invalido>`
 
+Rastreio opcional para mudanca material:
+
+| Requisito | Fatia | Efeito observavel | Prova executavel |
+| --- | --- | --- | --- |
+| <ID> | <ID> | <entrada e resultado> | <comando/caso> |
+
 ## 2. Autoridade
 
 - **Pode decidir sozinho**: `<ex.: estrutura interna dentro da pasta X, criacao de testes locais>`
