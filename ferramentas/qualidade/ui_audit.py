@@ -2,9 +2,11 @@
 
 Verifica:
 - Inventário real de controles declarados vs acionados por viewport/estado
-- Contraste WCAG 2.1 calculado por luminância relativa real (>= 4.5:1 normal, >= 3.0:1 grande)
+- Contraste WCAG 2.2 calculado por luminância relativa (>= 4.5:1 normal, >= 3.0:1 texto grande)
 - Rejeição de clone cromático idêntico ou quase idêntico disfarçado de 2ª alternativa
 - Campo `not_proven` explícito (lista obrigatória).
+
+Valida os dados declarados, não certifica acessibilidade em uma UI renderizada.
 """
 from __future__ import annotations
 
@@ -38,13 +40,13 @@ def _canal_linear(c_255: int) -> float:
 
 
 def luminancia_relativa(color: str | tuple[int, int, int]) -> float:
-    """Calcula luminância relativa WCAG 2.1 (0.0 a 1.0)."""
+    """Calcula luminância relativa WCAG 2.2 (0.0 a 1.0)."""
     r, g, b = parse_hex_color(color) if isinstance(color, str) else color
     return 0.2126 * _canal_linear(r) + 0.7152 * _canal_linear(g) + 0.0722 * _canal_linear(b)
 
 
 def contraste_wcag(fg: str, bg: str) -> float:
-    """Calcula razão de contraste WCAG 2.1 entre foreground e background (1.0 a 21.0)."""
+    """Calcula razão de contraste WCAG 2.2 entre foreground e background (1.0 a 21.0)."""
     l1 = luminancia_relativa(fg)
     l2 = luminancia_relativa(bg)
     claro, escuro = (l1, l2) if l1 >= l2 else (l2, l1)
@@ -66,7 +68,15 @@ def auditar_ui(
     contraste_grande_min: float = 3.0,
     clone_threshold: float = 0.05,
 ) -> dict[str, Any]:
-    """Valida relatório estruturado de auditoria de UI."""
+    """Valida relatório estruturado de auditoria de UI.
+
+    `texto_grande` é booleano (ausente = False); True pressupõe classificação
+    verificada na interface: em geral, ao menos 18 pt ou 14 pt em negrito
+    (WCAG 2.2, SC 1.4.3). Não representa controles/gráficos não textuais
+    (SC 1.4.11) nem infere tamanho, peso, transparência ou cor adjacente.
+    A razão numérica no relatório é preservada sem arredondamento; qualquer
+    formatação para apresentação é posterior ao veredito.
+    """
     achados: list[dict[str, Any]] = []
     try:
         safety.safe_json(relatorio, field="ui_audit", check_secrets=True)
@@ -150,10 +160,18 @@ def auditar_ui(
                 achados.append({"tipo": "par_contraste_invalido", "detalhe": "entrada deve ser objeto"})
                 continue
             pid = str(par.get("id") or "sem-id")
-            grande = bool(par.get("texto_grande", False))
+            grande = par.get("texto_grande", False)
+            if not isinstance(grande, bool):
+                achados.append({
+                    "tipo": "texto_grande_invalido",
+                    "id": pid,
+                    "detalhe": "campo 'texto_grande' deve ser booleano",
+                })
+                continue
             minimo = contraste_grande_min if grande else contraste_min
             try:
-                razao = round(contraste_wcag(par["fg"], par["bg"]), 2)
+                # WCAG 2.2: compare a razão sem arredondar ao limiar.
+                razao = contraste_wcag(par["fg"], par["bg"])
             except (KeyError, ValueError) as exc:
                 achados.append({"tipo": "cor_invalida", "id": pid, "detalhe": str(exc)})
                 continue

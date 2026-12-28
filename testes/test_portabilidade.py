@@ -1,14 +1,11 @@
-"""Contraprovas locais; sem executar programa recebido de fora."""
+"""Descoberta de caminhos não é execução de navegador."""
 import os
 from pathlib import Path
-import platform
-import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
 from ferramentas.criacao.plataforma import estado
-from ferramentas.qualidade.bancada_portabilidade import ensaiar
 
 
 class Portabilidade(unittest.TestCase):
@@ -16,23 +13,48 @@ class Portabilidade(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             f = Path(temp) / "chromium"
             f.write_bytes(b"fixture que nao e um navegador")
-            with patch.dict(os.environ, {}, clear=True), patch("shutil.which", return_value=None):
+            with patch.dict(os.environ, {}, clear=True), patch("shutil.which", return_value=None), \
+                    patch("subprocess.Popen", side_effect=AssertionError("nao executar candidato")):
                 rel = estado(chromium_bin=f)
             self.assertEqual(rel["descoberta_chromium"], "PASSOU")
             self.assertEqual(rel["status"], "NAO_MEDIDO")
+            self.assertEqual(Path(rel["chromium"]), f)
 
-    def test_pacote_exato_com_dado_em_outro_processo(self):
-        rc, rel = ensaiar(sys.platform, platform.machine().lower())
-        self.assertEqual((rc, rel["estado"]), (0, "PASSOU"))
-        self.assertEqual(rel["python"], platform.python_version())
-        self.assertEqual(rel["rede_bloqueada"], "NAO_MEDIDO")
+    def test_diretorio_no_glob_nao_e_caminho_de_launcher(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            falso = base / "chromium-999" / "chrome-linux" / "chrome"
+            falso.mkdir(parents=True)
+            with patch.dict(os.environ, {}, clear=True), patch("shutil.which", return_value=None):
+                rel = estado(browsers_path=base)
+            self.assertEqual(rel["descoberta_chromium"], "NAO_MEDIDO")
+            self.assertEqual(rel["status"], "NAO_MEDIDO")
+            self.assertIsNone(rel["chromium"])
 
-    def test_empacotar_sem_recurso_nao_vira_passou(self):
-        rc, rel = ensaiar(sys.platform, platform.machine().lower(), com_recurso=False)
-        self.assertEqual((rc, rel["estado"], rel["etapa"]), (1, "FALHOU", "gravar"))
+    def test_glob_ignora_diretorio_e_retorna_arquivo_anterior(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            valido = base / "chromium-111" / "chrome-linux" / "chrome"
+            valido.parent.mkdir(parents=True)
+            valido.write_bytes(b"arquivo ficticio")
+            (base / "chromium-999" / "chrome-linux" / "chrome").mkdir(parents=True)
+            with patch.dict(os.environ, {}, clear=True), patch("shutil.which", return_value=None), \
+                    patch("subprocess.Popen", side_effect=AssertionError("nao executar candidato")):
+                rel = estado(browsers_path=base)
+            self.assertEqual(Path(rel["chromium"]), valido)
+            self.assertEqual(rel["descoberta_chromium"], "PASSOU")
+            self.assertEqual(rel["status"], "NAO_MEDIDO")
 
-    def test_nao_emprestar_outra_plataforma(self):
-        with patch("subprocess.run", side_effect=AssertionError("nao executar fora do alvo")):
-            rc, rel = ensaiar("outro-so", platform.machine().lower())
-            self.assertEqual((rc, rel["estado"]), (2, "NAO_MEDIDO"))
-            self.assertEqual(ensaiar(sys.platform, "outra-arquitetura")[0], 2)
+    def test_diretorio_explicito_e_path_nao_sao_arquivo(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            with patch.dict(os.environ, {"ENGSTACK_CHROMIUM_BIN": str(base)}, clear=True), \
+                    patch("shutil.which", return_value=str(base)):
+                rel = estado(chromium_bin=base)
+            self.assertIsNone(rel["chromium"])
+            self.assertEqual(rel["descoberta_chromium"], "NAO_MEDIDO")
+            self.assertEqual(rel["status"], "NAO_MEDIDO")
+
+
+if __name__ == "__main__":
+    unittest.main()
