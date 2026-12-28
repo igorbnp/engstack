@@ -27,21 +27,29 @@
       "interrupted": {
         "balance": 7,
         "business_contract": true,
+        "counter_rows": 1,
         "exit_codes": [
           17,
           0
         ],
         "rows_seen": 1,
+        "seen_ids": [
+          "job-1"
+        ],
         "sqlite_integrity_check": true
       },
       "normal": {
         "balance": 7,
         "business_contract": true,
+        "counter_rows": 1,
         "exit_codes": [
           0,
           0
         ],
         "rows_seen": 1,
+        "seen_ids": [
+          "job-1"
+        ],
         "sqlite_integrity_check": true
       }
     },
@@ -49,27 +57,35 @@
       "interrupted": {
         "balance": 14,
         "business_contract": false,
+        "counter_rows": 1,
         "exit_codes": [
           17,
           0
         ],
         "rows_seen": 1,
+        "seen_ids": [
+          "job-1"
+        ],
         "sqlite_integrity_check": true
       },
       "normal": {
         "balance": 7,
         "business_contract": true,
+        "counter_rows": 1,
         "exit_codes": [
           0,
           0
         ],
         "rows_seen": 1,
+        "seen_ids": [
+          "job-1"
+        ],
         "sqlite_integrity_check": true
       }
     }
   },
-  "schema": 1,
+  "schema": 2,
   "scope": "synthetic fixtures, bounded cases; no project affected",
-  "source_sha256": "de9eb7b742c753c24e286ba5c502758b85c24a4e95120dc3bc0f37dfbd6a414f",
+  "source_sha256": "c80811e716aff4fe93a5cb546188503ede57eb983c4712f550b803f33eecd953",
   "sqlite": "3.53.1"
 }

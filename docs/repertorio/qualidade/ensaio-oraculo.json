@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "python": "3.11.16",
+  "sqlite": "3.53.1",
+  "source_sha256": "c80811e716aff4fe93a5cb546188503ede57eb983c4712f550b803f33eecd953",
+  "test_sha256": "368afb3c8034738764a1700fd0078bd50b77a22ec5ed1d9f52aa1522e0cff14f",
+  "control_exit_code": 0,
+  "mutations": [
+    {
+      "case": "partial_increment",
+      "exit_code": 1,
+      "result": "rejected_by_exact_assertion",
+      "assertion_fragments": [
+        "recovery mismatch: two_commits/interrupted:",
+        "'balance': 13",
+        "'rows_seen': 1",
+        "'seen_ids': ['job-1']"
+      ]
+    },
+    {
+      "case": "wrong_durable_id",
+      "exit_code": 1,
+      "result": "rejected_by_exact_assertion",
+      "assertion_fragments": [
+        "recovery mismatch: two_commits/interrupted:",
+        "'balance': 14",
+        "'rows_seen': 1",
+        "'seen_ids': ['job-2']"
+      ]
+    },
+    {
+      "case": "wrong_rate",
+      "exit_code": 1,
+      "result": "rejected_by_exact_assertion",
+      "assertion_fragments": [
+        "aggregation mismatch: mean_of_means:",
+        "'split_result': '2/3'"
+      ]
+    }
+  ]
+}
