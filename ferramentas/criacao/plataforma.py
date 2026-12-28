@@ -52,9 +52,9 @@ def chromium(
     *,
     browsers_path: str | Path | None = None,
 ) -> str | None:
-    """Resolve executavel Chromium por argumento, PLAYWRIGHT_BROWSERS_PATH ou PATH.
+    """Localiza arquivo candidato a Chromium; nao executa nem prova capacidade.
 
-    Nao varre caches privados do perfil do usuario (LOCALAPPDATA / ~/.cache).
+    Argumento, ambiente explicito ou PATH; nao varre caches privados.
     """
     direto = _primeiro_arquivo([caminho_explicito, os.environ.get("ENGSTACK_CHROMIUM_BIN")])
     if direto:
@@ -72,13 +72,13 @@ def chromium(
                 "chromium_headless_shell-*/chrome-linux/headless_shell",
             )
             for padrao in padroes:
-                achados = sorted(base.glob(padrao))
+                achados = sorted(c for c in base.glob(padrao) if c.is_file())
                 if achados:
                     return str(achados[-1])
 
     for nome in ("chromium", "chromium-browser", "google-chrome", "msedge"):
         encontrado = shutil.which(nome)
-        if encontrado:
+        if encontrado and Path(encontrado).is_file():
             return encontrado
     return None
 
@@ -101,11 +101,13 @@ def estado(
     chromium_bin: str | Path | None = None,
     browsers_path: str | Path | None = None,
 ) -> dict[str, Any]:
-    """Relatorio honesto: retorna NAO_MEDIDO quando navegador nao esta disponivel."""
+    """Descobre caminhos; nunca executa binarios nem certifica sua capacidade."""
     nav = chromium(chromium_bin, browsers_path=browsers_path)
     return {
-        "status": "PASSOU" if nav else "NAO_MEDIDO",
-        "motivo": "" if nav else "Chromium/Playwright nao encontrado via argumento, env explicita ou PATH",
+        "status": "NAO_MEDIDO",
+        "descoberta_chromium": "PASSOU" if nav else "NAO_MEDIDO",
+        "motivo": ("Caminho localizado; execucao, render e jornada nao medidos" if nav
+                   else "Chromium nao localizado por argumento, ambiente explicito ou PATH"),
         "node": node(node_bin),
         "playwright_python": playwright_python(playwright_py),
         "chromium": nav,

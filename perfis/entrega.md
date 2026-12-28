@@ -42,6 +42,21 @@ Nunca transforme `NAO_MEDIDO` em `PASSOU`.
 
 ## Empacotamento e evidência
 
+Quando houver promessa de suporte a um destino, separe as evidências:
+
+| Etapa | Prova no SO/arquitetura prometidos |
+| --- | --- |
+| Descoberta | Caminho de ferramenta localizado (arquivo); execução ainda `NAO_MEDIDO`. |
+| Construção | Build da revisão exata e pacote produzido; sem inferir instalação. |
+| Transferência | Confira SHA-256 dos bytes do pacote no destino; não recompile como substituto. |
+| Inicialização | Abra/instale o pacote exato em ambiente descartável autorizado. |
+| Efeito | Acione a tarefa central por entrada pública, confira o resultado; reabra e confira persistência quando aplicável. |
+
+Registre `PASSOU`, `FALHOU` ou `NAO_MEDIDO` por etapa e por alvo; não
+empreste sucesso de outro SO, de uma simulação ou de uma bancada genérica.
+Teste também a falha esperada (ex.: recurso ausente). Sem evidência de
+execução e efeito, não anuncie produto utilizável naquele destino.
+
 - Separe construir, verificar e autorizar publicação.
 - Registre: destino (SO/arquitetura), revisão exata, comando reduzido, código de saída (`0`/`1`/`2`), início/fim em UTC, SHA-256 dos bytes entregues, contagem de casos e evidência reduzida.
 - Nunca registre segredos, credenciais, tokens, chaves privadas ou caminhos privados do dono.
