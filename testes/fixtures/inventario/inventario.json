@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "source_revision": "1234567890abcdef0123456789abcdef01234567",
+  "target": "web",
+  "components": [
+    {
+      "id": "demo",
+      "kind": "first-party",
+      "scope": "shipped",
+      "version": "1.0.0",
+      "source": "git:1234567890abcdef0123456789abcdef01234567",
+      "license": "MIT",
+      "notice": "NOTICE.txt"
+    },
+    {
+      "id": "engine",
+      "kind": "toolchain",
+      "scope": "build",
+      "version": "3.12.0",
+      "source": "https://example.invalid/fixture-engine/3.12.0",
+      "license": "PSF-2.0",
+      "notice": null
+    }
+  ],
+  "files": [
+    {
+      "path": "NOTICE.txt",
+      "sha256": "44b301e48257a369d23dcb045ce9e13ea44b04bf273fd6fd638f70bc32136bb9",
+      "component": "demo"
+    },
+    {
+      "path": "caderno.txt",
+      "sha256": "918e9e9cc9fad5a42ceb58c2fd520392b58c8c048472e30708a05ea4d10c9aa3",
+      "component": "demo"
+    }
+  ]
+}
