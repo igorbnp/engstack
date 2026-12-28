@@ -16,7 +16,8 @@ Para rotear uma tarefa antes de agir:
 
 ```bash
 python engstack.py route --intencao construir --risco medio --perfil cli
-python engstack.py route --intencao construir --risco baixo --modo rapido
+python engstack.py route --intencao construir --modo rapido
+python engstack.py route --intencao construir --risco baixo --modo rapido --impacto dados-duraveis
 python engstack.py route --intencao pesquisar --risco alto --modo livre
 ```
 
@@ -25,15 +26,17 @@ python engstack.py route --intencao pesquisar --risco alto --modo livre
 | Modo | Quando usar | Efeito |
 | --- | --- | --- |
 | **Casa** (`--modo casa`, padrao) | Trabalho normal ou importante | Ativa roteamento, skills aplicaveis, memoria e provas minimas. |
-| **Rapido** (`--modo rapido`) | Ajuste pequeno e reversivel | Reduz cerimonia ao minimo; mantem verdade operacional e checagem basica. |
+| **Rapido** (`--modo rapido`) | Baixo risco e reversivel | Menos skills e registros; mantem prova proporcional do efeito e verdade operacional. Risco medio/alto recomenda Casa. |
 | **Livre** (`--modo livre` / *"nao use a casa"*) | Quando quiser agir sem o metodo | Desativa metodo, memoria e orquestracao **naquela tarefa**, preservando restricoes fisicas e regras do servidor Git. |
+
+`--risco` omitido significa baixo quando Rapido foi pedido, medio em Casa; risco medio/alto declarado ou piso material acima de baixo recomenda Casa. `--impacto` e repetivel: `incerteza` eleva ao menos a medio; `dados-duraveis`, `contrato-publico`, `permissoes`, `efeito-externo` e `irreversivel` elevam a alto. Declare apenas efeitos reais/materialmente relevantes. `modo` e `risco` no JSON sao efetivos; `modo_solicitado`, `risco_informado` e `escalonamentos` aparecem quando ha efeitos ou escalonamento, explicando a recomendacao (`risco_informado: null` quando omitido). Livre permanece explicito e separado. A rota nao le o codigo nem concede autorizacao. Em Rapido, use a prova de efeito ja disponivel; nao se exige novo recibo nem publicacao. Se o projeto ja exige `proof verify` ou outro gate, ele continua obrigatorio.
 
 ## Subcomandos da CLI (`engstack.py`)
 
 | Comando | O que faz |
 | --- | --- |
 | `python engstack.py doctor [--json]` | Verifica Python, Git, SQLite + FTS5 e ferramentas opcionais (`node`, `godot`, `playwright`). |
-| `python engstack.py route --intencao <...> [--risco ...] [--perfil ...] [--modo ...]` | Devolve nivel de pesquisa (`0`, `1` ou `2`), skills, perfil e provas minimas em texto ou JSON. |
+| `python engstack.py route --intencao <...> [--risco ...] [--perfil ...] [--modo ...] [--impacto ...]` | Devolve nivel de pesquisa (`0`, `1` ou `2`), skills, perfil e provas minimas em texto ou JSON. |
 | `python engstack.py check [--repo .] [--staged] [--pii-config PATH]` | Verificacoes rapidas de seguranca, segredos e higiene de repositorio. |
 | `python engstack.py audit-skill <pasta>` | Audita uma skill externa antes de adota-la (alias: `audit`). |
 | `python engstack.py proof <inspect\|run\|verify> ...` | Executa, inspeciona e verifica provas funcionais e contraprovas. |

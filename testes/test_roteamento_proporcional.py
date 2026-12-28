@@ -1,0 +1,122 @@
+"""Provas diretas da escolha de modo, pisos e proporcionalidade (sem laboratorio)."""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+INTENCOES = ("pesquisar", "planejar", "construir", "criar", "revisar", "auditar", "entregar", "otimizar-ia")
+
+
+def rota(*args: str, intencao: str = "construir") -> dict:
+    return json.loads(subprocess.check_output(
+        [sys.executable, str(ROOT / "engstack.py"), "route", "--intencao", intencao, *args, "--json"],
+        timeout=10,
+    ))
+
+
+class RoteamentoProporcional(unittest.TestCase):
+    def test_risco_omitido_rapido_permanece_rapido_e_casa_preserva_padrao(self):
+        rapido = rota("--modo", "rapido")
+        self.assertEqual(rapido, rota("--modo", "rapido", "--risco", "baixo"))
+        self.assertEqual(rapido["modo"], "rapido")
+        self.assertEqual(rapido["risco"], "baixo")
+        self.assertEqual(rapido["skills"], ["construir"])
+        self.assertFalse(rapido["memoria_ativa"])
+        self.assertFalse(rapido["orquestracao_ativa"])
+        self.assertEqual(rapido["nivel_pesquisa"], 0)
+        self.assertIn("prova funcional positiva e negativa", rapido["provas_minimas"])
+        self.assertIn("check de seguranca sem falhas", rapido["provas_minimas"])
+        casa = rota()
+        self.assertEqual(casa, rota("--modo", "casa", "--risco", "medio"))
+        self.assertEqual(casa["risco"], "medio")
+
+    def test_rapido_entregar_baixo_nao_exige_recibo_ou_publicacao(self):
+        rapido = rota("--modo", "rapido", "--risco", "baixo", intencao="entregar")
+        self.assertEqual(rapido["modo"], "rapido")
+        self.assertEqual(rapido["skills"], ["provar"])
+        self.assertIn("check limpo (--staged ou repo)", rapido["provas_minimas"])
+        self.assertIn("prova do resultado entregue (reusar a existente)", rapido["provas_minimas"])
+        self.assertNotIn("proof verify aprovado", rapido["provas_minimas"])
+        self.assertNotIn("publicacao sem force-push", rapido["provas_minimas"])
+        casa = rota("--risco", "baixo", intencao="entregar")
+        self.assertIn("proof verify aprovado", casa["provas_minimas"])
+        self.assertIn("publicacao sem force-push", casa["provas_minimas"])
+
+    def test_todas_intencoes_rapidas_tem_prova_de_efeito_sem_memoria(self):
+        for intencao in INTENCOES:
+            with self.subTest(intencao=intencao):
+                data = rota("--modo", "rapido", intencao=intencao)
+                self.assertEqual(data["modo"], "rapido")
+                self.assertEqual(data["risco"], "baixo")
+                self.assertFalse(data["memoria_ativa"])
+                self.assertFalse(data["orquestracao_ativa"])
+                self.assertIn("verdade operacional (PASSOU/FALHOU/NAO_MEDIDO)", data["provas_minimas"])
+                self.assertGreaterEqual(len(data["provas_minimas"]), 2)
+                self.assertNotIn("proof verify aprovado", data["provas_minimas"])
+                self.assertNotIn("publicacao sem force-push", data["provas_minimas"])
+
+    def test_risco_explicitamente_medio_alto_recomenda_casa(self):
+        for risco in ("medio", "alto"):
+            with self.subTest(risco=risco):
+                data = rota("--modo", "rapido", "--risco", risco)
+                self.assertEqual(data["modo"], "casa")
+                self.assertEqual(data["modo_solicitado"], "rapido")
+                self.assertEqual(data["risco_informado"], risco)
+                self.assertEqual(data["risco"], risco)
+                self.assertTrue(data["escalonamentos"])
+                self.assertTrue(data["memoria_ativa"])
+                self.assertIn("prova funcional positiva e negativa", data["provas_minimas"])
+                self.assertTrue(any("revisao " in p for p in data["provas_minimas"]))
+
+    def test_pisos_materiais_sempre_valem_mesmo_sem_risco(self):
+        for impacto, esperado in (("incerteza", "medio"), ("dados-duraveis", "alto"),
+                                  ("contrato-publico", "alto"), ("permissoes", "alto"),
+                                  ("efeito-externo", "alto"), ("irreversivel", "alto")):
+            for risco in (None, "baixo"):
+                with self.subTest(impacto=impacto, risco=risco):
+                    args = ["--modo", "rapido", "--impacto", impacto]
+                    if risco is not None:
+                        args.extend(["--risco", risco])
+                    data = rota(*args)
+                    self.assertEqual(data["modo"], "casa")
+                    self.assertEqual(data["risco"], esperado)
+                    self.assertEqual(data["risco_informado"], risco)
+                    self.assertEqual(data["impactos"], [impacto])
+                    self.assertTrue(data["escalonamentos"])
+
+    def test_pisos_monotonicos_e_deduplicacao(self):
+        data = rota("--modo", "rapido", "--impacto", "incerteza", "--impacto", "efeito-externo", "--impacto", "incerteza")
+        self.assertEqual(data["risco"], "alto")
+        self.assertEqual(data["impactos"], ["incerteza", "efeito-externo"])
+        data = rota("--risco", "alto", "--impacto", "incerteza")
+        self.assertEqual(data["risco"], "alto")
+        self.assertEqual(data["escalonamentos"], [])
+
+    def test_modo_livre_permanece_explicito_com_impactos(self):
+        livre = rota("--modo", "livre")
+        self.assertEqual(livre, rota("--modo", "livre", "--risco", "alto", "--impacto", "irreversivel"))
+        self.assertEqual(livre["modo"], "livre")
+        for field in ("metodo_ativo", "memoria_ativa", "orquestracao_ativa"):
+            self.assertFalse(livre[field])
+        self.assertEqual(livre["skills"], [])
+        self.assertEqual(livre["provas_minimas"], [])
+
+    def test_saida_textual_informa_escalonamento_e_efeito(self):
+        texto = subprocess.check_output(
+            [sys.executable, str(ROOT / "engstack.py"), "route", "--intencao", "entregar",
+             "--modo", "rapido", "--impacto", "efeito-externo"], text=True, timeout=5,
+        )
+        for trecho in ("modo: casa", "risco: alto", "escalonamento:", "efeito-externo"):
+            self.assertIn(trecho, texto)
+
+    def test_impacto_desconhecido_recusado(self):
+        proc = subprocess.run(
+            [sys.executable, str(ROOT / "engstack.py"), "route", "--intencao", "construir", "--impacto", "inventado"],
+            capture_output=True, text=True, timeout=10,
+        )
+        self.assertEqual(proc.returncode, 2)
+        self.assertFalse(proc.stdout)

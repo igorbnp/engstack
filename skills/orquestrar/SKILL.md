@@ -19,6 +19,8 @@ description: Organiza tarefas em 7 papeis agnosticos, delegacao economica e revi
 
 ## Os 7 papeis agnosticos
 
+Papeis sao responsabilidades, nao quantidade minima de agentes. Em mudanca simples, o proprio autor pode planejar e implementar; revisao independente exigida nao pode ser acumulada pelo autor.
+
 1. **Orquestrador** — define escopo, quebra fatias sem colisao, integra e reporta verdade operacional.
 2. **Arquiteto** — fixa contratos, interfaces, limites e ADRs antes da escrita.
 3. **Pesquisador** — aplica a regua de 3 niveis (0/1/2) e devolve fatos com fonte.
@@ -31,7 +33,7 @@ description: Organiza tarefas em 7 papeis agnosticos, delegacao economica e revi
 
 1. **Modelo forte planeja, worker economico executa** (padrao `shadcn/improve`): o Orquestrador/Arquiteto fecha o contrato curto, os arquivos permitidos e o criterio de pronto; workers economicos executam fatias bem especificadas.
 2. Declare explicitamente a **fronteira de arquivos** de cada worker para evitar sobrescrita silenciosa.
-3. Passe apenas o contexto necessario (contrato, arquivos alvo, perfil, provas esperadas).
+3. Passe apenas o contexto necessario: resultado, limite/efeito proibido, arquivos alvo, provas e revisao. Referencie o mesmo registro existente; ficha/ADR/recibo separado so quando resolve continuidade, decisao ou verificacao adicional.
 4. Exija retorno objetivo com o que mudou e saidas reais (`PASSOU` / `FALHOU` / `NAO_MEDIDO`).
 5. Para risco medio ou alto, acione o **Revisor Independente** em contexto limpo antes de integrar.
 6. Nunca aceite "feito" sem verificacao reproduzivel pelo Integrador.
