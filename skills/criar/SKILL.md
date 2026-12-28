@@ -26,6 +26,8 @@ description: Direcao de arte, tokens, UI real em pixels/teclado, anti-clone visu
 6. **Prosa limpa (`lint_prosa`)**: frases diretas, voz ativa, sem enchimento corporativo ou chavoes vazios; valide consistencia de termos.
 7. **Som opcional**: nunca reproduza audio automaticamente; ofereca controle explicito de mudo/volume quando som fizer parte da experiencia.
 
+Para uma decisão de composição ou mudança de jornada, use [Direção visual e prova de uso](referencias/direcao-e-jornada.md). O validador de relatórios não abre a interface nem aprova estética.
+
 ## Prova de pronto
 
 - UI aberta e exercitada de verdade (teclado, setas, foco e contraste em pixels), ou marcada `NAO_MEDIDO` se nao houver navegador/display.

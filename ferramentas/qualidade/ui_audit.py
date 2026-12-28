@@ -1,7 +1,7 @@
 """Validador de auditoria de UI (controles, viewports, contraste WCAG AA e clones cromáticos).
 
 Verifica:
-- Inventário real de controles declarados vs acionados por viewport/estado
+- Inventário declarado, comparado com a lista de acionamentos informados por viewport
 - Contraste WCAG 2.1 calculado por luminância relativa real (>= 4.5:1 normal, >= 3.0:1 grande)
 - Rejeição de clone cromático idêntico ou quase idêntico disfarçado de 2ª alternativa
 - Campo `not_proven` explícito (lista obrigatória).
@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import math
 import re
+import unicodedata
 from typing import Any
 
 from ferramentas.seguranca import safety
@@ -59,6 +60,37 @@ def distancia_cromatica(c1: str, c2: str) -> float:
     return dist / math.sqrt(3 * (255 ** 2))
 
 
+def _chave(texto: object) -> str:
+    return " ".join(unicodedata.normalize("NFKC", texto).casefold().split()) if isinstance(texto, str) else ""
+
+
+def _lista_ids(valor: object) -> bool:
+    """Rótulos não vazios; IDs de controles são literais e podem diferir por caixa."""
+    return (isinstance(valor, list)
+            and all(isinstance(x, str) and x.strip() and x == x.strip() for x in valor)
+            and len(set(valor)) == len(valor))
+
+
+def _checar_direcoes(direcoes: object) -> list[dict[str, Any]]:
+    """Apanha duplicatas declaradas; não julga imagens nem equivalência semântica."""
+    if not isinstance(direcoes, list) or len(direcoes) < 2:
+        return [{"tipo": "direcoes_invalidas", "detalhe": "para comparar, informe duas ou mais direções"}]
+    achados: list[dict[str, Any]] = []
+    vistos: set[tuple[str, str]] = set()
+    ids: set[str] = set()
+    for i, d in enumerate(direcoes):
+        vals = [_chave(d.get(k)) for k in ("id", "composicao", "acao_principal")] if isinstance(d, dict) else []
+        if not vals or not all(vals) or vals[0] in ids:
+            achados.append({"tipo": "direcao_invalida", "indice": i, "detalhe": "ID único, composição e ação são obrigatórios"})
+            continue
+        ident, composicao, acao = vals
+        ids.add(ident)
+        if (composicao, acao) in vistos:
+            achados.append({"tipo": "direcao_repetida", "indice": i, "detalhe": "mesma composição e ação declaradas; mudar a cor não é outra direção"})
+        vistos.add((composicao, acao))
+    return achados
+
+
 def auditar_ui(
     relatorio: dict[str, Any],
     *,
@@ -72,6 +104,7 @@ def auditar_ui(
         safety.safe_json(relatorio, field="ui_audit", check_secrets=True)
     except safety.SafetyError as exc:
         return {
+            "escopo": _escopo_ui(),
             "veredito": "RECUSADO",
             "achados": [{"tipo": "relatorio_invalido", "detalhe": str(exc)}],
             "contrastes": [],
@@ -81,6 +114,7 @@ def auditar_ui(
 
     if not isinstance(relatorio, dict):
         return {
+            "escopo": _escopo_ui(),
             "veredito": "RECUSADO",
             "achados": [{"tipo": "relatorio_invalido", "detalhe": "deve ser objeto"}],
             "contrastes": [],
@@ -103,14 +137,29 @@ def auditar_ui(
     if not isinstance(viewports, list) or not viewports:
         achados.append({"tipo": "sem_viewports", "detalhe": "informe ao menos um viewport auditado"})
     else:
-        for vp in viewports:
+        nomes: set[str] = set()
+        for idx, vp in enumerate(viewports):
             if not isinstance(vp, dict):
                 achados.append({"tipo": "viewport_invalido", "detalhe": "entrada de viewport deve ser objeto"})
                 continue
-            nome = str(vp.get("nome") or "sem-nome")
-            declarados = set(vp.get("controles_declarados") or [])
-            acionados = set(vp.get("controles_acionados") or [])
-            estados = vp.get("estados")
+            nome = vp.get("nome")
+            chave = _chave(nome)
+            if not chave:
+                achados.append({"tipo": "viewport_invalido", "indice": idx, "detalhe": "nome de viewport deve ser texto não vazio"})
+                continue
+            if chave in nomes:
+                achados.append({"tipo": "viewport_duplicado", "indice": idx, "viewport": nome, "detalhe": "identidade de viewport já declarada"})
+                continue
+            nomes.add(chave)
+            invalidos = [campo for campo in ("controles_declarados", "controles_acionados", "estados")
+                         if not _lista_ids(vp.get(campo))]
+            if invalidos:
+                achados.append({"tipo": "inventario_invalido", "viewport": nome, "campos": invalidos,
+                                "detalhe": "esperada lista de textos únicos, não vazios e sem espaços nas bordas"})
+                continue
+            declarados = set(vp["controles_declarados"])
+            acionados = set(vp["controles_acionados"])
+            estados = vp["estados"]
             faltando = sorted(declarados - acionados)
             extras = sorted(acionados - declarados)
             cobertura[nome] = {
@@ -193,14 +242,27 @@ def auditar_ui(
                         "tipo": "clone_cromatico",
                         "alternativas": [id_a, id_b],
                         "distancia_max": round(max(dists), 4),
-                        "detalhe": f"'{id_a}' e '{id_b}' são visualmente idênticas/clone (distância máx {max(dists):.4f} < {clone_threshold})",
+                        "detalhe": f"'{id_a}' e '{id_b}' têm paletas quase idênticas nas cores comparadas (distância máx {max(dists):.4f} < {clone_threshold})",
                     })
+
+    # "alternativas" compara PALETAS legadas; "direcoes" compara composição/ação.
+    # Duas direções podem e frequentemente devem compartilhar as mesmas cores.
+    if "direcoes" in relatorio:
+        achados.extend(_checar_direcoes(relatorio["direcoes"]))
 
     veredito = "RECUSADO" if achados else "APROVADO"
     return {
+        "escopo": _escopo_ui(),
         "veredito": veredito,
         "achados": achados,
         "contrastes": contrastes,
         "cobertura": cobertura,
         "not_proven": not_proven,
     }
+
+
+def _escopo_ui() -> dict[str, str]:
+    # Esta função não lê builds, DOM, screenshots nem a decisão do responsável.
+    # Metadado de saída constante, inclusive em recusa; não aceitar como atestado de UX.
+    return {"objeto": "relatorio_declarado", "execucao_ui": "NAO_MEDIDO",
+              "pixels": "NAO_MEDIDO", "aprovacao_estetica": "NAO_MEDIDO"}
