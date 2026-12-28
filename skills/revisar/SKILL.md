@@ -27,6 +27,19 @@ description: Revisao adversarial em contexto limpo, auditoria em fases com achad
 5. **Fase 4 — Validacao de cobertura**: verifique se existe contraprova negativa (o teste realmente falha quando o bug volta?).
 6. **Registre com `templates/revisao.md`**: separe bloqueadores de sugestoes opcionais.
 
+## Revisao de PRs (2 camadas)
+
+- **Camada 1 (mecanica, antes de opinar)**: rode a suite de testes nos SOs suportados (ex.: Linux + Windows), `engstack check --repo .`, `git diff --check` e verifique higiene (sem pastas de diario/laboratorio com hashes ausentes no repositorio publico).
+- **Camada 2 (merito independente)**: revisor distinto do autor avalia fronteira de escopo, anti-bloat e reproduz bloqueadores com contraprova executavel.
+- **Ciclo assincrono**: comentarios de revisao ficam no fio do PR; apos ajustes ou discordancia tecnica fundamentada, o autor marca `PRONTO_PARA_REVISAO` com o novo SHA. Merge final e sempre decisao do mantenedor.
+
+## Ciclos iterativos (quando o risco justifica)
+
+- Fixe hipótese, escopo, meta observável, contraprova, orçamento e regra de parada.
+- Faça rodadas curtas: procurar, reproduzir, corrigir, retestar com revisor distinto. Para carga, declare cenário, limites e baseline.
+- Classifique severidade e bloqueio; achado confirmado bloqueante impede promoção até correção/reteste no SHA novo ou decisão explícita de escopo/risco pelo mantenedor. Omitir achado nunca o resolve.
+- Pare por meta atingida, orçamento ou ausência de progresso; reporte riscos residuais e `NAO_MEDIDO`. Não simule aprovação por preencher um formulário.
+
 ## Prova de pronto
 
 - Todo achado bloqueador traz evidencia e passos para reproduzir (nunca "talvez falhe").

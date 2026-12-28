@@ -37,7 +37,6 @@ python engstack.py route --intencao pesquisar --risco alto --modo livre
 | `python engstack.py check [--repo .] [--staged] [--pii-config PATH]` | Verificacoes rapidas de seguranca, segredos e higiene de repositorio. |
 | `python engstack.py audit-skill <pasta>` | Audita uma skill externa antes de adota-la (alias: `audit`). |
 | `python engstack.py proof <inspect\|run\|verify> ...` | Executa, inspeciona e verifica provas funcionais e contraprovas. |
-| `python engstack.py ciclo <iniciar\|registrar\|resumo\|cancelar> ...` | Ledger local de descoberta, carga/stress e melhoria; [contrato e exemplos](CICLOS.md). |
 | `python engstack.py memoria <operacao> ...` | Gerencia os 4 espacos de memoria (`propor`, `aprovar`, `buscar`, `contexto`, `substituir`, `expirar`, `retirar`, `esquecer`, `reindexar`, `verificar`). |
 | `python engstack.py publicar --repo . --destino PATH --allowlist PATH` | Exporta uma arvore limpa orientada por allowlist, sem force-push. |
 
@@ -62,6 +61,26 @@ A memoria informa e **nunca autoriza**. Fica separada fisicamente em 4 espacos:
 4. **Privado / Quarentena** — registros sensiveis ou retirados com tombstone; nunca entram em exportacoes publicas nem no contexto automatico.
 
 Orcamento padrao de contexto: cerca de 5 fichas (~1000 tokens) por tarefa.
+
+### Ficha duravel de tarefa
+
+Os comandos `memoria tarefa criar --arquivo CAMINHO ...`, `memoria tarefa ler
+--arquivo CAMINHO` e `memoria tarefa efeito --arquivo CAMINHO --chave CHAVE
+--descricao DESCRICAO` registram o progresso local. Criar em caminho ocupado
+falha sem sobrescrever a ficha. O registro de efeito le, altera e grava sob a
+mesma trava, preservando registros confirmados por outros processos.
+
+Na API Python, atualize usando `carregar_ficha_tarefa`, modifique a ficha e
+depois use `salvar_ficha_tarefa`. A gravacao compara a revisao observada com a
+atual sob trava. Em caso de conflito, releia e reaplique a alteracao; nao
+regrave a copia obsoleta. Uma versao de esquema desconhecida e recusada.
+
+A troca atomica protege o arquivo contra escrita parcial; apos interrupcao,
+releia a ficha antes de repetir um efeito e use a mesma chave idempotente.
+Isto protege o registro local, nao torna transacionais efeitos externos nem
+garante durabilidade contra falha fisica do disco. Escritores devem usar
+essa versao da API/CLI para respeitar a trava; nao misture escritores antigos
+ou alteracoes manuais concorrentes.
 
 ## Estrutura do repositorio
 

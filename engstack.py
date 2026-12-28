@@ -375,13 +375,6 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_proof.add_argument("proof_args", nargs=argparse.REMAINDER)
 
-    p_ciclo = sub.add_parser(
-        "ciclo",
-        help="Registra e resume ciclos de qualidade locais; nao executa ensaios.",
-        add_help=False,
-    )
-    p_ciclo.add_argument("ciclo_args", nargs=argparse.REMAINDER)
-
     p_mem = sub.add_parser(
         "memoria",
         help=(
@@ -397,9 +390,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     raw = list(sys.argv[1:] if argv is None else argv)
-    if raw and raw[0] in {"proof", "memoria", "check", "ciclo"}:
-        if raw[0] == "ciclo":
-            return _lazy_call("ferramentas.qualidade.ciclo", "cli_ciclo", raw[1:])
+    if raw and raw[0] in {"proof", "memoria", "check"}:
         if raw[0] == "proof":
             return _lazy_call("ferramentas.qualidade.proof_run", "cli_proof", raw[1:])
         if raw[0] == "memoria":
@@ -420,8 +411,6 @@ def main(argv: list[str] | None = None) -> int:
         return _lazy_call("ferramentas.seguranca.skill_scan", "cli_scan", args)
     if cmd == "publicar":
         return _lazy_call("ferramentas.seguranca.publicar", "cli_publicar", args)
-    if cmd == "ciclo":
-        return _lazy_call("ferramentas.qualidade.ciclo", "cli_ciclo", list(args.ciclo_args))
     if cmd == "proof":
         return _lazy_call("ferramentas.qualidade.proof_run", "cli_proof", list(args.proof_args))
     if cmd == "memoria":
