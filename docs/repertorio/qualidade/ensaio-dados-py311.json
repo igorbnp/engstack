@@ -1,0 +1,75 @@
+{
+  "aggregation": {
+    "correct": {
+      "checks": {
+        "example_single_bucket": true,
+        "golden_ten_individual_trials": true,
+        "partition_invariant": true,
+        "permutation_invariant": true,
+        "rate_in_range": true
+      },
+      "split_result": "1/10"
+    },
+    "mean_of_means": {
+      "checks": {
+        "example_single_bucket": true,
+        "golden_ten_individual_trials": false,
+        "partition_invariant": false,
+        "permutation_invariant": true,
+        "rate_in_range": true
+      },
+      "split_result": "1/2"
+    }
+  },
+  "python": "3.11.16",
+  "recovery": {
+    "atomic": {
+      "interrupted": {
+        "balance": 7,
+        "business_contract": true,
+        "exit_codes": [
+          17,
+          0
+        ],
+        "rows_seen": 1,
+        "sqlite_integrity_check": true
+      },
+      "normal": {
+        "balance": 7,
+        "business_contract": true,
+        "exit_codes": [
+          0,
+          0
+        ],
+        "rows_seen": 1,
+        "sqlite_integrity_check": true
+      }
+    },
+    "two_commits": {
+      "interrupted": {
+        "balance": 14,
+        "business_contract": false,
+        "exit_codes": [
+          17,
+          0
+        ],
+        "rows_seen": 1,
+        "sqlite_integrity_check": true
+      },
+      "normal": {
+        "balance": 7,
+        "business_contract": true,
+        "exit_codes": [
+          0,
+          0
+        ],
+        "rows_seen": 1,
+        "sqlite_integrity_check": true
+      }
+    }
+  },
+  "schema": 1,
+  "scope": "synthetic fixtures, bounded cases; no project affected",
+  "source_sha256": "de9eb7b742c753c24e286ba5c502758b85c24a4e95120dc3bc0f37dfbd6a414f",
+  "sqlite": "3.53.1"
+}

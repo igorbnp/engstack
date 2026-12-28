@@ -1,0 +1,24 @@
+{
+  "scope": "single headless Chromium, offline fixture; pointer and keyboard, not physical device",
+  "playwright_core": "1.66.1",
+  "chromium": "158.0.8127.107",
+  "source_sha256": "ef0dac7f9ad3e3ece402a07c70c2a6eb606907f6d1f8136e298670833fc8cf22",
+  "results": {
+    "correct": {
+      "screenshot_sha256": "29312a4e986fade72362f3b19d56fc3852ac4a454e372f4d145158f8d0a244f7",
+      "controls": 1,
+      "after_event": "1",
+      "after_tab_enter": "2",
+      "pointer_result": "clicked",
+      "after_pointer": "3"
+    },
+    "transparent_overlay": {
+      "screenshot_sha256": "29312a4e986fade72362f3b19d56fc3852ac4a454e372f4d145158f8d0a244f7",
+      "controls": 1,
+      "after_event": "1",
+      "after_tab_enter": "2",
+      "pointer_result": "intercepted",
+      "after_pointer": "2"
+    }
+  }
+}
