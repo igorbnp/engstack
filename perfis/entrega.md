@@ -41,6 +41,7 @@ Para decisões relevantes de persistência, formato de troca, migração ou sinc
 ## Acessibilidade e desempenho
 
 - Acessibilidade: operável por teclado e ponteiro em `100%` e `150%`, contraste mínimo `4,5:1` (texto) e `3:1` (controles/foco), foco visível e movimento reduzido respeitado.
+  - Se a interface compõe estados (seleção, destaque, camada, fotografia, tema) ou reconstrói controles, prove o caso combinado no render real e na jornada de entrada: amostre tinta e fundo adjacentes após composição; inclua efeitos acumulados e limite efetivo de repetições; durante reflow/recriação, conserve o foco no mesmo controle lógico ou no substituto justificável e comprove sua próxima ação por teclado. Se estado depende da geometria que ele próprio altera (indicadores, paginação, barras), prove convergência e ausência de oscilação após render, observando estado e dimensões em sucessivos frames. Tokens isolados e telas abertas já em cada tamanho não provam esses efeitos. [Receita e contraprovas](../docs/provas/estados-compostos.md).
 - Desempenho: fixe limites antes de medir (abertura útil em ms, memória privada em MiB, CPU ociosa em %, pior intervalo entre quadros em ms). Execute referência e candidato em pelo menos 3 rodadas e compare mediana e pior valor.
 
 Para investigar gargalos, caudas de latência, regressões e custo por tarefa útil, consulte opcionalmente o [repertório contextual de desempenho](../docs/repertorio/desempenho/catalogo.md). Escolha medições pertinentes ao alvo; os ensaios sintéticos não qualificam desempenho de outro artefato ou dispositivo.
