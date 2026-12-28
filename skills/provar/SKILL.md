@@ -23,7 +23,10 @@ description: Separa check de proof, exige Errata executavel, provas positivas/ne
 1. **Provas positivas e negativas**: todo controle critico precisa de:
    - caso **positivo** (o uso valido funciona como esperado);
    - caso **negativo** (entrada invalida, erro ou violacao e rejeitada — evita falso `PASS`).
+   - em limiares quantitativos, compare o valor medido sem arredondar; preserve esse valor como evidencia e formate so para apresentacao. Exercite casos abaixo, no limite e acima.
 2. **Saude funcional real**: nao aceite "HTTP 200" ou "arquivo existe". Exercite o fluxo real (consulta, persistencia, resposta semantica, saida de CLI, codigo de erro).
+   - Liste pontos de entrada, superficies e clientes relevantes; a prova CLI nao cobre automaticamente teclado, GUI, API ou dispositivo. Verifique acao pela entrada publica e efeito observavel.
+   - Quando houver receita de teste, inclua seus bytes nos `inputs` da prova; distinga receita desatualizada, falha no teste e regressao observada. Omitido fica `NAO_MEDIDO`.
 3. **Errata executavel (`templates/errata.md`)**: ao corrigir um bug real, escreva uma contraprova que:
    - **reprova** no commit/estado defeituoso exato;
    - **passa** no commit corrigido.
@@ -31,13 +34,6 @@ description: Separa check de proof, exige Errata executavel, provas positivas/ne
    - `PASSOU`: comando executado agora, retorno valido e evidencia conferida.
    - `FALHOU`: comando executado e falhou (nao esconda).
    - `NAO_MEDIDO`: nao foi possivel executar (ferramenta ausente, sem ambiente alvo). Nunca promova `NAO_MEDIDO` a `PASSOU`.
-
-5. **Mapa local de superficies (sob demanda)**: em produto com varias entradas
-   de usuario ou clientes de programa, descubra as entradas no codigo/contrato
-   e mantenha uma receita curta por funcionalidade e entrada real. Teclado,
-   controle, CLI, biblioteca, API e GUI nao se certificam entre si. Leia
-   [mapa e manutencao](referencias/superficies.md). Nao crie nova skill obrigatoria:
-   reaproveite o harness e a prova existentes.
 
 ## Prova de pronto
 

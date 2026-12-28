@@ -84,6 +84,25 @@ class TestTokens(unittest.TestCase):
         # Determinismo byte a byte
         self.assertEqual(artefatos, tokens.gerar_de_css(TOKENS_CSS_VALIDO))
 
+    def test_tokens_comparam_limiar_antes_de_arredondar(self) -> None:
+        # Protege o outro calculador de contraste: texto e controles.
+        casos = [
+            ("#070707", "#777777", 4.5, False),
+            ("#020202", "#757575", 4.5, True),
+            ("#000000", "#595959", 3.0, False),
+            ("#050505", "#5b5b5b", 3.0, True),
+        ]
+        for frente, fundo, minimo, aprovado in casos:
+            with self.subTest(frente=frente, fundo=fundo, minimo=minimo):
+                tema = {"--cor-frente": frente, "--cor-fundo": fundo}
+                pares = (("--cor-frente", "--cor-fundo", minimo),)
+                if aprovado:
+                    res = tokens.conferir(tema, tema, pares)
+                    self.assertEqual(res["claro"]["--cor-frente/--cor-fundo"], minimo)
+                else:
+                    with self.assertRaises(ValueError):
+                        tokens.conferir(tema, tema, pares)
+
     def test_rejeita_contraste_insuficiente_e_cli_check(self) -> None:
         baixo = TOKENS_CSS_VALIDO.replace("--cor-texto: #111827;", "--cor-texto: #cccccc;")
         with self.assertRaises(ValueError):
