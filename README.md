@@ -86,6 +86,37 @@ engstack/
 
 `contrato.md`, `adr.md`, `ficha-tarefa.yaml`, `errata.md`, `revisao.md`, `prova.json`.
 
+### Executar o exemplo de prova
+
+Na raiz do Engstack, com Python no PATH:
+
+```bash
+python engstack.py proof inspect templates/prova.json --json
+python engstack.py proof run templates/prova.json --approve TOKEN_DO_INSPECT --receipt local/prova-recibo.json --json
+python engstack.py proof verify templates/prova.json --receipt local/prova-recibo.json --json
+```
+
+Confira o argv e substitua `TOKEN_DO_INSPECT` pelo token exibido por `inspect`.
+O exemplo executa dois testes reais de `route`: modo rapido com JSON valido
+e intencao invalida com codigo de saida 2. Se qualquer teste falhar, a prova
+falha. `run` retorna `PASS` e `verify` retorna `VALID` quando a prova passa
+e seu recibo permanece atual; mudancas na spec ou nos arquivos declarados
+tornam a verificacao `STALE`.
+
+Adapte `comando` (um argv, sem shell), `cwd` (relativo ao arquivo da spec),
+`inputs` e `outputs` (arquivos relativos ao cwd) e `timeout_s` ao produto.
+Use um comando que execute casos positivo e negativo e retorne nao zero
+quando algum falhar. Nao inclua o proprio teste de ciclo de prova no argv
+do exemplo. `outputs: []` indica que o comando nao gera arquivos de resultado;
+o recibo e salvo separadamente. Rode `python engstack.py check --staged` para
+higiene; nao substitui a prova funcional.
+
+Errata: no commit `1e5203921d4b33108c12887057099b9877c019ca` o
+template usava `comandos`, incompatível com o campo `comando` da CLI.
+O teste `test_template_prova_fluxo_e_stale`, em `testes/test_cli.py`,
+reprova quando executado contra o template defeituoso e verifica o ciclo real
+de prova e a invalidação de recibo após alterar um input em copia descartavel.
+
 ## Integracao em outro projeto
 
 Leia [integracoes/entrada-minima.md](integracoes/entrada-minima.md) para adicionar apenas um `AGENTS.md` curto e um `engstack.lock` no projeto alvo, sem poluir seu `HOME`.
