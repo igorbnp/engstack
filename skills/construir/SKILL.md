@@ -30,6 +30,8 @@ Leia apenas o perfil da plataforma alvo antes de editar:
 6. **Erros claros e contratos enxutos**: falhe com mensagem acionavel; nunca engula excecao silenciosamente para simular sucesso.
 7. **Verifique imediatamente**: rode os testes e o `check` pertinentes antes de devolver a fatia.
 
+Opcional, quando a decisão envolver CI, repetição de jobs, empacotamento ou publicação: consulte o [repertório de automação e entrega](../../docs/repertorio/automacao-entrega/README.md) para comparar o mínimo local com alternativas; ele não exige instalar nada.
+
 ## Regras de fronteira
 
 - Edite somente os arquivos necessarios para a tarefa (evite refatoracao oportuna fora do escopo).

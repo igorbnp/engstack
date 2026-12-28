@@ -32,6 +32,10 @@ description: Regua mecanica de pesquisa em 3 niveis (0/1/2), 4 canais complement
 5. **Passagem cega**: antes de concluir, formule a pergunta neutra sem sua hipotese preferida (ou delegue a revisor sem o rascunho) para verificar se a conclusao se sustenta sem vies de confirmacao.
 6. **Regra de parada**: pare assim que os canais convergirem na pergunta central ou quando duas fontes primarias contraditorias forem isoladas e registradas. Nao colete links por volume.
 
+## Repertorio opcional
+
+Para documentacao publica, verificacao do escopo de fontes e continuidade de pesquisas, consulte [Documentacao e pesquisa](../../docs/repertorio/documentacao/README.md) quando ajudar a tarefa. O guia traz alternativas e ensaios portateis; nao cria novo gate.
+
 ## Saida esperada
 
 - Fato confirmado com fonte e data/versao quando aplicavel.
