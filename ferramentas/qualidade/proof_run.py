@@ -73,6 +73,18 @@ def _carregar_spec(spec_path: str | os.PathLike[str]) -> tuple[dict[str, Any], s
     if not isinstance(comando, list) or not comando or not all(isinstance(x, str) and x for x in comando):
         raise ProofError("campo 'comando' deve ser lista não vazia de strings (argv, sem shell=True)")
 
+    # Marcador explícito e restrito a argv[0]. A resolução vem ANTES do token
+    # e permanece no comando exibido/aprovado; nunca substituímos "python"
+    # silenciosamente depois da aprovação.
+    comando = list(comando)
+    if comando[0] == "@python":
+        if not sys.executable:
+            raise ProofError("interpretador Python atual indisponível")
+        executavel = pathlib.Path(sys.executable)
+        if not executavel.is_absolute() or not executavel.is_file():
+            raise ProofError("interpretador Python atual indisponível")
+        comando[0] = str(executavel)
+
     inputs = dados.get("inputs", [])
     if not isinstance(inputs, list) or not all(isinstance(x, str) and x for x in inputs):
         raise ProofError("campo 'inputs' deve ser lista de strings")

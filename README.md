@@ -62,6 +62,26 @@ A memoria informa e **nunca autoriza**. Fica separada fisicamente em 4 espacos:
 
 Orcamento padrao de contexto: cerca de 5 fichas (~1000 tokens) por tarefa.
 
+### Ficha duravel de tarefa
+
+Os comandos `memoria tarefa criar --arquivo CAMINHO ...`, `memoria tarefa ler
+--arquivo CAMINHO` e `memoria tarefa efeito --arquivo CAMINHO --chave CHAVE
+--descricao DESCRICAO` registram o progresso local. Criar em caminho ocupado
+falha sem sobrescrever a ficha. O registro de efeito le, altera e grava sob a
+mesma trava, preservando registros confirmados por outros processos.
+
+Na API Python, atualize usando `carregar_ficha_tarefa`, modifique a ficha e
+depois use `salvar_ficha_tarefa`. A gravacao compara a revisao observada com a
+atual sob trava. Em caso de conflito, releia e reaplique a alteracao; nao
+regrave a copia obsoleta. Uma versao de esquema desconhecida e recusada.
+
+A troca atomica protege o arquivo contra escrita parcial; apos interrupcao,
+releia a ficha antes de repetir um efeito e use a mesma chave idempotente.
+Isto protege o registro local, nao torna transacionais efeitos externos nem
+garante durabilidade contra falha fisica do disco. Escritores devem usar
+essa versao da API/CLI para respeitar a trava; nao misture escritores antigos
+ou alteracoes manuais concorrentes.
+
 ## Estrutura do repositorio
 
 ```text
@@ -88,7 +108,7 @@ engstack/
 
 ### Executar o exemplo de prova
 
-Na raiz do Engstack, com Python no PATH:
+Na raiz do Engstack, usando o Python disponivel (em Linux sem alias, use `python3`):
 
 ```bash
 python engstack.py proof inspect templates/prova.json --json
@@ -96,7 +116,11 @@ python engstack.py proof run templates/prova.json --approve TOKEN_DO_INSPECT --r
 python engstack.py proof verify templates/prova.json --receipt local/prova-recibo.json --json
 ```
 
-Confira o argv e substitua `TOKEN_DO_INSPECT` pelo token exibido por `inspect`.
+O marcador explícito `@python` apenas em `comando[0]` resolve o executavel do
+interpretador Python atual antes da aprovacao. O `inspect` exibe o argv absoluto
+resultante, incluido no token; se mudar o interpretador, inspecione novamente.
+Nenhum executavel literal e substituido silenciosamente. Confira o argv e
+substitua `TOKEN_DO_INSPECT` pelo token exibido por `inspect`.
 O exemplo executa dois testes reais de `route`: modo rapido com JSON valido
 e intencao invalida com codigo de saida 2. Se qualquer teste falhar, a prova
 falha. `run` retorna `PASS` e `verify` retorna `VALID` quando a prova passa

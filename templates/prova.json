@@ -2,7 +2,7 @@
   "id": "PROVA-001",
   "titulo": "Route em modo rapido retorna JSON valido e rejeita intencao invalida",
   "comando": [
-    "python",
+    "@python",
     "-B",
     "-m",
     "unittest",

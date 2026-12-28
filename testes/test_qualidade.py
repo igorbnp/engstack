@@ -74,6 +74,39 @@ class TestProofRun(unittest.TestCase):
                 rc = proof_run.cli_proof(["verify", str(spec), "--receipt", str(recibo), "--json"])
             self.assertEqual(rc, 1)
 
+    def test_python_portavel_vincula_argv_exato_ao_token(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            spec = base / "spec.json"
+            command = ["@python", "-c", "print('ok')", "@python"]
+            spec.write_text(json.dumps({"id": "prova-python-port", "comando": command}), encoding="utf-8")
+            ins = proof_run.inspect_spec(spec)
+            esperado = [str(pathlib.Path(sys.executable)), *command[1:]]
+            self.assertEqual(ins["comando"], esperado)
+
+            # Mudança do interpretador resolvido invalida aprovação antes do subprocesso.
+            outro = base / "outro-executavel"
+            outro.write_bytes(b"fixture")
+            with mock.patch.object(proof_run.sys, "executable", str(outro)):
+                self.assertNotEqual(proof_run.inspect_spec(spec)["token"], ins["token"])
+                with mock.patch.object(proof_run.subprocess, "run") as run:
+                    with self.assertRaises(proof_run.ProofError):
+                        proof_run.run_spec(spec, ins["token"])
+                    run.assert_not_called()
+
+            for ausente in (None, "", "python-inexistente"):
+                with self.subTest(ausente=ausente), mock.patch.object(proof_run.sys, "executable", ausente):
+                    with self.assertRaises(proof_run.ProofError):
+                        proof_run.inspect_spec(spec)
+
+            result = proof_run.run_spec(spec, ins["token"])
+            self.assertEqual(result["status"], "PASS")
+            self.assertEqual(result["comando"], esperado)
+
+            # Um "python" literal continua literal; não o reinterprete.
+            spec.write_text(json.dumps({"id": "prova-python-literal", "comando": ["python", "--version"]}), encoding="utf-8")
+            self.assertEqual(proof_run.inspect_spec(spec)["comando"], ["python", "--version"])
+
     def test_snapshot_unico_sem_releitura_e_mutacao_durante_execucao_vira_stale(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             base = pathlib.Path(tmp)
@@ -122,6 +155,73 @@ class TestUiAudit(unittest.TestCase):
     def test_contraste_wcag_real(self) -> None:
         self.assertAlmostEqual(ui_audit.contraste_wcag("#000000", "#FFFFFF"), 21.0, places=1)
         self.assertLess(ui_audit.contraste_wcag("#777777", "#999999"), 4.5)
+
+    @staticmethod
+    def _relatorio_contraste(par: dict) -> dict:
+        return {
+            "viewports": [{
+                "nome": "desktop",
+                "largura": 820,
+                "altura": 560,
+                "controles_declarados": ["salvar"],
+                "controles_acionados": ["salvar"],
+                "estados": ["inicial", "salvo"],
+            }],
+            "pares_contraste": [{"id": "texto", **par}],
+            "not_proven": [],
+        }
+
+    def test_contraste_decide_com_razao_nao_arredondada(self) -> None:
+        # WCAG 2.2 1.4.3: razoes abaixo do limiar nao passam por
+        # arredondamento. Valores de referencia calculados com sRGB.
+        casos = [
+            ("#070707", "#777777", False, 4.498348086421433, 4.5, False),
+            ("#020202", "#757575", False, 4.503095875365348, 4.5, True),
+            ("#000000", "#595959", True, 2.9979745649422775, 3.0, False),
+            ("#050505", "#5b5b5b", True, 3.0012341276530474, 3.0, True),
+        ]
+        for fg, bg, grande, referencia, minimo, aprovado in casos:
+            with self.subTest(fg=fg, bg=bg, grande=grande):
+                res = ui_audit.auditar_ui(self._relatorio_contraste({
+                    "fg": fg, "bg": bg, "texto_grande": grande,
+                }))
+                medida = res["contrastes"][0]
+                self.assertEqual(medida["minimo"], minimo)
+                self.assertEqual(medida["aprovado"], aprovado)
+                self.assertEqual(res["veredito"], "APROVADO" if aprovado else "RECUSADO")
+                self.assertAlmostEqual(medida["razao"], referencia, places=10)
+                if not aprovado:
+                    achado = res["achados"][0]
+                    self.assertEqual(achado["tipo"], "contraste_insuficiente")
+                    self.assertLess(achado["razao"], minimo)
+
+    def test_contraste_aceita_igualdade_com_limiar_exato(self) -> None:
+        fg, bg = "#020202", "#757575"
+        minimo = ui_audit.contraste_wcag(fg, bg)
+        res = ui_audit.auditar_ui(
+            self._relatorio_contraste({"fg": fg, "bg": bg}),
+            contraste_min=minimo,
+        )
+        self.assertEqual(res["veredito"], "APROVADO")
+
+    def test_texto_grande_aceita_somente_booleano_e_ausencia_e_normal(self) -> None:
+        base = {"fg": "#808080", "bg": "#ffffff"}  # 3.95:1
+        for campo in ({}, {"texto_grande": False}):
+            with self.subTest(campo=campo):
+                res = ui_audit.auditar_ui(self._relatorio_contraste({**base, **campo}))
+                self.assertEqual(res["veredito"], "RECUSADO")
+                self.assertEqual(res["contrastes"][0]["minimo"], 4.5)
+        res = ui_audit.auditar_ui(self._relatorio_contraste({**base, "texto_grande": True}))
+        self.assertEqual(res["veredito"], "APROVADO")
+        self.assertEqual(res["contrastes"][0]["minimo"], 3.0)
+        for valor in ("false", "true", "", 0, 1, 3.0, None, [], {}):
+            with self.subTest(valor=valor):
+                res = ui_audit.auditar_ui(self._relatorio_contraste({
+                    **base, "texto_grande": valor,
+                }))
+                self.assertEqual(res["veredito"], "RECUSADO")
+                self.assertIn("texto_grande_invalido", {a["tipo"] for a in res["achados"]})
+                self.assertEqual(res["contrastes"], [])
 
     def test_relatorio_aprovado_vs_recusado_controle_contraste_clone_not_proven(self) -> None:
         bom = {

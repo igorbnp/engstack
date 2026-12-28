@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -50,13 +51,14 @@ EXPECTED_INTEGRACOES = [
 ]
 
 
-def _run_cli(*args: str) -> subprocess.CompletedProcess[str]:
+def _run_cli(*args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [sys.executable, "-B", "-X", "utf8", str(CLI), *args],
         cwd=str(ROOT),
         capture_output=True,
         text=True,
         encoding="utf-8",
+        env=env,
         check=False,
     )
 
@@ -277,7 +279,19 @@ class TestEngstackDocumentos(unittest.TestCase):
             spec = base / "templates" / "prova.json"
             recibo = base / "recibo.json"
 
-            ins = _run_cli("proof", "inspect", str(spec), "--json")
+            env = None
+            if sys.platform.startswith("linux"):
+                # Contraprova: PATH só oferece python3 e git; nunca "python".
+                bin_dir = base / "bin"
+                bin_dir.mkdir()
+                (bin_dir / "python3").symlink_to(sys.executable)
+                git = shutil.which("git")
+                self.assertIsNotNone(git)
+                (bin_dir / "git").symlink_to(git)
+                env = {**os.environ, "PATH": str(bin_dir)}
+                self.assertIsNone(shutil.which("python", path=env["PATH"]))
+
+            ins = _run_cli("proof", "inspect", str(spec), "--json", env=env)
             self.assertEqual(ins.returncode, 0, msg=ins.stderr)
             dados = json.loads(ins.stdout)
             self.assertEqual(dados["status"], "INSPECTED")
@@ -286,23 +300,23 @@ class TestEngstackDocumentos(unittest.TestCase):
             # Um argv especifico, com casos positivo e negativo, sem recursao
             # na suite que verifica o proprio template.
             self.assertEqual(dados["comando"], [
-                "python", "-B", "-m", "unittest",
+                str(Path(sys.executable)), "-B", "-m", "unittest",
                 "testes.test_cli.TestEngstackCLI.test_route_modo_rapido_minimo",
                 "testes.test_cli.TestEngstackCLI.test_route_rejeita_intencao_invalida",
             ])
 
             run = _run_cli("proof", "run", str(spec), "--approve", dados["token"],
-                           "--receipt", str(recibo), "--json")
+                           "--receipt", str(recibo), "--json", env=env)
             self.assertEqual(run.returncode, 0, msg=run.stderr or run.stdout)
             self.assertEqual(json.loads(run.stdout)["status"], "PASS")
 
-            ver = _run_cli("proof", "verify", str(spec), "--receipt", str(recibo), "--json")
+            ver = _run_cli("proof", "verify", str(spec), "--receipt", str(recibo), "--json", env=env)
             self.assertEqual(ver.returncode, 0, msg=ver.stderr or ver.stdout)
             self.assertEqual(json.loads(ver.stdout)["status"], "VALID")
 
             with (base / "engstack.py").open("ab") as arq:
                 arq.write(b"\n# input modificado apos a prova\n")
-            stale = _run_cli("proof", "verify", str(spec), "--receipt", str(recibo), "--json")
+            stale = _run_cli("proof", "verify", str(spec), "--receipt", str(recibo), "--json", env=env)
             self.assertEqual(stale.returncode, 1, msg=stale.stderr or stale.stdout)
             dados_stale = json.loads(stale.stdout)
             self.assertEqual(dados_stale["status"], "STALE")
