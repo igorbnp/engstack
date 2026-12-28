@@ -62,6 +62,13 @@ A memoria informa e **nunca autoriza**. Fica separada fisicamente em 4 espacos:
 
 Orcamento padrao de contexto: cerca de 5 fichas (~1000 tokens) por tarefa.
 
+### Integridade do esquecimento privado
+
+- Um registro de tombstones invalido bloqueia leituras e mutacoes privadas; o escopo projeto continua independente. Registro ausente com geracao anterior ou desconhecida no indice, ou registro valido com geracao inferior a geracao privada comprovada no indice, tambem bloqueia, inclusive durante restauracao sob trava.
+- O compromisso logico do esquecimento ocorre ao gravar o tombstone valido, antes da remocao da ficha e da limpeza do indice. Se a gravacao falhar antes desse compromisso, a ficha permanece intacta. Se a limpeza falhar depois dele, a ficha ja esta logicamente esquecida: repita `esquecer` para concluir a limpeza e, se necessario, `reindexar` para recuperar a busca. Nao restaure conteudo para contornar o tombstone.
+- Na quarentena, `verificar` sinaliza erro sem ler as fichas nem consultar o conteudo do indice; totais e presenca do indice ficam nulos (nao medidos). Recupere o registro de tombstones autentico e mais recente a partir de uma guarda conferida antes de tentar a restauracao. Nao substitua um registro invalido ou antigo por um vazio. A verificacao privada nao cria raiz nem inicializa trava; raiz inexistente esta vazia, raiz existente sem trava utilizavel fica nao medida. Indice anterior a guarda nao fornece linhas nem conflitos a auditoria.
+- Memoria nova/legada sem tombstones e sem evidencia de geracao anterior ainda pode ser usada. O indice e cache reconstruivel: geracao superior valida e evidencia de regressao, nao autentica a guarda. Com guarda existente valida e indice ilegivel, e possivel reconstruir o cache; a substituicao/perda simultanea da guarda e da evidencia de geracao nao e detectavel automaticamente. Mantenha guarda autentica separada. O esquecimento e logico, nao uma garantia de apagamento forense ou de copias historicas.
+
 ### Ficha duravel de tarefa
 
 Os comandos `memoria tarefa criar --arquivo CAMINHO ...`, `memoria tarefa ler

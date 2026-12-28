@@ -13,6 +13,7 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import tempfile
 import uuid
 from datetime import datetime, timezone
@@ -23,6 +24,7 @@ from .indice import IndiceMemoria, remover_arquivos_indice
 from .modelo import (
     ESCOPOS,
     ErroConflitoCAS,
+    ErroLock,
     ErroNaoEncontrada,
     ErroQuarentena,
     ErroValidacao,
@@ -55,15 +57,16 @@ def _validar_escopo(escopo: str) -> str:
 
 def _ler_tombstones_arquivo(caminho: Path) -> dict[str, Any] | None:
     """Le e valida tombstones.json. Retorna None se ausente, ilegivel ou invalido."""
-    if not caminho.is_file():
-        return None
     try:
+        if not caminho.is_file():
+            return None
         dados = json.loads(caminho.read_text(encoding="utf-8-sig"))
     except (OSError, json.JSONDecodeError, UnicodeDecodeError):
         return None
     if not isinstance(dados, dict):
         return None
-    if dados.get("versao") != VERSAO_TOMBSTONES:
+    versao = dados.get("versao")
+    if isinstance(versao, bool) or not isinstance(versao, int) or versao != VERSAO_TOMBSTONES:
         return None
     geracao = dados.get("geracao")
     entradas = dados.get("entradas")
@@ -71,6 +74,7 @@ def _ler_tombstones_arquivo(caminho: Path) -> dict[str, Any] | None:
         return None
     if not isinstance(entradas, list):
         return None
+    ids_vistos: set[str] = set()
     for e in entradas:
         if not isinstance(e, dict):
             return None
@@ -78,8 +82,11 @@ def _ler_tombstones_arquivo(caminho: Path) -> dict[str, Any] | None:
         eg = e.get("geracao")
         if not isinstance(ih, str) or re.fullmatch(r"[0-9a-f]{64}", ih) is None:
             return None
-        if isinstance(eg, bool) or not isinstance(eg, int) or eg < 1:
+        if isinstance(eg, bool) or not isinstance(eg, int) or not 1 <= eg <= geracao:
             return None
+        if ih in ids_vistos:
+            return None
+        ids_vistos.add(ih)
     return dados
 
 
@@ -271,20 +278,66 @@ class MotorMemoria:
         return IndiceMemoria(self._caminho_db(escopo), escopo, forcar_sem_fts5=self.forcar_sem_fts5)
 
     def _exigir_nao_quarentena(self, escopo: str) -> None:
-        if escopo == "privado" and self._caminho_quarentena_flag().is_file():
+        if escopo != "privado":
+            return
+        if self._caminho_quarentena_flag().is_file():
             raise ErroQuarentena(
                 "memoria privada em quarentena: restaure com tombstones validos antes de ler ou gravar"
             )
+        # Validar antes de tocar em fichas ou no indice. Nas operacoes que
+        # escrevem, esta pre-condicao tambem e repetida sob a trava do escopo.
+        self._carregar_tombstones_privado()
+
+    def _conferir_geracao_indice_privado(self, geracao: int, *, registro_ausente: bool) -> None:
+        # O indice e descartavel, mas uma geracao valida superior ainda e
+        # evidencia contra uma guarda local antiga. Uma guarda mais nova que
+        # o cache e normal apos limpeza interrompida; permita reconstruir.
+        try:
+            indice = self._indice("privado")
+            if not indice.caminho_db.exists():
+                return
+            meta = indice.ler_meta()
+        except (OSError, sqlite3.Error, ErroValidacao) as exc:
+            if registro_ausente:
+                raise ErroQuarentena("nao foi possivel confirmar ausencia segura de tombstones") from exc
+            # Sem meta legivel nao ha prova de uma geracao contraditoria.
+            # A guarda valida continua sendo a fonte; o cache pode ser refeito.
+            return
+
+        valor = meta.get("geracao_tombstones")
+        if meta.get("escopo") != "privado" or not isinstance(valor, str) or re.fullmatch(r"0|[1-9][0-9]*", valor) is None:
+            if registro_ausente:
+                raise ErroQuarentena("registro de tombstones ausente com geracao anterior ou desconhecida no indice")
+            return
+        # Compare inteiros decimais canonicos sem limites de conversao de
+        # texto em inteiro. O indice jamais autoriza elevar/recriar a guarda.
+        atual = str(geracao)
+        if (len(valor), valor) > (len(atual), atual):
+            if registro_ausente:
+                raise ErroQuarentena("registro de tombstones ausente com geracao anterior ou desconhecida no indice")
+            raise ErroQuarentena(
+                "registro de tombstones atual tem geracao inferior a geracao comprovada no indice"
+            )
 
     def _carregar_tombstones_privado(self) -> dict[str, Any]:
-        tomb_path = self._caminho_tombstones()
-        dados = _ler_tombstones_arquivo(tomb_path)
-        if dados is not None:
+        try:
+            tomb_path = self._caminho_tombstones()
+            tomb_path.lstat()
+        except FileNotFoundError:
+            # Ausencia e normal num armazenamento legado/fresco, mas NAO
+            # se ha evidencia de uma geracao anterior no indice. O cache
+            # nunca substitui nem autoriza recriar o registro de esquecimento.
+            self._conferir_geracao_indice_privado(0, registro_ausente=True)
+        except (OSError, ErroValidacao) as exc:
+            raise ErroQuarentena("registro de tombstones atual inacessivel ou invalido") from exc
+        else:
+            dados = _ler_tombstones_arquivo(tomb_path)
+            if dados is None:
+                raise ErroQuarentena(
+                    "registro de tombstones atual existe mas esta corrompido ou invalido"
+                )
+            self._conferir_geracao_indice_privado(dados["geracao"], registro_ausente=False)
             return dados
-        if os.path.lexists(tomb_path):
-            raise ErroQuarentena(
-                "registro de tombstones atual existe mas esta corrompido ou invalido"
-            )
         return {
             "versao": VERSAO_TOMBSTONES,
             "geracao": 0,
@@ -299,6 +352,10 @@ class MotorMemoria:
         )
 
     def _ler_ficha_disco(self, escopo: str, ficha_id: str) -> Ficha:
+        if escopo == "privado":
+            tombs = self._carregar_tombstones_privado()
+            if hash_id(ficha_id) in _hashes_tombstone(tombs):
+                raise ErroNaoEncontrada(f"ficha '{ficha_id}' nao encontrada no escopo '{escopo}'")
         caminho = self._caminho_ficha(escopo, ficha_id)
         if not caminho.is_file():
             raise ErroNaoEncontrada(f"ficha '{ficha_id}' nao encontrada no escopo '{escopo}'")
@@ -344,7 +401,7 @@ class MotorMemoria:
 
     def _validar_nao_esquecida(self, escopo: str, ficha_id: str) -> None:
         if escopo == "privado":
-            tombs = _ler_tombstones_arquivo(self._caminho_tombstones())
+            tombs = self._carregar_tombstones_privado()
             if hash_id(ficha_id) in _hashes_tombstone(tombs):
                 raise ErroValidacao("id ja foi esquecido anteriormente; use um novo id")
 
@@ -473,9 +530,11 @@ class MotorMemoria:
         validar_id(id)
         self._exigir_nao_quarentena(escopo)
         if escopo == "privado":
-            tombs = _ler_tombstones_arquivo(self._caminho_tombstones())
-            if hash_id(id) in _hashes_tombstone(tombs):
-                raise ErroNaoEncontrada(f"ficha '{id}' nao encontrada no escopo '{escopo}'")
+            # Uma leitura privada nao deve atravessar a transicao de
+            # esquecimento ou restauracao de outro cliente que use a trava.
+            with trava_arquivo(self._caminho_lock(escopo)):
+                self._exigir_nao_quarentena(escopo)
+                return self._ler_ficha_disco(escopo, id)
         return self._ler_ficha_disco(escopo, id)
 
     def buscar(
@@ -490,13 +549,38 @@ class MotorMemoria:
     ) -> dict[str, Any]:
         _validar_escopo(escopo)
         self._exigir_nao_quarentena(escopo)
+        if escopo == "privado":
+            with trava_arquivo(self._caminho_lock(escopo)):
+                return self._buscar_escopo(
+                    consulta, escopo, tipos=tipos, incluir_inativas=incluir_inativas,
+                    limite=limite, agora=agora,
+                )
+        return self._buscar_escopo(
+            consulta, escopo, tipos=tipos, incluir_inativas=incluir_inativas,
+            limite=limite, agora=agora,
+        )
+
+    def _buscar_escopo(
+        self,
+        consulta: str,
+        escopo: str,
+        *,
+        tipos: tuple[str, ...] | list[str] | None,
+        incluir_inativas: bool,
+        limite: int,
+        agora: datetime | None,
+    ) -> dict[str, Any]:
+        """Privado requer trava exclusiva ja adquirida; projeto mantem a busca usual."""
+        self._exigir_nao_quarentena(escopo)
         instante = (agora or agora_utc()).astimezone(timezone.utc)
         indice = self._indice(escopo)
         if not indice.existe():
-            with trava_arquivo(self._caminho_lock(escopo)):
-                self._exigir_nao_quarentena(escopo)
-                if not indice.existe():
-                    self._reindexar_sem_lock(escopo)
+            if escopo == "privado":
+                self._reindexar_sem_lock(escopo)
+            else:
+                with trava_arquivo(self._caminho_lock(escopo)):
+                    if not indice.existe():
+                        self._reindexar_sem_lock(escopo)
         geracao_esperada: int | None = None
         bloqueados: set[str] | None = None
         if escopo == "privado":
@@ -699,7 +783,13 @@ class MotorMemoria:
             self._exigir_nao_quarentena(escopo)
             instante = agora or agora_utc()
             fichas, _, _ = self._listar_fichas_disco(escopo)
-            vencidas = [f for f in fichas if f.estado == "ativa" and f.expirada_em(instante)]
+            bloqueados = (
+                _hashes_tombstone(self._carregar_tombstones_privado()) if escopo == "privado" else set()
+            )
+            vencidas = [
+                f for f in fichas
+                if hash_id(f.id) not in bloqueados and f.estado == "ativa" and f.expirada_em(instante)
+            ]
             ids_vencidas: list[str] = []
             if aplicar and vencidas:
                 for f in vencidas:
@@ -809,11 +899,10 @@ class MotorMemoria:
             self._exigir_nao_quarentena("privado")
             instante = agora or agora_utc()
             caminho_ficha = self._caminho_ficha("privado", id)
-            arquivo_removido = False
-            if caminho_ficha.is_file():
-                caminho_ficha.unlink()
-                arquivo_removido = True
-
+            # Validar a guarda antes de qualquer efeito destrutivo. O
+            # tombstone e o ponto de compromisso logico do esquecimento;
+            # uma falha na limpeza posterior deve ser recuperavel por retry
+            # sem nunca voltar a disponibilizar o conteudo.
             tombs = self._carregar_tombstones_privado()
             nova_geracao = int(tombs["geracao"]) + 1
             ih = hash_id(id)
@@ -833,6 +922,10 @@ class MotorMemoria:
             }
             self._salvar_tombstones_privado(tombs)
 
+            arquivo_removido = False
+            if caminho_ficha.is_file():
+                caminho_ficha.unlink()
+                arquivo_removido = True
             wal_shm_removidos = remover_arquivos_indice(self._caminho_db("privado"))
             info_idx = self._reindexar_sem_lock("privado")
 
@@ -882,13 +975,22 @@ class MotorMemoria:
             # P0-1: le tombstones SOMENTE depois de adquirir a trava exclusiva
             tomb_atual_path = self._caminho_tombstones()
             tomb_atual_existe = os.path.lexists(tomb_atual_path)
-            tomb_atual_bytes = tomb_atual_path.read_bytes() if tomb_atual_path.is_file() else None
             tomb_atual = _ler_tombstones_arquivo(tomb_atual_path)
             if tomb_atual_existe and tomb_atual is None:
                 raise ErroQuarentena(
                     "registro de tombstones atual existe mas esta corrompido ou invalido; "
                     "restauracao recusada para evitar regressao de geracao"
                 )
+            if not tomb_atual_existe:
+                # Detecta ausencia inconsistente, mas nao considera o valor
+                # sintetico 0 uma guarda comprovada para ativar backup.
+                self._carregar_tombstones_privado()
+            else:
+                # Mesmo um registro sintaticamente valido pode ser anterior
+                # a ultima exclusao. Confira o indice atual SOB esta trava,
+                # antes de ler o backup ou substituir qualquer arquivo.
+                self._conferir_geracao_indice_privado(tomb_atual["geracao"], registro_ausente=False)
+            tomb_atual_bytes = tomb_atual_path.read_bytes() if tomb_atual is not None else None
 
             tomb_backup_path = origem / ARQUIVO_TOMBSTONES
             _validar_sem_escape(tomb_backup_path, origem)
@@ -1069,26 +1171,56 @@ class MotorMemoria:
     def verificar(self, escopo: str, *, agora: datetime | None = None) -> dict[str, Any]:
         """Auditoria read-only do escopo informado."""
         _validar_escopo(escopo)
+        if escopo == "privado":
+            def nao_medida(motivo: str, *, quarentena: bool = False) -> dict[str, Any]:
+                return {
+                    "escopo": escopo,
+                    "ok": False,
+                    "em_quarentena": quarentena,
+                    "indice_presente": None,
+                    "modo_indice": "nao_medido",
+                    "total_fichas": None,
+                    "problemas": [motivo],
+                    "avisos": [],
+                }
+
+            try:
+                self._exigir_nao_quarentena(escopo)
+                with trava_arquivo(self._caminho_lock(escopo), criar=False):
+                    self._exigir_nao_quarentena(escopo)
+                    return self._verificar_escopo(escopo, agora=agora)
+            except ErroQuarentena as exc:
+                # Diagnostico pode informar o bloqueio, mas nao carregar
+                # fichas nem consultar conteudo de um indice nao confiavel.
+                return nao_medida(str(exc), quarentena=True)
+            except FileNotFoundError:
+                # Raiz ainda inexistente e um escopo vazio, sem inicializar
+                # lock ou consultar fichas que possam surgir em concorrencia.
+                try:
+                    self._raiz_escopo(escopo).lstat()
+                except FileNotFoundError:
+                    return {
+                        "escopo": escopo, "ok": True, "em_quarentena": False,
+                        "indice_presente": False, "modo_indice": "ausente",
+                        "total_fichas": 0, "problemas": [], "avisos": [],
+                    }
+                except OSError:
+                    pass
+                return nao_medida("trava ou arquivo privado ausente; verificacao sem escrita nao medida")
+            except (OSError, ErroLock):
+                return nao_medida("trava ou arquivo privado indisponivel; verificacao sem escrita nao medida")
+        return self._verificar_escopo(escopo, agora=agora)
+
+    def _verificar_escopo(self, escopo: str, *, agora: datetime | None) -> dict[str, Any]:
         instante = agora or agora_utc()
         problemas: list[str] = []
         avisos: list[str] = []
+        em_quarentena = False
 
-        em_quarentena = escopo == "privado" and self._caminho_quarentena_flag().is_file()
-        if em_quarentena:
-            problemas.append("memoria privada em quarentena (ativacao bloqueada)")
-
+        tombs = self._carregar_tombstones_privado() if escopo == "privado" else None
+        tomb_hashes = _hashes_tombstone(tombs)
         fichas, _, erros_leitura = self._listar_fichas_disco(escopo)
         problemas.extend(erros_leitura)
-
-        tomb_hashes: set[str] = set()
-        if escopo == "privado":
-            tomb_path = self._caminho_tombstones()
-            if tomb_path.exists():
-                tombs = _ler_tombstones_arquivo(tomb_path)
-                if tombs is None:
-                    problemas.append("tombstones.json corrompido ou em formato invalido")
-                else:
-                    tomb_hashes = _hashes_tombstone(tombs)
 
         expiradas_ativas = 0
         for f in fichas:
@@ -1117,6 +1249,10 @@ class MotorMemoria:
                 problemas.append(
                     f"indice SQLite com escopo divergente: '{escopo_meta}' (esperado '{escopo}')"
                 )
+            elif tombs is not None and meta.get("geracao_tombstones") != str(tombs["geracao"]):
+                # Cache anterior ao compromisso de esquecimento nao pode
+                # fornecer conteudo ou conflitos, nem em auditoria read-only.
+                avisos.append("indice SQLite com geracao de tombstones divergente (rode 'reindexar')")
             else:
                 hashes_idx = indice.listar_hashes()
                 hashes_disco = {
@@ -1126,7 +1262,11 @@ class MotorMemoria:
                 }
                 if hashes_idx != hashes_disco:
                     avisos.append("indice SQLite dessincronizado com as fichas em disco")
-                conflitos = indice.buscar("", agora=instante, incluir_inativas=False, limite=1000)["conflitos"]
+                conflitos = indice.buscar(
+                    "", agora=instante, incluir_inativas=False, limite=1000,
+                    geracao_tombstones_esperada=tombs["geracao"] if tombs is not None else None,
+                    hashes_bloqueados=tomb_hashes,
+                )["conflitos"]
                 for c in conflitos:
                     avisos.append(f"conflito ({c['tipo']}): {c['detalhe']}")
 

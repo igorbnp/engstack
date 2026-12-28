@@ -477,9 +477,10 @@ def _rlock_para(caminho: Path) -> threading.RLock:
 
 
 @contextmanager
-def trava_arquivo(caminho: Path, timeout_s: float = 10.0) -> Iterator[None]:
-    """Lock exclusivo cross-platform (Windows msvcrt / POSIX fcntl) + RLock intra-processo."""
-    caminho.parent.mkdir(parents=True, exist_ok=True)
+def trava_arquivo(caminho: Path, timeout_s: float = 10.0, *, criar: bool = True) -> Iterator[None]:
+    """Lock exclusivo cross-platform; criar=False nao inicia nem modifica o arquivo."""
+    if criar:
+        caminho.parent.mkdir(parents=True, exist_ok=True)
     rlock = _rlock_para(caminho)
     prazo = time.monotonic() + timeout_s
     if not rlock.acquire(timeout=timeout_s):
@@ -487,8 +488,10 @@ def trava_arquivo(caminho: Path, timeout_s: float = 10.0) -> Iterator[None]:
     fd: int | None = None
     travado = False
     try:
-        fd = os.open(str(caminho), os.O_CREAT | os.O_RDWR, 0o600)
+        fd = os.open(str(caminho), os.O_RDWR | (os.O_CREAT if criar else 0), 0o600)
         if os.fstat(fd).st_size == 0:
+            if not criar:
+                raise ErroLock(f"lock nao inicializado: {caminho.name}")
             os.write(fd, b"\0")
             os.fsync(fd)
         while True:
