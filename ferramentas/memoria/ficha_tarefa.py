@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import Any
 
 from .modelo import (
+    ErroConflitoCAS,
+    ErroMemoria,
     ErroValidacao,
     agora_utc,
     escrever_atomico,
@@ -33,8 +35,14 @@ class FichaTarefa:
     revisao: int = 1
     atualizado_em: str = field(default_factory=lambda: formatar_iso_utc(agora_utc()))
     versao_esquema: int = VERSAO_FICHA_TAREFA
+    # Revisao observada na leitura/ultima gravacao bem-sucedida. Nao faz
+    # parte do JSON: e a precondicao CAS local, vinculada ao caminho.
+    _origem: Path | None = field(default=None, init=False, repr=False, compare=False)
+    _revisao_observada: int | None = field(default=None, init=False, repr=False, compare=False)
 
     def validar(self) -> None:
+        if type(self.versao_esquema) is not int or self.versao_esquema != VERSAO_FICHA_TAREFA:
+            raise ErroValidacao("versao de esquema da ficha nao suportada; atualize o Engstack")
         for campo in ("tarefa", "objetivo", "restricao", "base_git", "proxima_acao"):
             valor = getattr(self, campo)
             if not isinstance(valor, str) or not valor.strip():
@@ -110,6 +118,9 @@ class FichaTarefa:
     def de_dict(cls, dados: dict[str, Any]) -> "FichaTarefa":
         if not isinstance(dados, dict):
             raise ErroValidacao("ficha de tarefa invalida (esperado objeto JSON)")
+        versao = dados.get("versao_esquema", VERSAO_FICHA_TAREFA)
+        if type(versao) is not int or versao != VERSAO_FICHA_TAREFA:
+            raise ErroValidacao("versao de esquema da ficha nao suportada; atualize o Engstack")
         obrigatorios = (
             "tarefa",
             "objetivo",
@@ -132,9 +143,9 @@ class FichaTarefa:
             proxima_acao=str(dados["proxima_acao"]),
             efeitos_realizados=list(dados["efeitos_realizados"]),
             idempotencia={str(k): str(v) for k, v in dados["idempotencia"].items()},
-            revisao=int(dados.get("revisao", 1)),
+            revisao=dados.get("revisao", 1),
             atualizado_em=str(dados.get("atualizado_em") or formatar_iso_utc(agora_utc())),
-            versao_esquema=int(dados.get("versao_esquema", VERSAO_FICHA_TAREFA)),
+            versao_esquema=dados.get("versao_esquema", VERSAO_FICHA_TAREFA),
         )
         ficha.validar()
         return ficha
@@ -144,21 +155,99 @@ def ja_executado(ficha: FichaTarefa, chave: str) -> bool:
     return ficha.ja_executado(chave)
 
 
-def salvar_ficha_tarefa(caminho: Path | str, ficha: FichaTarefa) -> Path:
+def _alvo_ficha(caminho: Path | str) -> Path:
+    # Normaliza aliases do diretorio sem seguir o ultimo componente.
     alvo = Path(caminho)
-    conteudo = json.dumps(ficha.para_dict(), ensure_ascii=False, indent=2, sort_keys=True) + "\n"
-    lock_path = alvo.with_name(f".{alvo.name}.lock")
-    with trava_arquivo(lock_path):
-        escrever_atomico(alvo, conteudo)
-    return alvo
+    return alvo.parent.resolve() / alvo.name
+
+
+def _lock_path(alvo: Path) -> Path:
+    return alvo.with_name(f".{alvo.name}.lock")
+
+
+def _vincular(ficha: FichaTarefa, alvo: Path) -> None:
+    ficha._origem = alvo
+    ficha._revisao_observada = ficha.revisao
+
+
+def _salvar_sob_trava(alvo: Path, ficha: FichaTarefa) -> None:
+    """Exige a trava do alvo; nunca sobrescreve uma revisao nao observada."""
+    dados = ficha.para_dict()
+    esperada = ficha._revisao_observada if ficha._origem == alvo else None
+    if alvo.is_symlink():
+        raise ErroValidacao("ficha de tarefa deve ser um arquivo, nao um link simbolico")
+    if alvo.exists():
+        if esperada is None:
+            raise ErroConflitoCAS("ficha de tarefa ja existe; use ler para recuperar a ficha")
+        atual = carregar_ficha_tarefa(alvo)
+        if atual.revisao != esperada:
+            raise ErroConflitoCAS("conflito de revisao da ficha; releia e reaplique a alteracao")
+        if (
+            ficha.tarefa != atual.tarefa
+            or ficha.efeitos_realizados[:len(atual.efeitos_realizados)] != atual.efeitos_realizados
+            or any(ficha.idempotencia.get(k) != v for k, v in atual.idempotencia.items())
+        ):
+            raise ErroConflitoCAS("alteracao removeria ou modificaria efeitos confirmados; releia a ficha")
+        if ficha.revisao < atual.revisao:
+            raise ErroConflitoCAS("revisao nao pode retroceder; releia a ficha")
+        if dados == atual.para_dict():
+            return
+        # Preserva a API de carregar, modificar metadados e salvar, mas
+        # todas as alteracoes efetivas precisam avancar a revisao CAS.
+        if ficha.revisao == atual.revisao:
+            dados["revisao"] = atual.revisao + 1
+            dados["atualizado_em"] = formatar_iso_utc(agora_utc())
+    elif esperada is not None:
+        raise ErroConflitoCAS("ficha de tarefa desapareceu; releia antes de tentar novamente")
+
+    conteudo = json.dumps(dados, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+    escrever_atomico(alvo, conteudo)
+    ficha.revisao = dados["revisao"]
+    ficha.atualizado_em = dados["atualizado_em"]
+    _vincular(ficha, alvo)
+
+
+def salvar_ficha_tarefa(caminho: Path | str, ficha: FichaTarefa) -> Path:
+    """Cria sem sobrescrever; atualiza por CAS apos carregar a ficha do alvo.
+
+    Um conflito exige releitura e reaplicacao da intencao, nao novo save da
+    mesma copia obsoleta. O proprio objeto criado/salvo ganha a base CAS.
+    """
+    alvo = _alvo_ficha(caminho)
+    try:
+        with trava_arquivo(_lock_path(alvo)):
+            _salvar_sob_trava(alvo, ficha)
+    except OSError as exc:
+        raise ErroMemoria("falha ao gravar ficha; confira seu estado antes de tentar novamente") from exc
+    return Path(caminho)
+
+
+def registrar_efeito_ficha_tarefa(
+    caminho: Path | str, chave: str, descricao: str, *, resultado: str = "ok",
+) -> tuple[bool, dict[str, str], int]:
+    """Transacao da CLI: le, registra e persiste sob a mesma trava do alvo."""
+    alvo = _alvo_ficha(caminho)
+    try:
+        with trava_arquivo(_lock_path(alvo)):
+            if alvo.is_symlink():
+                raise ErroValidacao("ficha de tarefa deve ser um arquivo, nao um link simbolico")
+            ficha = carregar_ficha_tarefa(alvo)
+            novo, reg = ficha.registrar_efeito(chave, descricao, resultado=resultado)
+            if novo:
+                _salvar_sob_trava(alvo, ficha)
+            return novo, reg, ficha.revisao
+    except OSError as exc:
+        raise ErroMemoria("falha ao registrar efeito; releia a ficha antes de repetir a mesma chave") from exc
 
 
 def carregar_ficha_tarefa(caminho: Path | str) -> FichaTarefa:
-    alvo = Path(caminho)
+    alvo = _alvo_ficha(caminho)
     if not alvo.is_file():
         raise ErroValidacao(f"ficha de tarefa nao encontrada: {alvo}")
     try:
         dados = json.loads(alvo.read_text(encoding="utf-8-sig"))
     except (json.JSONDecodeError, UnicodeDecodeError) as exc:
         raise ErroValidacao(f"ficha de tarefa corrompida: {exc}") from exc
-    return FichaTarefa.de_dict(dados)
+    ficha = FichaTarefa.de_dict(dados)
+    _vincular(ficha, alvo)
+    return ficha

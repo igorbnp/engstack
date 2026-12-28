@@ -202,6 +202,88 @@ class TestErrataConcorrencia(unittest.TestCase):
             registrar(self.reg, "corrompido")
         self.assertEqual(self.reg.read_bytes(), b"{fixture malformada")
 
+    def test_limite_exato_do_leitor_recusa_acrescimo_sem_trocar_bytes(self):
+        dados = json.loads(self.reg.read_bytes())
+        # Metadados benignos já admitidos pelo leitor, com strings individuais
+        # menores que seu limite. Acentos tornam a contagem de bytes relevante.
+        dados["notas_fixture"] = [""] * 64
+
+        def serializar():
+            return (json.dumps(dados, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+        restante = 5 * 1024 * 1024 - len(serializar())
+        quota, sobra = divmod(restante, len(dados["notas_fixture"]))
+        for index in range(len(dados["notas_fixture"])):
+            nbytes = quota + (index < sobra)
+            dados["notas_fixture"][index] = "é" * (nbytes // 2) + "x" * (nbytes % 2)
+        antes = serializar()
+        self.assertEqual(len(antes), 5 * 1024 * 1024)
+        self.reg.write_bytes(antes)
+        self.assertEqual(errata.verificar_integridade_errata(self.reg)["veredito"], "INTEGRO")
+        with mock.patch.object(errata.os, "replace", wraps=errata.os.replace) as replace:
+            with self.assertRaisesRegex(errata.ErrataError, "bytes"):
+                registrar(self.reg, "excede-teto")
+            replace.assert_not_called()
+        self.assertEqual(self.reg.read_bytes(), antes)
+        self.assertEqual(errata.verificar_integridade_errata(self.reg)["veredito"], "INTEGRO")
+        self.assertEqual(list(self.root.glob(".registro.json.*.tmp")), [])
+
+    def test_origem_schema_invalido_nao_recebe_acrescimo(self):
+        original = json.loads(self.reg.read_bytes())
+        for mutacao in ("entrada-null", "digest", "duplicado", "versao", "id",
+                        "status", "hash-teste", "expectativa"):
+            with self.subTest(mutacao=mutacao):
+                dados = json.loads(json.dumps(original))
+                if mutacao == "entrada-null":
+                    dados["entradas"].append(None)
+                elif mutacao == "digest":
+                    dados["entradas"][0]["digest"] = "0" * 64
+                elif mutacao == "duplicado":
+                    dados["entradas"].append(dados["entradas"][0].copy())
+                elif mutacao == "versao":
+                    dados["versao"] = True
+                else:
+                    # Digest recomposto: teste do schema, não só do hash.
+                    entrada = dados["entradas"][0]
+                    if mutacao == "id":
+                        entrada.pop("id")
+                    elif mutacao == "status":
+                        entrada["status"] = "desconhecida"
+                    elif mutacao == "hash-teste":
+                        entrada["contraprova"]["teste_sha256"] = "curto"
+                    elif mutacao == "expectativa":
+                        entrada["contraprova"]["esperado_depois"] = "fail"
+                    entrada["digest"] = errata._calcular_digest(entrada)
+                antes = (json.dumps(dados, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+                self.reg.write_bytes(antes)
+                self.assertEqual(errata.verificar_integridade_errata(self.reg)["veredito"], "RECUSADO")
+                with mock.patch.object(errata.os, "replace", wraps=errata.os.replace) as replace:
+                    with self.assertRaises(errata.ErrataError):
+                        registrar(self.reg, "nao-regravar")
+                    replace.assert_not_called()
+                self.assertEqual(self.reg.read_bytes(), antes)
+
+    def test_metadados_admitidos_permanecem_em_acrescimo_valido(self):
+        dados = json.loads(self.reg.read_bytes())
+        dados["notas_fixture"] = ["ação sintética"]
+        self.reg.write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
+        registrar(self.reg, "acrescimo-valido")
+        self.assertEqual(json.loads(self.reg.read_bytes())["notas_fixture"], dados["notas_fixture"])
+        self.assertEqual(errata.verificar_integridade_errata(self.reg)["veredito"], "INTEGRO")
+
+    def test_validar_bytes_finais_recusa_argv_incompativel_com_leitor(self):
+        antes = self.reg.read_bytes()
+        with mock.patch.object(errata.os, "replace", wraps=errata.os.replace) as replace:
+            with self.assertRaises(errata.ErrataError):
+                errata.registrar_errata(
+                    self.reg, id="argv-invalido", titulo="fixture",
+                    commit_defeituoso="123456789abc", teste_path="repro.py",
+                    argv=["\u200b"], base_dir=self.root,
+                )
+            replace.assert_not_called()
+        self.assertEqual(self.reg.read_bytes(), antes)
+        self.assertEqual(errata.verificar_integridade_errata(self.reg)["veredito"], "INTEGRO")
+
     def test_durabilidade_incerta_apos_replace_informa_commit_e_nao_regrava(self):
         # Falha do sync de diretorio DEPOIS do ponto de publicacao. Nao
         # afirmar que os bytes anteriores permanecem: reconciliar por ID.
