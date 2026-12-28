@@ -32,6 +32,13 @@ description: Separa check de proof, exige Errata executavel, provas positivas/ne
    - `FALHOU`: comando executado e falhou (nao esconda).
    - `NAO_MEDIDO`: nao foi possivel executar (ferramenta ausente, sem ambiente alvo). Nunca promova `NAO_MEDIDO` a `PASSOU`.
 
+5. **Mapa local de superficies (sob demanda)**: em produto com varias entradas
+   de usuario ou clientes de programa, descubra as entradas no codigo/contrato
+   e mantenha uma receita curta por funcionalidade e entrada real. Teclado,
+   controle, CLI, biblioteca, API e GUI nao se certificam entre si. Leia
+   [mapa e manutencao](referencias/superficies.md). Nao crie nova skill obrigatoria:
+   reaproveite o harness e a prova existentes.
+
 ## Prova de pronto
 
 - `check` executado e limpo.
