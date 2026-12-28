@@ -23,6 +23,7 @@ description: Separa check de proof, exige Errata executavel, provas positivas/ne
 1. **Provas positivas e negativas**: todo controle critico precisa de:
    - caso **positivo** (o uso valido funciona como esperado);
    - caso **negativo** (entrada invalida, erro ou violacao e rejeitada — evita falso `PASS`).
+   - em limiares quantitativos, compare o valor medido sem arredondar; preserve esse valor como evidencia e formate so para apresentacao. Exercite casos abaixo, no limite e acima.
 2. **Saude funcional real**: nao aceite "HTTP 200" ou "arquivo existe". Exercite o fluxo real (consulta, persistencia, resposta semantica, saida de CLI, codigo de erro).
 3. **Errata executavel (`templates/errata.md`)**: ao corrigir um bug real, escreva uma contraprova que:
    - **reprova** no commit/estado defeituoso exato;
