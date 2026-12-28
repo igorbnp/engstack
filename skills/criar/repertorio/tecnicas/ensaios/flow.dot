@@ -1,0 +1,14 @@
+digraph fluxo { graph [rankdir=LR,bgcolor=transparent,pad=.08,nodesep=.32,ranksep=.40]; node [shape=box, style="rounded,filled",fillcolor="#f7f3e9",color="#747d73",fontname="Liberation Sans",fontsize=13,margin=".11,.09"]; edge [color="#697569",fontname="Liberation Sans",fontsize=9,arrowsize=.58];
+draft [label="Rascunho"];
+review [label="Revisão"];
+fix [label="Correção"];
+approve [label="Aprovação"];
+publish [label="Publicação"];
+reject [label="Rejeitado"];
+draft -> review [label="enviar"];
+review -> approve [label="aceitar"];
+review -> fix [label="revisar"];
+fix -> review [label="reavaliar"];
+approve -> publish [label="publicar"];
+review -> reject [label="encerrar"];
+}

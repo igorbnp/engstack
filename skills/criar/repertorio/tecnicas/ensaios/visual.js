@@ -1,0 +1,13 @@
+const data=[['Norte',24],['Oeste',36],['Centro',12],['Sul',30]],max=40;
+const pick=s=>document.querySelector(s);
+const html=data.map(([name,v])=>`<div class="row"><strong>${name}</strong><div class="track"><div class="bar" style="--pct:${v/max*100}%"></div></div><span class="amt">${v}</span></div>`).join('')
+pick('#htmlchart').innerHTML=html+'<div class="axis"><span>0</span><span>20</span><span>40</span></div>';
+let content='<svg viewBox="0 0 360 120" role="img" aria-labelledby="svg-title svg-desc" preserveAspectRatio="none"><title id="svg-title">Ordens por oficina</title><desc id="svg-desc">'+data.map(([label,v])=>label+' '+v).join('; ')+'. Tabela abaixo.</desc>';
+for(let i=0;i<data.length;i++){const [label,v]=data[i],y=4+i*25;content+=`<text x="0" y="${y+12}" font-size="12.5" font-weight="600" fill="#26332b">${label}</text><rect x="86" y="${y}" width="236" height="15" fill="#e9ede6"/><rect x="86" y="${y}" width="${236*v/max}" height="15" fill="#447565"/><text x="357" y="${y+12}" text-anchor="end" font-size="12.5" fill="#26332b">${v}</text>`}
+content+='<path d="M86 105H322" stroke="#8a9a8b"/><g font-size="9" fill="#526252"><text x="86" y="117">0</text><text x="204" y="117" text-anchor="middle">20</text><text x="322" y="117" text-anchor="end">40</text></g></svg>';pick('#svgchart').innerHTML=content;
+function redraw(){const c=pick('#canvaschart'),w=c.clientWidth,h=c.clientHeight,D=devicePixelRatio||1;c.width=Math.round(w*D);c.height=Math.round(h*D);const ctx=c.getContext('2d');ctx.scale(w*D/360,h*D/120);for(let i=0;i<data.length;i++){const [label,v]=data[i],y=4+25*i;ctx.fillStyle='#26332b';ctx.font='600 12.5px system-ui';ctx.fillText(label,0,y+12);ctx.fillStyle='#e9ede6';ctx.fillRect(86,y,236,15);ctx.fillStyle='#447565';ctx.fillRect(86,y,236*v/max,15);ctx.fillStyle='#26332b';ctx.font='12.5px system-ui';ctx.textAlign='right';ctx.fillText(v,357,y+12);ctx.textAlign='left'}ctx.strokeStyle='#8a9a8b';ctx.beginPath();ctx.moveTo(86,105);ctx.lineTo(322,105);ctx.stroke();ctx.fillStyle='#526252';ctx.font='9px system-ui';ctx.fillText('0',86,117);ctx.textAlign='center';ctx.fillText('20',204,117);ctx.textAlign='right';ctx.fillText('40',322,117)}
+redraw();new ResizeObserver(redraw).observe(pick('#canvasshell'));
+pick('#charttable tbody').innerHTML=data.map(([label,v])=>'<tr><th scope="row">'+label+'</th><td>'+v+'</td></tr>').join('');
+pick('#good').onclick=()=>pick('#dlg').showModal();
+pick('#dlg').onclose=()=>{pick('#status').value=pick('#dlg').returnValue==='ok'?'Confirmado':'Fechado';pick('#good').focus();pick('#dlg').returnValue=''};
+pick('#bad').onclick=()=>pick('#badstatus').value='Abriu com clique'; // deliberately missing keyboard and semantics

@@ -1,0 +1,27 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Comparação cega</title>
+<style>body{font:16px/1.55 system-ui;max-width:76rem;margin:auto;padding:1.5rem;background:#f8f7f3;color:#17212b}h1,h2{line-height:1.2}section{border-top:1px solid #adb6bb;padding:1rem 0}.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.25rem}img{width:100%;height:auto;border:1px solid #707d89}label{display:block;font-weight:600}fieldset{margin:1rem 0}textarea,select{font:inherit;width:100%;box-sizing:border-box}button{font:inherit;padding:.6em}textarea{min-height:3em}@media(max-width:650px){.pair{grid-template-columns:1fr}}</style>
+<h1>Comparação cega · protocolo</h1><p id="brief"></p><p>Escolha por dimensão. Empate, ambas inadequadas e não medido são respostas legítimas. Capturas não provam usabilidade ou efeito. Nenhum selo automático.</p><form id="form"><div id="pairs"></div><button>Gerar JSON de avaliação</button></form><p id="msg" role="status"></p><pre id="out" style="white-space:pre-wrap"></pre>
+<script type="application/json" id="data">{"packet": {"schema": 1, "scope": "MECHANISM_ONLY", "brief": "Mockup fict\u00edcio: apresentar pr\u00f3ximas reservas, estado de cada uma e a\u00e7\u00f5es Nova reserva/Ver todas. Mesmos textos e dados. Nenhum fluxo funcional prometido.", "reviewer": {"id": "r1", "kind": "synthetic"}, "pairs": [{"id": "pair-1", "sides": {"A": {"evidence": [{"id": "A-1", "kind": "render", "file": "pair-1-A-1.png", "sha256": "93a55e4d2b3dcb8bbdc7e4c7b5a2a7fd9156e6857a3da3fc830fbbd938d01257"}]}, "B": {"evidence": [{"id": "B-1", "kind": "render", "file": "pair-1-B-1.png", "sha256": "4485d42ca2247e825389dfd516fe51fc6681298f3f67971dfd590ec3d98abfc3"}]}}}]}, "hash": "c880622199ddc156a8a4f1c40f8d3c8b7d73da46eedc9fe9a3f4ae3d80d37e8e", "dims": {"criatividade": ["render", "Solu\u00e7\u00e3o adequada ao contexto, n\u00e3o simples troca de cores"], "hierarquia": ["render", "Ordem de leitura, prioridade e clareza da a\u00e7\u00e3o"], "legibilidade": ["render", "Texto, contraste percebido, densidade e alinhamento"], "acabamento": ["render", "Consist\u00eancia, estados visuais e execu\u00e7\u00e3o da composi\u00e7\u00e3o"], "usabilidade": ["interaction", "Facilidade da tarefa realmente exercitada; n\u00e3o inferir de pixels"]}}</script><script>
+const {packet,hash,dims}=JSON.parse(document.querySelector('#data').textContent)
+const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n}
+document.querySelector('#brief').textContent=packet.scope+' · '+packet.brief
+const fields=[]
+for(const p of packet.pairs){
+ const sec=el('section'),grid=el('div');grid.className='pair';sec.append(el('h2',p.id),grid)
+ for(const [side,info] of Object.entries(p.sides)){
+  const col=el('div');col.append(el('h3',side))
+  for(const e of info.evidence){if(e.kind==='render'){const img=el('img');img.src=e.file;img.alt='Captura '+side;const link=el('a');link.href=e.file;link.target='_blank';link.rel='noopener';link.setAttribute('aria-label','Abrir captura '+side+' em tamanho original');link.append(img);col.append(link)}else{const a=el('a','Recibo '+e.id);a.href=e.file;col.append(a)}}
+  grid.append(col)
+ }
+ const result={}
+ for(const [name,[kind,help]] of Object.entries(dims)){
+  const f=el('fieldset'),s=el('select'),t=el('textarea');f.append(el('legend',name),el('p',help))
+  const available=Object.values(p.sides).every(info=>info.evidence.some(e=>e.kind===kind))
+  for(const value of ['NAO_MEDIDO','A','B','TIE','BOTH_INADEQUATE']){if(!available&&value!=='NAO_MEDIDO')continue;const o=el('option',value);o.value=value;s.append(o)}
+  s.setAttribute('aria-label',name+' escolha');t.setAttribute('aria-label',name+' evidência concreta ou limite');t.required=true
+  f.append(s,t);sec.append(f);result[name]={s,t,kind}
+ }
+ document.querySelector('#pairs').append(sec);fields.push({p,result})
+}
+document.querySelector('#form').onsubmit=e=>{e.preventDefault();const judgments=fields.map(({p,result})=>({pair:p.id,dimensions:Object.fromEntries(Object.entries(result).map(([name,{s,t,kind}])=>[name,{choice:s.value,reason:t.value,evidence:s.value==='NAO_MEDIDO'?[]:Object.values(p.sides).flatMap(info=>info.evidence.filter(e=>e.kind===kind).map(e=>e.id))}]))}));const r={schema:1,packet_sha256:hash,reviewer:packet.reviewer,judgments};document.querySelector('#out').textContent=JSON.stringify(r,null,2);document.querySelector('#msg').textContent='JSON gerado; copie e valide com bench.py. Sem aprovação automática.'}
+</script></html>

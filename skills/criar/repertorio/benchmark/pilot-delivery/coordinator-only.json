@@ -1,0 +1,18 @@
+{
+  "study_digest": "1880c37f8a201c19b6d94c00e4c87d17901179952e0915b7a1229b94134433cb",
+  "seed": 42,
+  "packet_digests": {
+    "r1": "c880622199ddc156a8a4f1c40f8d3c8b7d73da46eedc9fe9a3f4ae3d80d37e8e",
+    "r2": "86fda239f34ec364aa6cc392b1c9dedc5024e7c19e364e966944154606717e2e"
+  },
+  "mapping": {
+    "r2/pair-1": {
+      "A": "candidate",
+      "B": "control"
+    },
+    "r1/pair-1": {
+      "A": "control",
+      "B": "candidate"
+    }
+  }
+}

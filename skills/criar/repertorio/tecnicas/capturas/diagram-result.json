@@ -1,0 +1,6 @@
+{
+  "machine_nodes": 6,
+  "machine_edges": 6,
+  "node_boxes_non_overlapping": true,
+  "manual_ids_equal_model": true
+}

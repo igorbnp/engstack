@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "packet_sha256": "c880622199ddc156a8a4f1c40f8d3c8b7d73da46eedc9fe9a3f4ae3d80d37e8e",
+  "reviewer": {
+    "id": "r1",
+    "kind": "synthetic"
+  },
+  "judgments": [
+    {
+      "pair": "pair-1",
+      "dimensions": {
+        "criatividade": {
+          "choice": "BOTH_INADEQUATE",
+          "reason": "Mecanismo sintético; sem avaliação estética humana.",
+          "evidence": [
+            "A-1",
+            "B-1"
+          ]
+        },
+        "hierarquia": {
+          "choice": "TIE",
+          "reason": "Mecanismo sintético; sem avaliação estética humana.",
+          "evidence": [
+            "A-1",
+            "B-1"
+          ]
+        },
+        "legibilidade": {
+          "choice": "TIE",
+          "reason": "Mecanismo sintético; sem avaliação estética humana.",
+          "evidence": [
+            "A-1",
+            "B-1"
+          ]
+        },
+        "acabamento": {
+          "choice": "TIE",
+          "reason": "Mecanismo sintético; sem avaliação estética humana.",
+          "evidence": [
+            "A-1",
+            "B-1"
+          ]
+        },
+        "usabilidade": {
+          "choice": "NAO_MEDIDO",
+          "reason": "Mecanismo sintético; sem avaliação estética humana.",
+          "evidence": []
+        }
+      }
+    }
+  ]
+}

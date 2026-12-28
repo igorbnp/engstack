@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Encadernação — ficha integral</title><style>
+*{box-sizing:border-box}html{color-scheme:light;scroll-behavior:auto}body{margin:0;min-width:0;font-family:Arial,Helvetica,sans-serif}button,input,select,textarea{font:inherit;color:inherit}button,select,input[type=radio]{cursor:pointer}button{min-height:44px}button:disabled{cursor:default}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:3px solid #b34318;outline-offset:3px}[hidden]{display:none!important}a{color:inherit;text-underline-offset:.18em}p{line-height:1.55}img,svg{max-width:100%;height:auto}.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}.skip{position:absolute;top:0;left:1rem;transform:translateY(-120%);z-index:9;background:#fff;color:#111;padding:12px}.skip:focus{transform:none}input,textarea,select{min-width:0;max-width:100%}h1,h2,h3,p,dl,figure{margin-top:0}main{min-width:0}
+
+:root{--ink:#192d29;--muted:#455b52;--line:#bdc9c0;--paper:#f9faf6;--accent:#245c45}
+body{background:var(--paper);color:var(--ink);font-size:17px;border-top:7px solid var(--accent)}
+.identity{max-width:1120px;margin:auto;padding:24px 32px;display:flex;align-items:baseline;gap:15px;border-bottom:1px solid var(--line)}
+.identity strong{font-size:22px;letter-spacing:-.045em}.identity span{font-size:13px;color:var(--muted)}
+.kicker{font-weight:700;letter-spacing:.075em;font-size:12px;text-transform:uppercase;color:var(--accent);margin-bottom:12px}
+h1{font-size:clamp(32px,4.8vw,62px);line-height:1.04;letter-spacing:-.055em;margin-bottom:18px}
+h2{font-size:clamp(23px,3vw,31px);line-height:1.16;letter-spacing:-.035em}
+.context{color:var(--muted);max-width:58ch}
+.progress{font-size:13px;letter-spacing:.06em;font-weight:bold;color:var(--muted);display:flex;align-items:center;gap:10px;margin:30px 0 13px}
+.progress:before{content:"";width:32px;height:3px;background:var(--accent)}
+fieldset{margin:0 0 26px;border:0;padding:0;min-width:0}legend{font-weight:700;font-size:21px;line-height:1.3;padding:0;margin-bottom:14px}
+.slot{display:grid;grid-template-columns:22px 1fr;align-items:start;gap:12px;padding:15px 8px;border-bottom:1px solid var(--line);cursor:pointer}
+.slot:first-of-type{border-top:1px solid var(--line)}.slot input{width:19px;height:19px;margin:3px 0;accent-color:var(--accent)}
+.slot strong{font-size:17px;display:block}.slot small{font-size:14px;color:var(--muted);display:block;margin-top:4px}
+label.name{display:block;font-size:16px;font-weight:bold;margin-bottom:9px}
+input[type=text]{border:2px solid #61796a;background:white;padding:13px 12px;width:100%;min-height:48px;border-radius:0}
+.hint{font-size:14px;color:var(--muted);margin:10px 0 24px}
+.actions{display:flex;flex-wrap:wrap;gap:11px;align-items:center;margin-top:18px}
+button{border:0;border-radius:0;padding:12px 19px;font-weight:700;color:white;background:var(--accent);line-height:1.22}
+button.secondary{background:transparent;color:var(--ink);border:1px solid #718679}
+button:hover{filter:brightness(.94)}.receipt{border-top:4px solid var(--accent);padding-top:22px;max-width:580px}
+.receipt strong{display:block;font-size:18px}.receipt dl,.review dl,.ledger dl{margin-bottom:20px}
+dt{font-size:12px;letter-spacing:.045em;color:var(--muted);font-weight:bold;text-transform:uppercase;margin:18px 0 4px}
+dd{margin:0;font-size:19px;line-height:1.45;font-weight:600;overflow-wrap:anywhere}
+.foot{color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin-top:36px;padding:16px 0}
+@media(max-width:600px){.identity{padding:17px 20px;gap:6px;align-items:flex-start;flex-direction:column}.identity strong{font-size:21px}.identity span{font-size:12px}h1{font-size:36px}.actions{align-items:stretch}.actions button{flex:1 1 140px}.slot{padding:13px 2px}.slot strong{font-size:16px}}
+
+body{background:#fff}main{max-width:1120px;margin:auto;padding:44px 32px 27px}.titleblock{display:grid;grid-template-columns:1fr 340px;gap:45px;border-bottom:2px solid var(--ink);padding-bottom:21px;margin-bottom:31px;align-items:end}
+.titleblock h1{margin:0;font-size:clamp(34px,4.2vw,58px)}.titleblock .context{font-size:15px;margin:0}.sheet{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:54px}
+.form-col h2{font-size:22px;margin-bottom:23px}.sheet fieldset{margin-bottom:30px}legend{font-size:18px}
+.ledger{background:#f1f4ef;border-top:5px solid #2e5142;padding:26px 24px;align-self:start}.ledger h2{font-size:26px;margin-bottom:6px}.ledger p{font-size:14px;color:var(--muted)}.serial{font-size:12px;font-weight:bold;letter-spacing:.12em;color:#365f4c}.ledger dd{border-bottom:1px solid var(--line);padding-bottom:13px}.ledger .actions button{width:100%}.foot{margin-top:35px}
+@media(max-width:780px){.titleblock,.sheet{grid-template-columns:1fr;gap:18px}.titleblock{padding-bottom:20px;margin-bottom:22px}main{padding:28px 20px}.titleblock .context{font-size:15px}.ledger{padding:22px 18px}.sheet fieldset{margin-bottom:20px}}
+</style></head>
+<body data-variant="ficha"><a class="skip" href="#main">Ir ao conteúdo</a><header class="identity"><strong>Casa do Bairro</strong><span>Oficinas abertas · inscrição demonstrativa</span></header><main id="main"><div class="titleblock"><div><p class="kicker">Ficha de inscrição · 01</p><h1>Encadernação<br>à mão</h1></div><p class="context">Aprenda a costurar um pequeno caderno. Material fornecido, sem custo. Casa do Bairro, sala 2. Seis vagas por turma.</p></div>
+<form id="enroll" class="sheet"><div class="form-col"><h2>Preencha sua ficha</h2>
+<fieldset id="schedule"><legend>Qual horário funciona para você?</legend>
+<label class="slot"><input type="radio" name="slot" value="Sábado, 12 de setembro · 9h–11h" required><span><strong>Sábado, 12 de setembro</strong><small>9h–11h</small></span></label>
+<label class="slot"><input type="radio" name="slot" value="Sábado, 12 de setembro · 14h–16h"><span><strong>Sábado, 12 de setembro</strong><small>14h–16h</small></span></label>
+<label class="slot"><input type="radio" name="slot" value="Domingo, 13 de setembro · 10h–12h"><span><strong>Domingo, 13 de setembro</strong><small>10h–12h</small></span></label>
+</fieldset>
+<label class="name" for="alias">Nome para a inscrição</label><input id="alias" name="alias" type="text" required maxlength="60" placeholder="Ex.: Pessoa Teste" autocomplete="off"><p class="hint">Use apenas um nome fictício neste laboratório. Nada será enviado.</p></div><aside class="ledger"><p class="serial">RESUMO DA FICHA</p><h2>Seu encontro</h2><p>Confira os dois dados antes de confirmar.</p><dl><dt>Horário escolhido</dt><dd data-slot>—</dd><dt>Nome</dt><dd data-alias>—</dd></dl><div class="actions"><button id="confirm" type="submit">Confirmar inscrição</button></div></aside></form><section id="receipt" class="receipt" hidden><h2 id="done" tabindex="-1">Inscrição confirmada nesta demonstração</h2><p>Recibo local F-001. Nenhuma vaga real foi reservada.</p><dl><dt>Horário escolhido</dt><dd data-slot>—</dd><dt>Nome</dt><dd data-alias>—</dd></dl><div class="actions"><button id="edit" class="secondary" type="button">Editar dados</button><button id="restart" type="button">Nova inscrição</button></div></section><footer class="foot">Laboratório de interface · Serviço e horários fictícios.</footer></main><script>
+const guided=document.body.dataset.variant==='etapas';
+const form=document.querySelector('#enroll'),receipt=document.querySelector('#receipt'),alias=document.querySelector('#alias');
+let step=1;
+const chosen=()=>form.querySelector('input[name=slot]:checked')?.value||'—';
+function sync(){document.querySelectorAll('[data-slot]').forEach(n=>n.textContent=chosen());document.querySelectorAll('[data-alias]').forEach(n=>n.textContent=alias.value.trim()||'—')}
+function validAlias(){alias.setCustomValidity(alias.value.trim()?'':'Informe um nome fictício.');return alias.reportValidity()}
+function showStep(n,focus=true){step=n;if(!guided)return;document.querySelectorAll('[data-step]').forEach(p=>p.hidden=+p.dataset.step!==n);document.querySelector('#step-label').textContent='Etapa '+n+' de 3';if(focus){if(n===1)(form.querySelector('input[name=slot]:checked')||form.querySelector('input[name=slot]')).focus();else document.querySelector('[data-step="'+n+'"] h2').focus()}sync()}
+form.addEventListener('input',()=>{alias.setCustomValidity('');sync()});form.addEventListener('change',sync);
+document.querySelectorAll('[data-next]').forEach(b=>b.addEventListener('click',()=>{if(step===1&&!form.querySelector('input[name=slot]:checked')){form.querySelector('input[name=slot]').reportValidity();return}if(step===2&&!validAlias())return;showStep(step+1)}));
+document.querySelectorAll('[data-back]').forEach(b=>b.addEventListener('click',()=>showStep(step-1)));
+form.addEventListener('submit',e=>{e.preventDefault();if(!validAlias())return;sync();form.hidden=true;receipt.hidden=false;document.querySelector('#done').focus()});
+document.querySelector('#edit').addEventListener('click',()=>{receipt.hidden=true;form.hidden=false;if(guided)showStep(1);else form.querySelector('input[name=slot]').focus()});
+document.querySelector('#restart').addEventListener('click',()=>{form.reset();alias.setCustomValidity('');sync();receipt.hidden=true;form.hidden=false;if(guided)showStep(1);else form.querySelector('input[name=slot]').focus()});sync();
+</script></body></html>

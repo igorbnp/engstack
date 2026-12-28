@@ -1,0 +1,66 @@
+{
+  "nodes": {
+    "draft": [
+      "Rascunho",
+      88,
+      55
+    ],
+    "review": [
+      "Revisão",
+      288,
+      55
+    ],
+    "fix": [
+      "Correção",
+      288,
+      164
+    ],
+    "approve": [
+      "Aprovação",
+      488,
+      55
+    ],
+    "publish": [
+      "Publicação",
+      488,
+      164
+    ],
+    "reject": [
+      "Rejeitado",
+      88,
+      164
+    ]
+  },
+  "edges": [
+    [
+      "draft",
+      "review",
+      "enviar"
+    ],
+    [
+      "review",
+      "approve",
+      "aceitar"
+    ],
+    [
+      "review",
+      "fix",
+      "revisar"
+    ],
+    [
+      "fix",
+      "review",
+      "reavaliar"
+    ],
+    [
+      "approve",
+      "publish",
+      "publicar"
+    ],
+    [
+      "review",
+      "reject",
+      "encerrar"
+    ]
+  ]
+}

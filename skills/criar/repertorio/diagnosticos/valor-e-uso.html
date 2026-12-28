@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exercício: valor tonal e uso</title>
+<style>
+  *{box-sizing:border-box}body{margin:0;background:#fff;color:#202020;font:18px/1.6 system-ui,sans-serif}
+  main{max-width:36rem;margin:9vh auto;padding:1.5rem}h1{font:700 2.5rem/1.1 Georgia,serif;margin:0 0 1.5rem}p{max-width:54ch;margin:0 0 1.5rem}
+  button{font:inherit;padding:.7rem 1rem;color:#fff;background:#222;border:2px solid #222;border-radius:3px;cursor:pointer}button:focus-visible{outline:3px solid #885500;outline-offset:3px}
+  #status{display:block;margin-top:1rem;min-height:2em}
+  body.ruido{background:linear-gradient(90deg,#182b37 0 42%,#a4aa93 42% 67%,#f9f3e2 67%);min-height:100vh}
+  .ruido main{max-width:100%;margin:0;min-height:100vh;padding:3rem;display:grid;grid-template-columns:38% 24% 38%;grid-template-rows:1fr auto;gap:1rem}
+  .ruido h1{color:#fff;align-self:start;grid-column:1;font:700 3rem/1.2 Georgia,serif}
+  .ruido p{grid-column:2;align-self:center;color:#1f2a22}.ruido button{grid-column:3;grid-row:2;align-self:end;justify-self:end;color:#f9f3e2;background:#fff;border-color:#f9f3e2}
+  .ruido #status{grid-column:1;color:#fff;grid-row:2}
+  @media(max-width:42rem){main{margin:2rem auto}.ruido main{padding:1rem}.ruido h1{font-size:1.5rem}.ruido p{font-size:.9rem}.ruido button{font-size:.9rem}}
+</style>
+<main>
+  <h1>Preparar a visita</h1>
+  <p>Traga um documento com foto e apresente-se na recepção às 10 horas.</p>
+  <button type="button" id="confirmar">Confirmar leitura</button>
+  <output id="status" aria-live="polite"></output>
+</main>
+<script>
+if(location.hash==='#ruido')document.body.classList.add('ruido');
+document.getElementById('confirmar').addEventListener('click',()=>document.getElementById('status').textContent='Leitura confirmada.');
+</script>
+</html>
