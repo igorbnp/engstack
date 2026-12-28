@@ -196,8 +196,10 @@ def carregar_nomes_locais(
             emails_raw = dados.get("emails", [])
             if not isinstance(nomes_raw, list) or not isinstance(emails_raw, list):
                 return [], [], "NAO_MEDIDO"
-            nomes = [str(x).strip() for x in nomes_raw if str(x).strip()]
-            emails = [str(x).strip() for x in emails_raw if str(x).strip()]
+            if any(not isinstance(x, str) for x in nomes_raw) or any(not isinstance(x, str) for x in emails_raw):
+                return [], [], "NAO_MEDIDO"
+            nomes = [x.strip() for x in nomes_raw if x.strip()]
+            emails = [x.strip() for x in emails_raw if x.strip()]
             if not nomes and not emails:
                 return [], [], "NAO_MEDIDO"
             return nomes, emails, "OK"

@@ -922,6 +922,28 @@ class TestRegressoesAuditoriaMemoria(unittest.TestCase):
             with self.assertRaises(ErroValidacao):
                 self.motor.restaurar_privado(backup, agora=self.t0)
 
+    def test_r3_p0_tombstone_hash_maiusculo_ou_sublinhado_falha_fechado(self) -> None:
+        self.motor.guardar("manter-r3", "privado", "decisao", "u:1", "Manter.", agora=self.t0)
+        self.motor.guardar("sumir-r3", "privado", "decisao", "u:1", "Esquecer.", agora=self.t0)
+        backup = self.tmp / "backup_r3"
+        shutil.copytree(self.raiz_priv, backup)
+        self.motor.esquecer("sumir-r3", "privado", agora=self.t0)
+
+        tomb_path = self.raiz_priv / "tombstones.json"
+        dados_orig = json.loads(tomb_path.read_text(encoding="utf-8"))
+        h = dados_orig["entradas"][0]["id_hash"]
+        for caso, h_ruim in [
+            ("maiusculo", h.upper()),
+            ("sublinhado", h[:10] + "_" + h[11:]),
+        ]:
+            with self.subTest(caso=caso):
+                mut = json.loads(json.dumps(dados_orig))
+                mut["entradas"][0]["id_hash"] = h_ruim
+                tomb_path.write_text(json.dumps(mut), encoding="utf-8")
+                with self.assertRaises(ErroQuarentena):
+                    self.motor.restaurar_privado(backup, agora=self.t0)
+                self.assertFalse((self.raiz_priv / "fichas" / "sumir-r3.md").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

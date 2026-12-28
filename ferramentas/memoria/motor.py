@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import tempfile
 import uuid
@@ -75,11 +76,7 @@ def _ler_tombstones_arquivo(caminho: Path) -> dict[str, Any] | None:
             return None
         ih = e.get("id_hash")
         eg = e.get("geracao")
-        if not isinstance(ih, str) or len(ih) != 64:
-            return None
-        try:
-            int(ih, 16)
-        except ValueError:
+        if not isinstance(ih, str) or re.fullmatch(r"[0-9a-f]{64}", ih) is None:
             return None
         if isinstance(eg, bool) or not isinstance(eg, int) or eg < 1:
             return None
@@ -186,7 +183,7 @@ def _fundir_tombstones(*fontes: dict[str, Any] | None) -> dict[str, Any]:
 def _hashes_tombstone(dados: dict[str, Any] | None) -> set[str]:
     if not dados:
         return set()
-    return {str(e["id_hash"]) for e in dados.get("entradas", [])}
+    return {str(e["id_hash"]).lower() for e in dados.get("entradas", []) if isinstance(e.get("id_hash"), str)}
 
 
 class MotorMemoria:

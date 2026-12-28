@@ -511,6 +511,18 @@ class TestSkillScanECli(unittest.TestCase):
             self.assertEqual(p_pub.returncode, 0, p_pub.stderr + p_pub.stdout)
             self.assertTrue((dest / "README.md").is_file())
 
+    def test_r3_pii_tipos_nao_string_retornam_nao_medido(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            for nome, payload in [
+                ("null", {"nomes": [None]}),
+                ("bool", {"emails": [False]}),
+                ("int", {"nomes": [123]}),
+            ]:
+                p = pathlib.Path(tmp) / f"{nome}.json"
+                p.write_text(json.dumps(payload), encoding="utf-8")
+                _, _, st = pii.carregar_nomes_locais(p)
+                self.assertEqual(st, "NAO_MEDIDO", msg=nome)
+
 
 if __name__ == "__main__":
     unittest.main()
