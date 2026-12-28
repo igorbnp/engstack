@@ -51,6 +51,8 @@ python engstack.py route --intencao pesquisar --risco alto --modo livre
 7. `biblioteca` — APIs publicas, compatibilidade, versionamento e testes isolados.
 8. `servico` — APIs/servicos locais ou remotos, saude funcional real, migracoes e rollback.
 
+Guias transversais: [entrega](perfis/entrega.md), [operacao/recuperacao](perfis/operacao.md) e [CI local documental](perfis/operacao.md#ci-exemplo-documental). Consulte quando a tarefa altera dados persistentes, configuracao ou versao implantavel; nao sao novos perfis CLI.
+
 ## Os 4 espacos de memoria
 
 A memoria informa e **nunca autoriza**. Fica separada fisicamente em 4 espacos:

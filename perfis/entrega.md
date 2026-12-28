@@ -2,6 +2,7 @@
 
 Contrato único para verificar e promover qualquer artefato antes de ativação ou uso real.
 Independente de ambiente, máquina ou plataforma.
+Para mudanças operacionais, veja [Operação](operacao.md): configuração efetiva, promoção, observabilidade e ensaio de recuperação.
 
 ## Estados universais
 
