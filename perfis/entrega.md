@@ -23,6 +23,8 @@ Nunca transforme `NAO_MEDIDO` em `PASSOU`.
 
 ## Arquitetura e dados
 
+Para decisões relevantes de persistência, formato de troca, migração ou sincronização, consulte (se útil) o [repertório de dados](../docs/repertorio/dados/catalogo-dados.md). É uma referência por invariante, perda aceitável e custo operacional, não um gate geral nem uma lista obrigatória de dependências.
+
 - Separe regras de domínio, interface e adaptadores de sistema/plataforma.
 - Defina entradas, saídas, donos de escrita e estratégia de volta antes dos testes.
 - Em estado persistente, distinga dados autoritativos de cache/derivados e declare quais ações podem escrever cada um. Prove que retirar/recriar cache ou consultar/selecionar sem confirmar não altera dados duráveis fora do efeito contratado. Se houver escritores ou revisões simultâneas, exercite comando sobre vista antiga: preserve alterações não relacionadas e recuse/reconcilie conflito, sem sobrescrever o estado inteiro por conveniência.
