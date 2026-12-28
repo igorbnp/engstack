@@ -40,6 +40,8 @@ Nunca transforme `NAO_MEDIDO` em `PASSOU`.
 - Acessibilidade: operável por teclado e ponteiro em `100%` e `150%`, contraste mínimo `4,5:1` (texto) e `3:1` (controles/foco), foco visível e movimento reduzido respeitado.
 - Desempenho: fixe limites antes de medir (abertura útil em ms, memória privada em MiB, CPU ociosa em %, pior intervalo entre quadros em ms). Execute referência e candidato em pelo menos 3 rodadas e compare mediana e pior valor.
 
+Para investigar gargalos, caudas de latência, regressões e custo por tarefa útil, consulte opcionalmente o [repertório contextual de desempenho](../docs/repertorio/desempenho/catalogo.md). Escolha medições pertinentes ao alvo; os ensaios sintéticos não qualificam desempenho de outro artefato ou dispositivo.
+
 ## Empacotamento e evidência
 
 Quando houver promessa de suporte a um destino, separe as evidências:
