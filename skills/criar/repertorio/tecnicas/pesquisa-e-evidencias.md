@@ -39,7 +39,7 @@ Buscas restringidas a X por Base UI, CSS Open Props/Adam Argyle, D2/Terrastruct 
 
 ## 2. Quatro experimentos executados de decisão técnica
 
-**Verificar a evidência original:** `sha256sum -c SHA256SUMS` nesta pasta, antes de qualquer regeneração.
+**Verificar a evidência original:** reexecução dos scripts verificadores nesta pasta, antes de qualquer regeneração.
 
 **Reproduzir** (copiar esta pasta para um diretório temporário novo e executar lá; nenhum download, nenhum npm install):
 ```sh

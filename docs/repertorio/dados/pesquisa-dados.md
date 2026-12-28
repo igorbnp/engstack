@@ -10,7 +10,7 @@
 
 ### Execução reproduzível
 
-A partir desta pasta, rode `python3 -I -B provar_dados.py`. Requer só Python 3.11+ com módulo sqlite3, suporte a WAL e diretório temporário gravável. O script cria exclusivamente fixtures sintéticas temporárias e termina com código não zero se qualquer testemunha divergir. Não rode sobre bancos reais. As saídas desta bancada estão em [recibo-dados.json](recibo-dados.json) (Python 3.14.10 / SQLite 3.54.1) e [recibo-dados-311.json](recibo-dados-311.json) (Python 3.11.16 / SQLite 3.53.1). As três estruturas de resultados foram idênticas entre as versões; cada uma repetida duas vezes. Versão/arquitetura ficam nos recibos. Reprodução em outro ambiente deve comparar efeitos, não exigir igualdade literal dos campos de ambiente.
+A partir desta pasta, rode `python3 -I -B provar_dados.py`. Requer só Python 3.11+ com módulo sqlite3, suporte a WAL e diretório temporário gravável. O script cria exclusivamente fixtures sintéticas temporárias e termina com código não zero se qualquer testemunha divergir. Não rode sobre bancos reais. As saídas desta bancada estão em `recibo-dados.json` *(artefato gerado/lab removido do núcleo portátil)* (Python 3.14.10 / SQLite 3.54.1) e `recibo-dados-311.json` *(artefato gerado/lab removido do núcleo portátil)* (Python 3.11.16 / SQLite 3.53.1). As três estruturas de resultados foram idênticas entre as versões; cada uma repetida duas vezes. Versão/arquitetura ficam nos recibos. Reprodução em outro ambiente deve comparar efeitos, não exigir igualdade literal dos campos de ambiente.
 
 | Experimento | Critério estabelecido | Resultado e limite |
 |---|---|---|

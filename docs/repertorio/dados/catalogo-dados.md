@@ -31,4 +31,4 @@ O EngStack acumula critérios e contraprovas. O RunStack pode indicar disponibil
 - **E3, restauração:** ambas as cópias de SQLite abriram e deram `ok` na checagem estrutural. Só a API de backup trouxe os 2 registros já confirmados e permitiu gravar um terceiro e reencontrá-lo ao reabrir. O controle que copiou só o principal manteve exatamente o primeiro registro confirmado, perdendo só o último no WAL. Duas cópias adicionais estruturalmente válidas (vazia e com o valor do primeiro registro alterado) foram rejeitadas pela mesma testemunha exata, evitando aceitar controles errados.
 - Os três controles são ilustrações de decisão. Resultado sintético local não concede aprovação a nenhum produto, motor, plataforma ou backup externo. PostgreSQL, Parquet, FTS sob carga, sincronização e migração em produção: **NAO_MEDIDO**.
 
-Para refazer e conferir, veja [pesquisa e roteiro](pesquisa-dados.md), [fontes](fontes-dados.md), [script](provar_dados.py) e [saída](recibo-dados.json).
+Para refazer e conferir, veja [pesquisa e roteiro](pesquisa-dados.md), [fontes](fontes-dados.md), [script](provar_dados.py) e `saída` *(artefato gerado/lab removido do núcleo portátil)*.

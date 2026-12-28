@@ -36,7 +36,7 @@ A fixture usa região uniforme e geometria de glifo fixa. O runner captura e dec
 
 ### Evidência sintética
 
-Execução em Chromium headless, DPR 1, 900×600 e 320×600 CSS px. Sem chamadas de rede nem erros de página. Razões abaixo arredondadas só para apresentar; ver [recibo](estados-compostos-evidencia/resultado.json) e PNGs de cada estado. `auditar_ui` com pares declarados retorna APROVADO/`pixels: NAO_MEDIDO`; fornecer essa saída como prova de render esconderia o mutante.
+Execução em Chromium headless, DPR 1, 900×600 e 320×600 CSS px. Sem chamadas de rede nem erros de página. Razões abaixo arredondadas só para apresentar; ver `recibo` *(artefato gerado/lab removido do núcleo portátil)* e PNGs de cada estado. `auditar_ui` com pares declarados retorna APROVADO/`pixels: NAO_MEDIDO`; fornecer essa saída como prova de render esconderia o mutante.
 
 | Camadas pedidas | 0 | 1 | 2 | 3 | 12 |
 |---|---:|---:|---:|---:|---:|
