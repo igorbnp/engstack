@@ -145,6 +145,22 @@ class TestPii(unittest.TestCase):
             nomes2, emails2, status2 = pii.carregar_nomes_locais(inexistente)
             self.assertEqual((nomes2, emails2, status2), ([], [], "NAO_MEDIDO"))
 
+    def test_r2_carregar_nomes_locais_json_vazio_retorna_nao_medido(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            for idx, conteudo in enumerate((
+                "{}",
+                '{"nomes": [], "emails": []}',
+                '{"nomes": ["   "], "emails": [""]}',
+                '{"nomes": "nao-e-lista"}',
+            )):
+                p = base / f"vazio_{idx}.json"
+                p.write_text(conteudo, encoding="utf-8")
+                self.assertEqual(pii.carregar_nomes_locais(p), ([], [], "NAO_MEDIDO"), conteudo)
+            txt = base / "vazio.txt"
+            txt.write_text("# so comentario\n   \n", encoding="utf-8")
+            self.assertEqual(pii.carregar_nomes_locais(txt), ([], [], "NAO_MEDIDO"))
+
     def test_variantes_nome_e_varrer_linha_sem_valor(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             p = pathlib.Path(tmp) / "pessoal.json"
@@ -270,6 +286,41 @@ class TestHistoricoEPacoteGit(unittest.TestCase):
                     res = historico.varrer_historico(repo)
                 self.assertEqual(res["veredito"], "NAO_MEDIDO", f"deveria falhar fechado em '{subcmd}'")
 
+    def test_r2_cat_file_missing_com_exit_zero_vira_nao_medido(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _init_repo(pathlib.Path(tmp) / "repo")
+            (repo / "a.txt").write_text("limpo\n", encoding="utf-8")
+            _git(repo, "add", "a.txt")
+            _git(repo, "commit", "-q", "-m", "inicial")
+
+            orig_run_git = staged_audit.run_git
+
+            def fake_batch_check_missing(r, *args, entrada=None, **kwargs):
+                if args and args[0] == "cat-file" and any(a.startswith("--batch-check") for a in args):
+                    linhas = (entrada or b"").decode("ascii").splitlines()
+                    saida = "".join(f"{sha} missing\n" for sha in linhas if sha).encode("ascii")
+                    return subprocess.CompletedProcess(
+                        args=["git", *args], returncode=0, stdout=saida, stderr=b""
+                    )
+                return orig_run_git(r, *args, entrada=entrada, **kwargs)
+
+            with mock.patch("ferramentas.seguranca.staged_audit.run_git", side_effect=fake_batch_check_missing):
+                res1 = historico.varrer_historico(repo)
+            self.assertEqual(res1["veredito"], "NAO_MEDIDO")
+
+            def fake_batch_missing(r, *args, entrada=None, **kwargs):
+                if args and args[0] == "cat-file" and "--batch" in args:
+                    linhas = (entrada or b"").decode("ascii").splitlines()
+                    saida = "".join(f"{sha} missing\n" for sha in linhas if sha).encode("ascii")
+                    return subprocess.CompletedProcess(
+                        args=["git", *args], returncode=0, stdout=saida, stderr=b""
+                    )
+                return orig_run_git(r, *args, entrada=entrada, **kwargs)
+
+            with mock.patch("ferramentas.seguranca.staged_audit.run_git", side_effect=fake_batch_missing):
+                res2 = historico.varrer_historico(repo)
+            self.assertEqual(res2["veredito"], "NAO_MEDIDO")
+
 
 class TestPublicar(unittest.TestCase):
     def test_publicar_recusa_sem_pii_local_e_sem_flag_explicita(self) -> None:
@@ -292,6 +343,20 @@ class TestPublicar(unittest.TestCase):
             with redirect_stdout(out), redirect_stderr(err):
                 rc = publicar.cli_publicar([str(repo), "--destino", str(dest), "--json"])
             self.assertEqual(rc, 2)
+            self.assertFalse(dest.exists())
+
+            # Com --pessoal vazio ({}), publicar DEVE recusar sem --permitir-sem-pii-local
+            pessoal_vazio = base / "pessoal_vazio.json"
+            pessoal_vazio.write_text("{}", encoding="utf-8")
+            res_vazio = publicar.exportar_copia_limpa(repo, dest, pessoal=pessoal_vazio)
+            self.assertEqual(res_vazio["veredito"], "NAO_MEDIDO")
+            self.assertEqual(res_vazio["nomes_pessoais_status"], "NAO_MEDIDO")
+            self.assertFalse(dest.exists())
+            out_v = io.StringIO()
+            err_v = io.StringIO()
+            with redirect_stdout(out_v), redirect_stderr(err_v):
+                rc_v = publicar.cli_publicar([str(repo), "--destino", str(dest), "--pessoal", str(pessoal_vazio), "--json"])
+            self.assertEqual(rc_v, 2)
             self.assertFalse(dest.exists())
 
             # Com --pessoal valido, libera exportacao

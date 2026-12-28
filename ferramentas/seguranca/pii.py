@@ -192,10 +192,18 @@ def carregar_nomes_locais(
             dados = json.loads(bruto)
             if not isinstance(dados, dict):
                 return [], [], "NAO_MEDIDO"
-            nomes = [str(x).strip() for x in dados.get("nomes", []) if str(x).strip()]
-            emails = [str(x).strip() for x in dados.get("emails", []) if str(x).strip()]
+            nomes_raw = dados.get("nomes", [])
+            emails_raw = dados.get("emails", [])
+            if not isinstance(nomes_raw, list) or not isinstance(emails_raw, list):
+                return [], [], "NAO_MEDIDO"
+            nomes = [str(x).strip() for x in nomes_raw if str(x).strip()]
+            emails = [str(x).strip() for x in emails_raw if str(x).strip()]
+            if not nomes and not emails:
+                return [], [], "NAO_MEDIDO"
             return nomes, emails, "OK"
         linhas = [ln.strip() for ln in bruto.splitlines() if ln.strip() and not ln.strip().startswith("#")]
+        if not linhas:
+            return [], [], "NAO_MEDIDO"
         return linhas, [], "OK"
     except (OSError, ValueError):
         return [], [], "NAO_MEDIDO"

@@ -15,7 +15,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from .modelo import ErroValidacao, Ficha, agora_utc, formatar_iso_utc, parse_iso_utc
+from .modelo import ErroValidacao, Ficha, agora_utc, formatar_iso_utc, hash_id, parse_iso_utc
 
 VERSAO_ESQUEMA = "1"
 _TOKEN_RE = re.compile(r"[a-z0-9]+", re.UNICODE)
@@ -371,6 +371,8 @@ class IndiceMemoria:
         tipos: tuple[str, ...] | None = None,
         incluir_inativas: bool = False,
         limite: int = 20,
+        geracao_tombstones_esperada: int | None = None,
+        hashes_bloqueados: set[str] | frozenset[str] | None = None,
     ) -> dict[str, Any]:
         if not self.existe():
             return {"modo_indice": self.modo, "resultados": [], "conflitos": [], "total": 0}
@@ -387,6 +389,14 @@ class IndiceMemoria:
                 raise ErroValidacao(
                     f"integridade do indice violada: escopo no SQLite '{escopo_db}' diverge de '{self.escopo}'"
                 )
+            if geracao_tombstones_esperada is not None:
+                geracao_db_raw = meta.get("geracao_tombstones")
+                esperada_str = str(int(geracao_tombstones_esperada))
+                if geracao_db_raw != esperada_str:
+                    raise ErroValidacao(
+                        f"integridade do indice violada: geracao_tombstones no SQLite "
+                        f"'{geracao_db_raw}' diverge da esperada '{esperada_str}'"
+                    )
             modo_db = meta.get("modo", "textual")
             tokens = tokenizar(consulta or "")
 
@@ -401,6 +411,8 @@ class IndiceMemoria:
                 agora,
                 incluir_inativas=False,
             )
+            if hashes_bloqueados:
+                todas_ativas = [item for item in todas_ativas if hash_id(item["id"]) not in hashes_bloqueados]
             conflitos_globais = _detectar_conflitos(todas_ativas)
 
             if not tokens:
@@ -424,6 +436,8 @@ class IndiceMemoria:
             tipos=tipos,
             incluir_inativas=incluir_inativas,
         )
+        if hashes_bloqueados:
+            filtrados = [item for item in filtrados if hash_id(item["id"]) not in hashes_bloqueados]
         ids_relevantes = {item["id"] for item in filtrados}
         conflitos = [
             c for c in conflitos_globais if any(fid in ids_relevantes for fid in c["ids"])

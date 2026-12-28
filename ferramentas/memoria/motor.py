@@ -96,14 +96,65 @@ def _esta_dentro(alvo: Path, base: Path) -> bool:
         return False
 
 
+_FILE_ATTRIBUTE_REPARSE_POINT = 0x400
+
+
+def _eh_link_ou_reparse(caminho: Path) -> bool:
+    """Retorna True para symlinks e junctions/reparse points do Windows."""
+    try:
+        st = os.lstat(caminho)
+    except OSError:
+        return False
+    if caminho.is_symlink():
+        return True
+    return bool(getattr(st, "st_file_attributes", 0) & _FILE_ATTRIBUTE_REPARSE_POINT)
+
+
 def _validar_sem_escape(caminho: Path, base: Path, *, permitir_symlink: bool = False) -> Path:
-    """Garante que caminho nao escapa de base via symlink ou traversal."""
-    if not permitir_symlink and caminho.is_symlink():
-        raise ErroValidacao(f"symlink nao permitido na memoria: '{caminho.name}'")
+    """Garante que caminho e seus ancestrais ate base nao escapem via symlink, junction ou traversal."""
+    if not permitir_symlink:
+        base_abs = Path(os.path.abspath(str(base)))
+        alvo_abs = Path(os.path.abspath(str(caminho)))
+        base_norm = os.path.normcase(str(base_abs))
+        atual = alvo_abs
+        visitados: set[str] = set()
+        dentro_lexico = False
+        try:
+            dentro_lexico = Path(os.path.normcase(str(alvo_abs))).is_relative_to(Path(base_norm))
+        except ValueError:
+            dentro_lexico = False
+        if dentro_lexico:
+            while True:
+                chave = os.path.normcase(str(atual))
+                if chave in visitados:
+                    break
+                visitados.add(chave)
+                if _eh_link_ou_reparse(atual):
+                    raise ErroValidacao(f"symlink ou junction nao permitido na memoria: '{atual.name}'")
+                if chave == base_norm or atual.parent == atual:
+                    break
+                atual = atual.parent
+        elif _eh_link_ou_reparse(alvo_abs):
+            raise ErroValidacao(f"symlink ou junction nao permitido na memoria: '{alvo_abs.name}'")
     real = Path(os.path.realpath(str(caminho)))
     if not _esta_dentro(real, base):
         raise ErroValidacao(f"caminho escapa da raiz do escopo: '{caminho.name}'")
     return real
+
+
+def _validar_arvore_sem_escape(raiz: Path, base: Path | None = None) -> None:
+    """Valida que raiz e todas as subpastas/arquivos dentro dela nao sao symlink/junction."""
+    raiz_base = base if base is not None else raiz
+    _validar_sem_escape(raiz, raiz_base)
+    if not raiz.exists() or not raiz.is_dir():
+        return
+    for dirpath, dirnames, filenames in os.walk(str(raiz), followlinks=False):
+        dp = Path(dirpath)
+        _validar_sem_escape(dp, raiz_base)
+        for nome in dirnames:
+            _validar_sem_escape(dp / nome, raiz_base)
+        for nome in filenames:
+            _validar_sem_escape(dp / nome, raiz_base)
 
 
 def _fundir_tombstones(*fontes: dict[str, Any] | None) -> dict[str, Any]:
@@ -229,9 +280,14 @@ class MotorMemoria:
             )
 
     def _carregar_tombstones_privado(self) -> dict[str, Any]:
-        dados = _ler_tombstones_arquivo(self._caminho_tombstones())
+        tomb_path = self._caminho_tombstones()
+        dados = _ler_tombstones_arquivo(tomb_path)
         if dados is not None:
             return dados
+        if os.path.lexists(tomb_path):
+            raise ErroQuarentena(
+                "registro de tombstones atual existe mas esta corrompido ou invalido"
+            )
         return {
             "versao": VERSAO_TOMBSTONES,
             "geracao": 0,
@@ -444,13 +500,33 @@ class MotorMemoria:
                 self._exigir_nao_quarentena(escopo)
                 if not indice.existe():
                     self._reindexar_sem_lock(escopo)
+        geracao_esperada: int | None = None
+        bloqueados: set[str] | None = None
+        if escopo == "privado":
+            tombs = self._carregar_tombstones_privado()
+            geracao_esperada = int(tombs["geracao"])
+            bloqueados = _hashes_tombstone(tombs)
         res = indice.buscar(
             consulta,
             agora=instante,
             tipos=tuple(tipos) if tipos else None,
             incluir_inativas=incluir_inativas,
             limite=limite,
+            geracao_tombstones_esperada=geracao_esperada,
+            hashes_bloqueados=bloqueados,
         )
+        if bloqueados:
+            resultados = [r for r in res["resultados"] if hash_id(r["id"]) not in bloqueados]
+            conflitos = [
+                c for c in res["conflitos"]
+                if not any(hash_id(fid) in bloqueados for fid in c["ids"])
+            ]
+            res = {
+                **res,
+                "resultados": resultados,
+                "conflitos": conflitos,
+                "total": len(resultados) if len(resultados) != len(res["resultados"]) else res["total"],
+            }
         return {
             "escopo": escopo,
             "agora": formatar_iso_utc(instante),
@@ -802,10 +878,30 @@ class MotorMemoria:
         _validar_sem_escape(pasta_fichas_backup, origem)
 
         with trava_arquivo(self._caminho_lock("privado")):
+            # P1: valida raiz_priv e TODAS as subpastas/arquivos (incl. quarentena) contra symlink/junction
+            _validar_arvore_sem_escape(raiz_priv)
+            _validar_arvore_sem_escape(pasta_fichas_backup, origem)
+
             # P0-1: le tombstones SOMENTE depois de adquirir a trava exclusiva
             tomb_atual_path = self._caminho_tombstones()
+            tomb_atual_existe = os.path.lexists(tomb_atual_path)
             tomb_atual_bytes = tomb_atual_path.read_bytes() if tomb_atual_path.is_file() else None
             tomb_atual = _ler_tombstones_arquivo(tomb_atual_path)
+            if tomb_atual_existe and tomb_atual is None:
+                raise ErroQuarentena(
+                    "registro de tombstones atual existe mas esta corrompido ou invalido; "
+                    "restauracao recusada para evitar regressao de geracao"
+                )
+
+            tomb_backup_path = origem / ARQUIVO_TOMBSTONES
+            _validar_sem_escape(tomb_backup_path, origem)
+            tomb_backup = _ler_tombstones_arquivo(tomb_backup_path)
+            if os.path.lexists(tomb_backup_path) and tomb_backup is None:
+                raise ErroValidacao(
+                    "registro de tombstones do backup existe mas esta corrompido ou invalido; "
+                    "restauracao recusada"
+                )
+
             guarda = tomb_atual if guarda_path == tomb_atual_path else _ler_tombstones_arquivo(guarda_path)
 
             arquivos_backup = sorted(p for p in pasta_fichas_backup.glob("*.md") if p.is_file() or p.is_symlink())
@@ -813,13 +909,20 @@ class MotorMemoria:
             if guarda is None:
                 # Sem guarda de tombstones comprovada: SOMENTE QUARENTENA
                 carimbo = formatar_iso_utc(instante).replace(":", "").replace("-", "")
-                pasta_q = raiz_priv / "quarentena" / carimbo
+                pasta_quarentena_raiz = raiz_priv / "quarentena"
+                _validar_sem_escape(pasta_quarentena_raiz, raiz_priv)
+                pasta_q = pasta_quarentena_raiz / carimbo
                 pasta_q_fichas = pasta_q / "fichas"
+                _validar_sem_escape(pasta_q, raiz_priv)
+                _validar_sem_escape(pasta_q_fichas, raiz_priv)
                 pasta_q_fichas.mkdir(parents=True, exist_ok=True)
+                _validar_arvore_sem_escape(pasta_quarentena_raiz, raiz_priv)
                 copiadas_q = 0
                 for arq in arquivos_backup:
                     _validar_sem_escape(arq, pasta_fichas_backup)
-                    shutil.copy2(arq, pasta_q_fichas / arq.name)
+                    destino_q = pasta_q_fichas / arq.name
+                    _validar_sem_escape(destino_q, raiz_priv)
+                    shutil.copy2(arq, destino_q)
                     copiadas_q += 1
                 motivo = "registro_tombstones_ausente_ou_invalido"
                 relatorio = {
@@ -857,7 +960,6 @@ class MotorMemoria:
                 backup_validado.append((arq, ficha))
 
             # Merge monotono: preserva tombstones atuais + guarda + backup, sem regredir geracao
-            tomb_backup = _ler_tombstones_arquivo(origem / ARQUIVO_TOMBSTONES)
             consolidado = _fundir_tombstones(tomb_atual, guarda, tomb_backup)
             geracao_base = max(
                 int(consolidado["geracao"]),
@@ -911,25 +1013,30 @@ class MotorMemoria:
             try:
                 if destino_fichas.exists():
                     rollback_dir = raiz_priv / f".fichas.rollback.{uuid.uuid4().hex}"
-                    destino_fichas.rename(rollback_dir)
-                staging_dir.rename(destino_fichas)
+                    os.replace(destino_fichas, rollback_dir)
+                try:
+                    os.replace(staging_dir, destino_fichas)
+                except BaseException:
+                    if rollback_dir is not None and rollback_dir.exists() and not destino_fichas.exists():
+                        os.replace(rollback_dir, destino_fichas)
+                    raise
                 troca_feita = True
 
                 self._salvar_tombstones_privado(consolidado)
                 quarentena_flag.unlink(missing_ok=True)
                 remover_arquivos_indice(self._caminho_db("privado"))
                 info_idx = self._reindexar_sem_lock("privado")
-            except Exception:
+            except BaseException:
                 if troca_feita:
                     if destino_fichas.exists():
                         descarte = raiz_priv / f".fichas.falha.{uuid.uuid4().hex}"
                         try:
-                            destino_fichas.rename(descarte)
+                            os.replace(destino_fichas, descarte)
                         except OSError:
                             pass
                         shutil.rmtree(descarte, ignore_errors=True)
                     if rollback_dir is not None and rollback_dir.exists():
-                        rollback_dir.rename(destino_fichas)
+                        os.replace(rollback_dir, destino_fichas)
                     if tomb_atual_bytes is not None:
                         tomb_atual_path.write_bytes(tomb_atual_bytes)
                     else:

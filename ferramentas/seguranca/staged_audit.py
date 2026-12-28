@@ -200,7 +200,10 @@ def _ler_blobs_batch(repo: pathlib.Path, shas: list[str]) -> dict[str, bytes]:
         fim = bruto.find(b"\n", pos)
         if fim < 0:
             raise GitNaoMedido("resposta incompleta do cat-file")
-        cab = bruto[pos:fim].decode("utf-8", errors="replace").split()
+        cab_texto = bruto[pos:fim].decode("utf-8", errors="replace").rstrip()
+        if cab_texto.endswith(" missing"):
+            raise GitNaoMedido("blob ausente no banco de objetos")
+        cab = cab_texto.split()
         if len(cab) < 2 or cab[0] != sha:
             raise GitNaoMedido("resposta fora de ordem do cat-file")
         if cab[1] == "missing":

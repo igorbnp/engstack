@@ -222,10 +222,25 @@ def varrer_historico(
             entrada=("\n".join(shas) + "\n").encode("ascii"),
         ).stdout
         blobs_shas: list[str] = []
-        for linha in checagem.decode("utf-8", errors="replace").splitlines():
-            partes = linha.split()
+        linhas_checagem = checagem.decode("utf-8", errors="replace").splitlines()
+        for linha in linhas_checagem:
+            linha_limpa = linha.rstrip()
+            if linha_limpa.endswith(" missing"):
+                sha_ausente = linha_limpa.split()[0] if linha_limpa.split() else "?"
+                raise staged_audit.GitNaoMedido(
+                    f"objeto ausente no banco Git (cat-file --batch-check): {sha_ausente[:12]}"
+                )
+            partes = linha_limpa.split()
             if len(partes) == 3 and partes[1] == "blob":
                 blobs_shas.append(partes[0])
+            elif len(partes) < 2 or partes[1] not in ("blob", "tree", "commit", "tag"):
+                raise staged_audit.GitNaoMedido(
+                    "resposta inesperada do git cat-file --batch-check"
+                )
+        if len(linhas_checagem) != len(shas):
+            raise staged_audit.GitNaoMedido(
+                "resposta incompleta do git cat-file --batch-check"
+            )
         if not blobs_shas:
             return {
                 "veredito": "NAO_MEDIDO" if not achados else "RECUSADO",

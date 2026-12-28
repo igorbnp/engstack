@@ -721,6 +721,207 @@ class TestRegressoesAuditoriaMemoria(unittest.TestCase):
             m_env.guardar("priv-env", "privado", "preferencia", "u:1", "Externo ok.", agora=self.t0)
             self.assertEqual(m_env.buscar("Externo", "privado", agora=self.t0)["total"], 1)
 
+    def test_r2_p0_1_tombstone_atual_corrompido_e_backup_invalido_falham_fechado(self) -> None:
+        self.motor.guardar("ficar-1", "privado", "decisao", "u:1", "Fica ativa.", agora=self.t0)
+        self.motor.guardar("esquecer-1", "privado", "decisao", "u:1", "Apagar.", agora=self.t0)
+        self.motor.esquecer("esquecer-1", "privado", agora=self.t0)
+
+        backup_valido = self.tmp / "backup_r2_ok"
+        shutil.copytree(self.raiz_priv, backup_valido)
+        guarda_gen1 = self.tmp / "guarda_r2_gen1.json"
+        shutil.copy2(self.raiz_priv / "tombstones.json", guarda_gen1)
+
+        # Corrompe tombstones.json ATUAL: mesmo com guarda externa valida, DEVE falhar fechado!
+        tomb_atual = self.raiz_priv / "tombstones.json"
+        tomb_orig_bytes = tomb_atual.read_bytes()
+        tomb_atual.write_text("{corrompido", encoding="utf-8")
+        with self.assertRaises(ErroQuarentena):
+            self.motor.restaurar_privado(backup_valido, tombstones_guarda=guarda_gen1, agora=self.t0)
+        with self.assertRaises(ErroQuarentena):
+            self.motor.restaurar_privado(backup_valido, agora=self.t0)
+        # Nao deve ter regredido tombstones.json
+        self.assertEqual(tomb_atual.read_text(encoding="utf-8"), "{corrompido")
+
+        # Restaura tombstones atual valido e testa tombstones.json do BACKUP invalido
+        tomb_atual.write_bytes(tomb_orig_bytes)
+        backup_tomb_ruim = self.tmp / "backup_r2_tomb_ruim"
+        shutil.copytree(backup_valido, backup_tomb_ruim)
+        (backup_tomb_ruim / "tombstones.json").write_text('{"versao": 999}', encoding="utf-8")
+        with self.assertRaises(ErroValidacao):
+            self.motor.restaurar_privado(backup_tomb_ruim, agora=self.t0)
+        self.assertEqual(tomb_atual.read_bytes(), tomb_orig_bytes)
+        self.assertTrue((self.raiz_priv / "fichas" / "ficar-1.md").is_file())
+
+    def test_r2_p0_2_falha_segunda_renomeacao_preserva_pasta_ativa(self) -> None:
+        self.motor.guardar("ativa-segura", "privado", "decisao", "u:1", "Nao pode sumir.", agora=self.t0)
+        self.motor.guardar("tmp-tomb", "privado", "decisao", "u:1", "Gera tomb.", agora=self.t0)
+        self.motor.esquecer("tmp-tomb", "privado", agora=self.t0)
+
+        backup = self.tmp / "backup_r2_swap"
+        (backup / "fichas").mkdir(parents=True)
+        f_nova = Ficha(
+            id="ficha-nova",
+            escopo="privado",
+            tipo="decisao",
+            estado="ativa",
+            origem="u:1",
+            criado_em=formatar_iso_utc(self.t0),
+            revisao=1,
+            corpo="Substituta.",
+        )
+        (backup / "fichas" / "ficha-nova.md").write_text(f_nova.para_markdown(), encoding="utf-8")
+
+        pasta_ativa = self.raiz_priv / "fichas"
+        tomb_antes = (self.raiz_priv / "tombstones.json").read_bytes()
+        orig_replace = os.replace
+
+        for exc_tipo in (OSError("falha na 2a renomeacao"), KeyboardInterrupt("interrupcao simulada")):
+            chamadas = {"n": 0}
+
+            def replace_com_falha(src, dst, _exc=exc_tipo, _c=chamadas):
+                src_p, dst_p = Path(src), Path(dst)
+                # 1a troca: ativo -> rollback; 2a troca: staging -> ativo (falha!)
+                if src_p.name.startswith(".fichas.staging.") and dst_p == pasta_ativa and _c["n"] == 0:
+                    _c["n"] += 1
+                    raise _exc
+                return orig_replace(src, dst)
+
+            with mock.patch("ferramentas.memoria.motor.os.replace", side_effect=replace_com_falha):
+                with self.assertRaises(type(exc_tipo)):
+                    self.motor.restaurar_privado(backup, agora=self.t0)
+
+            self.assertEqual(chamadas["n"], 1)
+            self.assertTrue(pasta_ativa.is_dir(), "pasta ativa nunca pode ficar ausente")
+            self.assertTrue((pasta_ativa / "ativa-segura.md").is_file())
+            self.assertFalse((pasta_ativa / "ficha-nova.md").exists())
+            self.assertEqual((self.raiz_priv / "tombstones.json").read_bytes(), tomb_antes)
+
+    def test_r2_p1_sqlite_geracao_antiga_bloqueado_em_buscar_e_contexto(self) -> None:
+        self.motor.guardar("ficar-ctx", "privado", "preferencia", "u:1", "Manter sempre visivel.", agora=self.t0)
+        self.motor.guardar("segredo-antigo", "privado", "preferencia", "u:1", "Palavra unica zylophone.", agora=self.t0)
+        # Gera tombstones gen 1 primeiro
+        self.motor.guardar("dummy-g1", "privado", "preferencia", "u:1", "Dummy.", agora=self.t0)
+        self.motor.esquecer("dummy-g1", "privado", agora=self.t0)
+
+        db_priv = self.raiz_priv / "indices" / "privado.sqlite3"
+        db_gen1_bytes = db_priv.read_bytes()
+
+        # Esquecimento leva tombstones para geracao 2
+        self.motor.esquecer("segredo-antigo", "privado", agora=self.t0)
+        self.assertEqual(self.motor.buscar("zylophone", "privado", agora=self.t0)["total"], 0)
+
+        # Recoloca SQLite antigo (geracao 1) por cima do ativo
+        db_priv.write_bytes(db_gen1_bytes)
+        with self.assertRaises(ErroValidacao):
+            self.motor.buscar("zylophone", "privado", agora=self.t0)
+        with self.assertRaises(ErroValidacao):
+            self.motor.contexto("zylophone", "privado", agora=self.t0)
+
+        # Defesa em profundidade: mesmo se meta.geracao_tombstones for adulterada para 2,
+        # o filtro por hashes em tombstones.json impede retorno da ficha esquecida!
+        conn = sqlite3.connect(str(db_priv))
+        try:
+            conn.execute("UPDATE meta SET valor = '2' WHERE chave = 'geracao_tombstones'")
+            conn.commit()
+        finally:
+            conn.close()
+        res_busca = self.motor.buscar("zylophone", "privado", agora=self.t0)
+        self.assertEqual(res_busca["total"], 0)
+        self.assertEqual(res_busca["resultados"], [])
+        res_ctx = self.motor.contexto("zylophone", "privado", agora=self.t0)
+        self.assertEqual(res_ctx["fichas"], 0)
+
+    def test_r2_p1_junction_ou_symlink_em_quarentena_bloqueada(self) -> None:
+        self.raiz_proj.mkdir(parents=True, exist_ok=True)
+        self.raiz_priv.mkdir(parents=True, exist_ok=True)
+        alvo_proj = self.raiz_proj / "vazamento"
+        alvo_proj.mkdir(parents=True, exist_ok=True)
+
+        backup = self.tmp / "backup_r2_junc"
+        (backup / "fichas").mkdir(parents=True)
+        f_priv = Ficha(
+            id="priv-vaz",
+            escopo="privado",
+            tipo="preferencia",
+            estado="ativa",
+            origem="u:1",
+            criado_em=formatar_iso_utc(self.t0),
+            revisao=1,
+            corpo="Conteudo que nao pode ir para o projeto.",
+        )
+        (backup / "fichas" / "priv-vaz.md").write_text(f_priv.para_markdown(), encoding="utf-8")
+
+        pasta_quarentena = self.raiz_priv / "quarentena"
+        usou_junction_real = False
+        if os.name == "nt":
+            import subprocess
+            proc = subprocess.run(
+                ["cmd", "/c", "mklink", "/J", str(pasta_quarentena), str(alvo_proj)],
+                capture_output=True,
+            )
+            usou_junction_real = proc.returncode == 0
+        if not usou_junction_real:
+            try:
+                os.symlink(str(alvo_proj), str(pasta_quarentena), target_is_directory=True)
+                usou_junction_real = True
+            except OSError:
+                pasta_quarentena.mkdir(parents=True, exist_ok=True)
+
+        if usou_junction_real:
+            try:
+                with self.assertRaises(ErroValidacao):
+                    self.motor.restaurar_privado(backup, agora=self.t0)
+            finally:
+                if os.name == "nt" and pasta_quarentena.exists():
+                    try:
+                        os.rmdir(str(pasta_quarentena))
+                    except OSError:
+                        pass
+        else:
+            # Fallback deterministico simulando st_file_attributes = FILE_ATTRIBUTE_REPARSE_POINT (0x400)
+            orig_lstat = os.lstat
+
+            class _FakeStat:
+                def __init__(self, real_st, is_reparse: bool) -> None:
+                    self._real = real_st
+                    self.st_file_attributes = (getattr(real_st, "st_file_attributes", 0) | 0x400) if is_reparse else getattr(real_st, "st_file_attributes", 0)
+
+                def __getattr__(self, name: str):
+                    return getattr(self._real, name)
+
+            q_norm = os.path.normcase(str(pasta_quarentena))
+
+            def fake_lstat(path, *args, **kwargs):
+                st = orig_lstat(path, *args, **kwargs)
+                return _FakeStat(st, os.path.normcase(str(path)) == q_norm)
+
+            with mock.patch("ferramentas.memoria.motor.os.lstat", side_effect=fake_lstat):
+                with self.assertRaises(ErroValidacao):
+                    self.motor.restaurar_privado(backup, agora=self.t0)
+
+        self.assertEqual(list(alvo_proj.rglob("*")), [])
+
+        # Valida tambem atributo reparse point (0x400) mesmo sem symlink/junction real
+        sub_q = self.raiz_priv / "quarentena" / "sub"
+        sub_q.mkdir(parents=True, exist_ok=True)
+        orig_lstat = os.lstat
+        sub_norm = os.path.normcase(str(sub_q))
+
+        class _ReparseStat:
+            def __init__(self, real_st, flag: bool) -> None:
+                self._real = real_st
+                self.st_file_attributes = (getattr(real_st, "st_file_attributes", 0) | 0x400) if flag else getattr(real_st, "st_file_attributes", 0)
+
+            def __getattr__(self, name: str):
+                return getattr(self._real, name)
+
+        with mock.patch(
+            "ferramentas.memoria.motor.os.lstat",
+            side_effect=lambda p, *a, **kw: _ReparseStat(orig_lstat(p, *a, **kw), os.path.normcase(str(p)) == sub_norm),
+        ):
+            with self.assertRaises(ErroValidacao):
+                self.motor.restaurar_privado(backup, agora=self.t0)
+
 
 if __name__ == "__main__":
     unittest.main()
