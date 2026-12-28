@@ -23,8 +23,11 @@ Nunca transforme `NAO_MEDIDO` em `PASSOU`.
 
 ## Arquitetura e dados
 
+Para decisões relevantes de persistência, formato de troca, migração ou sincronização, consulte (se útil) o [repertório de dados](../docs/repertorio/dados/catalogo-dados.md). É uma referência por invariante, perda aceitável e custo operacional, não um gate geral nem uma lista obrigatória de dependências.
+
 - Separe regras de domínio, interface e adaptadores de sistema/plataforma.
 - Defina entradas, saídas, donos de escrita e estratégia de volta antes dos testes.
+- Em estado persistente, distinga dados autoritativos de cache/derivados e declare quais ações podem escrever cada um. Prove que retirar/recriar cache ou consultar/selecionar sem confirmar não altera dados duráveis fora do efeito contratado. Se houver escritores ou revisões simultâneas, exercite comando sobre vista antiga: preserve alterações não relacionadas e recuse/reconcilie conflito, sem sobrescrever o estado inteiro por conveniência.
 - Escrita durável: valide tamanho, forma e versão antes de alocar; grave em arquivo temporário no mesmo volume, faça `fsync`, troque atomicamente e retenha a geração anterior.
 - Para SQLite: use API de backup (incluindo WAL confirmado), migre em transação explícita com versão e integridade referencial. Sem migração segura, abra em somente leitura.
 - Dependência opcional de rede exige consentimento separado e estado utilizável offline.
@@ -40,6 +43,8 @@ Nunca transforme `NAO_MEDIDO` em `PASSOU`.
 - Acessibilidade: operável por teclado e ponteiro em `100%` e `150%`, contraste mínimo `4,5:1` (texto) e `3:1` (controles/foco), foco visível e movimento reduzido respeitado.
   - Se a interface compõe estados (seleção, destaque, camada, fotografia, tema) ou reconstrói controles, prove o caso combinado no render real e na jornada de entrada: amostre tinta e fundo adjacentes após composição; inclua efeitos acumulados e limite efetivo de repetições; durante reflow/recriação, conserve o foco no mesmo controle lógico ou no substituto justificável e comprove sua próxima ação por teclado. Se estado depende da geometria que ele próprio altera (indicadores, paginação, barras), prove convergência e ausência de oscilação após render, observando estado e dimensões em sucessivos frames. Tokens isolados e telas abertas já em cada tamanho não provam esses efeitos. [Receita e contraprovas](../docs/provas/estados-compostos.md).
 - Desempenho: fixe limites antes de medir (abertura útil em ms, memória privada em MiB, CPU ociosa em %, pior intervalo entre quadros em ms). Execute referência e candidato em pelo menos 3 rodadas e compare mediana e pior valor.
+
+Para investigar gargalos, caudas de latência, regressões e custo por tarefa útil, consulte opcionalmente o [repertório contextual de desempenho](../docs/repertorio/desempenho/catalogo.md). Escolha medições pertinentes ao alvo; os ensaios sintéticos não qualificam desempenho de outro artefato ou dispositivo.
 
 ## Empacotamento e evidência
 
@@ -58,6 +63,7 @@ empreste sucesso de outro SO, de uma simulação ou de uma bancada genérica.
 Teste também a falha esperada (ex.: recurso ausente). Sem evidência de
 execução e efeito, não anuncie produto utilizável naquele destino.
 
+- Quando determinismo ou compatibilidade de formato forem requisitos, reconstrua a mesma revisão em diretórios limpos variando condições relevantes (ex.: fuso, locale, ordem). Compare SHA-256 dos bytes, inventário/conteúdo decodificado e invariantes do formato por leitura independente do fluxo de gravação; explicite campos excluídos. Identidade de bytes não prova conteúdo correto; equivalência semântica não prova reprodutibilidade. Exemplos sintéticos de contraprovas de estado e ZIP: `python -m unittest discover -s testes -p test_contrato_entrega.py -v`.
 - Separe construir, verificar e autorizar publicação.
 - Registre: destino (SO/arquitetura), revisão exata, comando reduzido, código de saída (`0`/`1`/`2`), início/fim em UTC, SHA-256 dos bytes entregues, contagem de casos e evidência reduzida.
 - Nunca registre segredos, credenciais, tokens, chaves privadas ou caminhos privados do dono.
