@@ -1,0 +1,30 @@
+# Perfil: godot
+
+## Quando usar
+Jogos 2D/3D, simulações interativas ou aplicações gráficas em tempo real feitas com Godot.
+
+## Pré-requisitos offline
+- Binário exato do Godot (versão e patch fixados) e templates de exportação instalados localmente.
+- Projeto sem dependência de rede ou loja de ativos durante o build.
+- Ambiente gráfico ou renderer compatível disponível no destino (ausente = `NAO_MEDIDO`).
+
+## Build
+- Exportar explicitamente por destino (Windows, Linux, Android ou Web) com preset versionado.
+- Fixar renderer alvo (Forward+, Mobile ou Compatibility) e validar inclusão de todos os `.tscn`, scripts, recursos e shaders.
+- Registrar versão do engine, commit, flags de export e SHA-256 do executável/PCK gerado.
+
+## Prova mínima
+- Executar o pacote exportado (não apenas o editor) em diretório limpo e instanciar a **cena real**.
+- Testar **input real** (teclado, mouse/toque ou controle), transições de cena, pausa/retomada e resposta a redimensionamento.
+- Testar **save/load**: criar progresso sintético, salvar, fechar, reabrir o binário e confirmar restauração exata dos campos e tratamento de save corrompido/ausente.
+- Conferir logs sem erros de script, nós nulos, recursos faltantes ou queda severa de quadros.
+
+## Casos que reprovam
+- Testar apenas no editor ou em cena de teste isolada em vez da build exportada.
+- Substituição silenciosa de material, textura, fonte ou áudio ausente.
+- Save gravado em caminho fixo do projeto, truncado em queda ou incapaz de ler versão anterior.
+- Dependência não declarada de GPU/Vulkan quando o destino só oferece fallback de compatibilidade.
+
+## Rollback
+- Manter build exportada anterior e versão correspondente do formato de save.
+- Reverter binário/PCK preservando o diretório de saves do usuário; manter backup automático antes de migrar formato de save.

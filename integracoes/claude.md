@@ -1,0 +1,21 @@
+# Integracao com Claude
+
+## Configuracao minima (por repositorio)
+
+1. Use um `CLAUDE.md` enxuto na raiz do projeto apenas apontando para `AGENTS.md` (evita duplicar regras e divergir com o tempo):
+
+```markdown
+# CLAUDE.md
+
+Siga as orientacoes curtas de `AGENTS.md` (metodo opcional: Casa, Rapido ou Livre).
+```
+
+2. Opcionalmente, copie apenas as skills usadas no projeto para uma pasta local do repositorio apos auditar com `python <engstack>/engstack.py audit-skill <pasta>`.
+3. Evite hooks globais no `HOME` que bloqueiem ou alterem outros repositorios fora do projeto.
+
+## Fluxo sugerido no Claude
+
+1. Planeje e feche o contrato curto (`templates/contrato.md`) antes de editar varios arquivos.
+2. Use delegacao para subagentes apenas quando houver fatias com fronteira de arquivo clara.
+3. Use um subagente ou sessao separada em contexto limpo para revisao adversarial (`skills/revisar/SKILL.md`).
+4. Respeite o orcamento de memoria (~5 fichas / ~1000 tokens) e trate memoria como contexto, nunca autorizacao.

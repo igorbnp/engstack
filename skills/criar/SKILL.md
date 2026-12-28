@@ -1,0 +1,33 @@
+---
+name: criar
+description: Direcao de arte, tokens, UI real em pixels/teclado, anti-clone visual, diagramas HTML+SVG, 3D, prosa limpa e som opcional.
+---
+
+# Criar
+
+## Quando usar
+
+- Criacao de interfaces, paginas, dashboards, diagramas tecnicos, cenas 3D, documentacao autoral ou identidade visual.
+
+## Quando NAO usar
+
+- Tarefas puramente internas de backend, CLI sem UI ou correcao mecanica de bug sem impacto visual/textual.
+
+## Fluxo
+
+1. **Direcao de arte e tokens**: defina intencao visual antes do markup (paleta limitada, hierarquia tipografica, espacamento e estados em tokens CSS/JSON).
+2. **Anti-clone visual**: nao replique layouts genericos de template padrao (cards identicos sem ritmo, gradientes roxos gratuitos, iconografia sem proposito). Adapte a estetica ao assunto e ao publico real.
+3. **UI real e acessivel**:
+   - Navegacao completa por **teclado e setas** (foco visivel, `Escape`, `Enter`, ordem logica de `Tab`).
+   - **Contraste verificado em pixels** (nao apenas "parece legivel" no CSS).
+   - Funciona em tela estreita e larga sem overflow horizontal nem sobreposicao.
+4. **Diagramas HTML+SVG** (padrao `diagram-design` / `effective-html`): prefira SVG semantico embutido em HTML limpo, offline, com setas sem cruzamento desnecessario, rotulos legiveis e contraste suficiente para impressao/leitura.
+5. **3D (Three.js / Blender)**: carregue assets locais, controle orcamento de triangulos/texturas, ofereca fallback quando WebGL falhar e respeite `prefers-reduced-motion`.
+6. **Prosa limpa (`lint_prosa`)**: frases diretas, voz ativa, sem enchimento corporativo ou chavoes vazios; valide consistencia de termos.
+7. **Som opcional**: nunca reproduza audio automaticamente; ofereca controle explicito de mudo/volume quando som fizer parte da experiencia.
+
+## Prova de pronto
+
+- UI aberta e exercitada de verdade (teclado, setas, foco e contraste em pixels), ou marcada `NAO_MEDIDO` se nao houver navegador/display.
+- Diagramas, fontes e assets carregam offline sem depender de CDN.
+- Prosa revisada sem jargao gratuito e som (se houver) desligado por padrao.

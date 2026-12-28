@@ -1,0 +1,43 @@
+---
+name: orquestrar
+description: Organiza tarefas em 7 papeis agnosticos, delegacao economica e revisao independente.
+---
+
+# Orquestrar
+
+## Quando usar
+
+- Tarefa multi-arquivo, multi-camada ou com fronteiras claras entre execucao e revisao.
+- Risco medio ou alto em que vale separar quem escreve de quem revisa.
+- Trabalho paralelizavel onde fatias independentes podem avancar sem disputar o mesmo arquivo.
+
+## Quando NAO usar
+
+- Tarefa minuscula (ajuste de 1 arquivo, renome simples, correcao obvia em poucos passos): delegar custa mais que fazer.
+- **Modo Livre** (*"nao use a casa"*), salvo pedido explicito de delegacao.
+- Quando os arquivos se sobrepoem fortemente e exigem raciocinio unico continuo.
+
+## Os 7 papeis agnosticos
+
+1. **Orquestrador** — define escopo, quebra fatias sem colisao, integra e reporta verdade operacional.
+2. **Arquiteto** — fixa contratos, interfaces, limites e ADRs antes da escrita.
+3. **Pesquisador** — aplica a regua de 3 niveis (0/1/2) e devolve fatos com fonte.
+4. **Implementador** — executa uma fatia delimitada respeitando fronteira de arquivos e perfil.
+5. **Especialista** — entra apenas para dominio especifico (seguranca, UI, 3D, performance, IA local).
+6. **Revisor Independente** — **nunca** e quem escreveu; revisa em contexto limpo com olhar adversarial.
+7. **Integrador** — junta fatias, resolve conflitos, roda `check` e `proof verify` e prepara entrega.
+
+## Fluxo
+
+1. **Modelo forte planeja, worker economico executa** (padrao `shadcn/improve`): o Orquestrador/Arquiteto fecha o contrato curto, os arquivos permitidos e o criterio de pronto; workers economicos executam fatias bem especificadas.
+2. Declare explicitamente a **fronteira de arquivos** de cada worker para evitar sobrescrita silenciosa.
+3. Passe apenas o contexto necessario (contrato, arquivos alvo, perfil, provas esperadas).
+4. Exija retorno objetivo com o que mudou e saidas reais (`PASSOU` / `FALHOU` / `NAO_MEDIDO`).
+5. Para risco medio ou alto, acione o **Revisor Independente** em contexto limpo antes de integrar.
+6. Nunca aceite "feito" sem verificacao reproduzivel pelo Integrador.
+
+## Prova de pronto
+
+- Cada fatia tem dono unico de arquivo e criterio objetivo de aceite.
+- Autor e revisor sao agentes/sessoes distintos quando o risco exige revisao.
+- Integracao final passa pelos comandos de prova definidos no roteamento.

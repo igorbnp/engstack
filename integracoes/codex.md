@@ -1,0 +1,19 @@
+# Integracao com Codex
+
+## Configuracao minima (por repositorio)
+
+1. Copie o modelo de [entrada-minima.md](entrada-minima.md) para o `AGENTS.md` na raiz do repositorio alvo.
+2. Mantenha o arquivo abaixo de 60 linhas para preservar a janela de contexto.
+3. Nao adicione copias completas das skills no `AGENTS.md`; referencie `skills/<nome>/SKILL.md` sob demanda.
+
+## Fluxo sugerido no Codex
+
+1. No inicio da tarefa, execute `python <engstack>/engstack.py route --intencao ... --risco ... --perfil ...`.
+2. Se o usuario disser *"nao use a casa"*, passe `--modo livre` e siga direto sem carregar skills nem memoria.
+3. Em risco medio ou alto, use uma segunda sessao limpa do Codex como **Revisor Independente** (recebendo apenas diff, contrato e provas).
+4. Feche a entrega com `check` e `proof verify`, reportando `PASSOU`, `FALHOU` ou `NAO_MEDIDO`.
+
+## Armadilhas comuns
+
+- Evite instrucoes globais conflitantes no perfil do usuario.
+- Se uma ferramenta opcional (`node`, `godot`, `playwright`) faltar, o Codex deve marcar o item como `NAO_MEDIDO`, nunca simular saida.

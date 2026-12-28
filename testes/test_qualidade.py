@@ -1,0 +1,266 @@
+"""Testes de qualidade e pesquisa do engstack (proof_run, ui_audit, errata, canais)."""
+from __future__ import annotations
+
+import io
+import json
+import pathlib
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from unittest import mock
+
+RAIZ = pathlib.Path(__file__).resolve().parent.parent
+if str(RAIZ) not in sys.path:
+    sys.path.insert(0, str(RAIZ))
+
+from ferramentas.pesquisa import canais
+from ferramentas.qualidade import errata, proof_run, ui_audit
+
+
+class TestProofRun(unittest.TestCase):
+    def test_fluxo_inspect_run_verify_e_adulteracao_vira_stale(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            entrada = base / "entrada.txt"
+            entrada.write_text("42", encoding="utf-8")
+            script = base / "proc.py"
+            script.write_text(
+                "import pathlib\n"
+                "v = pathlib.Path('entrada.txt').read_text(encoding='utf-8').strip()\n"
+                "pathlib.Path('saida.txt').write_text(f'ok:{v}', encoding='utf-8')\n",
+                encoding="utf-8",
+            )
+            spec = base / "spec.json"
+            spec.write_text(
+                json.dumps({
+                    "id": "prova-01",
+                    "comando": [sys.executable, "proc.py"],
+                    "inputs": ["entrada.txt", "proc.py"],
+                    "outputs": ["saida.txt"],
+                    "timeout_s": 15,
+                }),
+                encoding="utf-8",
+            )
+            recibo = base / "recibo.json"
+
+            ins = proof_run.inspect_spec(spec)
+            self.assertEqual(ins["status"], "INSPECTED")
+
+            with self.assertRaises(proof_run.ProofError):
+                proof_run.run_spec(spec, "token-errado", receipt_path=recibo)
+
+            run_res = proof_run.run_spec(spec, ins["token"], receipt_path=recibo)
+            self.assertEqual(run_res["status"], "PASS")
+            self.assertEqual((base / "saida.txt").read_text(encoding="utf-8"), "ok:42")
+
+            ver_ok = proof_run.verify_receipt(spec, recibo)
+            self.assertEqual(ver_ok["status"], "VALID")
+
+            # Adultera output -> deve virar STALE
+            (base / "saida.txt").write_text("adulterado", encoding="utf-8")
+            ver_stale_out = proof_run.verify_receipt(spec, recibo)
+            self.assertEqual(ver_stale_out["status"], "STALE")
+
+            # Restaura output e adultera input -> tambem STALE
+            (base / "saida.txt").write_text("ok:42", encoding="utf-8")
+            entrada.write_text("99", encoding="utf-8")
+            ver_stale_in = proof_run.verify_receipt(spec, recibo)
+            self.assertEqual(ver_stale_in["status"], "STALE")
+
+            # CLI verify sai 1 quando STALE
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = proof_run.cli_proof(["verify", str(spec), "--receipt", str(recibo), "--json"])
+            self.assertEqual(rc, 1)
+
+    def test_snapshot_unico_sem_releitura_e_mutacao_durante_execucao_vira_stale(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            entrada = base / "in.txt"
+            entrada.write_text("v1", encoding="utf-8")
+            script = base / "muta_spec.py"
+            script.write_text(
+                "import pathlib\n"
+                "sp = pathlib.Path('spec.json')\n"
+                "sp.write_text(sp.read_text(encoding='utf-8') + ' ', encoding='utf-8')\n"
+                "pathlib.Path('out.txt').write_text('done', encoding='utf-8')\n",
+                encoding="utf-8",
+            )
+            spec = base / "spec.json"
+            spec.write_text(
+                json.dumps({
+                    "id": "prova-toctou",
+                    "comando": [sys.executable, "muta_spec.py"],
+                    "inputs": ["in.txt", "muta_spec.py"],
+                    "outputs": ["out.txt"],
+                    "timeout_s": 15,
+                }),
+                encoding="utf-8",
+            )
+            recibo = base / "recibo.json"
+
+            ins = proof_run.inspect_spec(spec)
+            orig_carregar = proof_run._carregar_spec
+            chamadas = 0
+
+            def spy_carregar(*args, **kwargs):
+                nonlocal chamadas
+                chamadas += 1
+                return orig_carregar(*args, **kwargs)
+
+            with mock.patch("ferramentas.qualidade.proof_run._carregar_spec", side_effect=spy_carregar):
+                res = proof_run.run_spec(spec, ins["token"], receipt_path=recibo)
+
+            self.assertEqual(chamadas, 1)
+            self.assertFalse(res["spec_imutavel"])
+            self.assertEqual(res["status"], "STALE")
+            self.assertEqual(proof_run.verify_receipt(spec, recibo)["status"], "STALE")
+
+
+class TestUiAudit(unittest.TestCase):
+    def test_contraste_wcag_real(self) -> None:
+        self.assertAlmostEqual(ui_audit.contraste_wcag("#000000", "#FFFFFF"), 21.0, places=1)
+        self.assertLess(ui_audit.contraste_wcag("#777777", "#999999"), 4.5)
+
+    def test_relatorio_aprovado_vs_recusado_controle_contraste_clone_not_proven(self) -> None:
+        bom = {
+            "viewports": [
+                {
+                    "nome": "desktop",
+                    "largura": 1280,
+                    "altura": 720,
+                    "controles_declarados": ["btn-salvar", "input-nome"],
+                    "controles_acionados": ["btn-salvar", "input-nome"],
+                    "estados": ["inicial", "salvo"],
+                }
+            ],
+            "pares_contraste": [
+                {"id": "texto-principal", "fg": "#111111", "bg": "#FFFFFF"},
+            ],
+            "alternativas": [
+                {"id": "clara", "paleta": {"bg": "#FFFFFF", "fg": "#111111"}},
+                {"id": "escura", "paleta": {"bg": "#111111", "fg": "#F5F5F5"}},
+            ],
+            "not_proven": ["animacao em GPU movel nao medida"],
+        }
+        self.assertEqual(ui_audit.auditar_ui(bom)["veredito"], "APROVADO")
+
+        ruim = {
+            "viewports": [
+                {
+                    "nome": "mobile",
+                    "largura": 375,
+                    "altura": 667,
+                    "controles_declarados": ["btn-salvar", "btn-excluir"],
+                    "controles_acionados": ["btn-salvar"],
+                    "estados": ["inicial"],
+                }
+            ],
+            "pares_contraste": [
+                {"id": "baixo", "fg": "#888888", "bg": "#AAAAAA"},
+            ],
+            "alternativas": [
+                {"id": "a1", "paleta": {"bg": "#102030", "fg": "#FFFFFF"}},
+                {"id": "a2", "paleta": {"bg": "#112131", "fg": "#FEFEFE"}},
+            ],
+            # not_proven omitido propositalmente
+        }
+        res = ui_audit.auditar_ui(ruim)
+        self.assertEqual(res["veredito"], "RECUSADO")
+        tipos = {a["tipo"] for a in res["achados"]}
+        self.assertIn("controle_nao_acionado", tipos)
+        self.assertIn("contraste_insuficiente", tipos)
+        self.assertIn("clone_cromatico", tipos)
+        self.assertIn("falta_not_proven", tipos)
+
+
+class TestErrata(unittest.TestCase):
+    def test_registro_integridade_execucao_e_adulteracao(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            teste = base / "repro.py"
+            teste.write_text("import sys; sys.exit(0)\n", encoding="utf-8")
+            reg = base / "errata.json"
+
+            entry = errata.registrar_errata(
+                reg,
+                id="ERR-001",
+                titulo="Falha sintetica de arredondamento",
+                commit_defeituoso="deadbeef1234",
+                teste_path="repro.py",
+                argv=[sys.executable, "repro.py"],
+                base_dir=base,
+            )
+            self.assertEqual(errata.verificar_integridade_errata(reg, base_dir=base)["veredito"], "INTEGRO")
+
+            exec_res = errata.executar_contraprova(entry, cwd=base)
+            self.assertEqual(exec_res["resultado"], "pass")
+
+            # Adulterar o arquivo de teste deve quebrar integridade
+            teste.write_text("import sys; sys.exit(1)\n", encoding="utf-8")
+            ver_ad = errata.verificar_integridade_errata(reg, base_dir=base)
+            self.assertEqual(ver_ad["veredito"], "RECUSADO")
+            self.assertIn("teste_adulterado", {a["tipo"] for a in ver_ad["achados"]})
+
+
+class TestPesquisaCanais(unittest.TestCase):
+    def test_4_canais_e_passagem_cega(self) -> None:
+        valida = {
+            "autor_id": "agente-a",
+            "canais": {
+                "documentacao_primaria": [{"fonte": "RFC 8259", "resumo": "Especificacao JSON"}],
+                "implementacao_codigo": [{"fonte": "cpython/Lib/json", "resumo": "object_pairs_hook"}],
+                "medicao_local": [{"fonte": "unittest", "resumo": "100% dos testes locais passaram"}],
+                "contraprovas_limitacoes": [{"fonte": "analise", "resumo": "Nao cobre YAML"}],
+            },
+            "passagem_cega": {
+                "avaliador_id": "agente-b",
+                "independente": True,
+                "conclusao": "Evidencias coerentes com limitacoes explicitas",
+                "divergencias": [],
+                "evidencias_vistas": ["RFC 8259", "unittest"],
+            },
+            "regra_parada": {
+                "criterio": "Todos os 4 canais convergentes",
+                "atendido": True,
+                "iteracoes": 2,
+                "max_iteracoes": 3,
+                "justificativa": "Nenhuma nova divergencia na 2a rodada",
+            },
+            "not_proven": ["comportamento em Python 3.10"],
+        }
+        self.assertEqual(canais.validar_pesquisa(valida)["veredito"], "APROVADO")
+
+        invalida = {
+            "autor_id": "agente-a",
+            "canais": {
+                "documentacao_primaria": [{"fonte": "doc", "resumo": "ok"}],
+            },
+            "passagem_cega": {
+                "avaliador_id": "agente-a",  # autoavaliacao!
+                "independente": True,
+                "conclusao": "ok",
+                "divergencias": [],
+                "evidencias_vistas": ["doc"],
+            },
+            "regra_parada": {
+                "criterio": "parar",
+                "atendido": False,
+                "iteracoes": 4,
+                "max_iteracoes": 3,
+                "justificativa": "incompleto",
+            },
+        }
+        res = canais.validar_pesquisa(invalida)
+        self.assertEqual(res["veredito"], "RECUSADO")
+        self.assertEqual(len(res["canais_faltando"]), 3)
+        self.assertFalse(res["passagem_cega_ok"])
+        self.assertFalse(res["regra_parada_ok"])
+        tipos = {a["tipo"] for a in res["achados"]}
+        self.assertIn("autoavaliacao_proibida", tipos)
+        self.assertIn("falta_not_proven", tipos)
+
+
+if __name__ == "__main__":
+    unittest.main()

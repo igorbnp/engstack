@@ -1,0 +1,205 @@
+"""Registro e verificação de Errata executável.
+
+Vincula:
+- ID da falha
+- Commit defeituoso (e opcionalmente commit de correção)
+- Teste de contraprova executável (`argv`, sem `shell=True`) que falha antes / passa depois
+- Digest SHA-256 de integridade da entrada e do arquivo de teste.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import json
+import os
+import pathlib
+import re
+import subprocess
+from typing import Any
+
+from ferramentas.seguranca import safety
+
+_HEX_SHA_RX = re.compile(r"^[0-9a-fA-F]{7,40}$")
+
+
+class ErrataError(ValueError):
+    """Erro de validação ou integridade do registro de Errata."""
+
+
+def _canonical_bytes(obj: Any) -> bytes:
+    return json.dumps(obj, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+
+def _sha256_file(path: pathlib.Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _calcular_digest(entry: dict[str, Any]) -> str:
+    base = {k: v for k, v in entry.items() if k != "digest"}
+    return hashlib.sha256(_canonical_bytes(base)).hexdigest()
+
+
+def _carregar_registro(registro_path: pathlib.Path) -> dict[str, Any]:
+    if not registro_path.exists():
+        return {"versao": 1, "entradas": []}
+    try:
+        dados = safety.loads_json(registro_path.read_bytes(), field="errata", check_secrets=True)
+    except (OSError, safety.SafetyError) as exc:
+        raise ErrataError(f"registro inválido: {exc}") from exc
+    if not isinstance(dados, dict) or not isinstance(dados.get("entradas"), list):
+        raise ErrataError("estrutura de registro de errata inválida")
+    return dados
+
+
+def registrar_errata(
+    registro_path: str | os.PathLike[str],
+    *,
+    id: str,
+    titulo: str,
+    commit_defeituoso: str,
+    teste_path: str | os.PathLike[str],
+    argv: list[str],
+    commit_correcao: str | None = None,
+    status: str = "aberta",
+    base_dir: str | os.PathLike[str] | None = None,
+) -> dict[str, Any]:
+    """Adiciona uma entrada executável e íntegra ao arquivo JSON de Errata."""
+    safety.safe_id(id, field="id")
+    safety.safe_text(titulo, field="titulo", allow_newlines=False, max_len=240)
+    if not _HEX_SHA_RX.match(commit_defeituoso):
+        raise ErrataError("commit_defeituoso deve ser SHA hexadecimal (7-40 chars)")
+    if commit_correcao is not None and not _HEX_SHA_RX.match(commit_correcao):
+        raise ErrataError("commit_correcao deve ser SHA hexadecimal (7-40 chars)")
+    if status not in ("aberta", "corrigida"):
+        raise ErrataError("status deve ser 'aberta' ou 'corrigida'")
+    if not isinstance(argv, list) or not argv or not all(isinstance(x, str) and x for x in argv):
+        raise ErrataError("argv deve ser lista não vazia de strings (sem shell=True)")
+
+    rp = pathlib.Path(registro_path)
+    base = pathlib.Path(base_dir) if base_dir is not None else rp.parent
+    tp = pathlib.Path(teste_path)
+    alvo_teste = tp if tp.is_absolute() else (base / tp)
+    if not alvo_teste.is_file():
+        raise ErrataError("arquivo de teste de contraprova não encontrado")
+
+    reg = _carregar_registro(rp)
+    if any(e.get("id") == id for e in reg["entradas"] if isinstance(e, dict)):
+        raise ErrataError(f"errata com id '{id}' já existe")
+
+    try:
+        teste_rel = alvo_teste.resolve().relative_to(base.resolve()).as_posix()
+    except ValueError:
+        teste_rel = str(tp).replace("\\", "/")
+
+    entry: dict[str, Any] = {
+        "id": id,
+        "titulo": titulo,
+        "commit_defeituoso": commit_defeituoso.lower(),
+        "commit_correcao": commit_correcao.lower() if commit_correcao else None,
+        "status": status,
+        "contraprova": {
+            "teste_path": teste_rel,
+            "teste_sha256": _sha256_file(alvo_teste),
+            "argv": list(argv),
+            "esperado_antes": "fail",
+            "esperado_depois": "pass",
+        },
+        "criado_em": dt.datetime.now(dt.timezone.utc).isoformat(),
+    }
+    entry["digest"] = _calcular_digest(entry)
+    reg["entradas"].append(entry)
+    rp.parent.mkdir(parents=True, exist_ok=True)
+    rp.write_text(json.dumps(reg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return entry
+
+
+def verificar_integridade_errata(
+    registro_path: str | os.PathLike[str],
+    *,
+    base_dir: str | os.PathLike[str] | None = None,
+) -> dict[str, Any]:
+    """Verifica integridade de todas as entradas e hashes dos testes de contraprova."""
+    rp = pathlib.Path(registro_path)
+    if not rp.is_file():
+        return {"veredito": "RECUSADO", "achados": [{"tipo": "registro_ausente"}], "total": 0}
+    try:
+        reg = _carregar_registro(rp)
+    except ErrataError as exc:
+        return {"veredito": "RECUSADO", "achados": [{"tipo": "registro_invalido", "detalhe": str(exc)}], "total": 0}
+
+    base = pathlib.Path(base_dir) if base_dir is not None else rp.parent
+    achados: list[dict[str, Any]] = []
+    vistos: set[str] = set()
+
+    for idx, entry in enumerate(reg["entradas"]):
+        if not isinstance(entry, dict):
+            achados.append({"tipo": "entrada_invalida", "indice": idx})
+            continue
+        eid = str(entry.get("id") or f"idx-{idx}")
+        if eid in vistos:
+            achados.append({"tipo": "id_duplicado", "id": eid})
+        vistos.add(eid)
+
+        if entry.get("digest") != _calcular_digest(entry):
+            achados.append({"tipo": "digest_adulterado", "id": eid})
+
+        commit_def = str(entry.get("commit_defeituoso") or "")
+        if not _HEX_SHA_RX.match(commit_def):
+            achados.append({"tipo": "commit_invalido", "id": eid})
+
+        cp = entry.get("contraprova")
+        if not isinstance(cp, dict):
+            achados.append({"tipo": "contraprova_ausente", "id": eid})
+            continue
+
+        argv = cp.get("argv")
+        if not isinstance(argv, list) or not argv or not all(isinstance(x, str) and x for x in argv):
+            achados.append({"tipo": "argv_invalido", "id": eid})
+
+        tp_raw = cp.get("teste_path")
+        if not isinstance(tp_raw, str) or not tp_raw:
+            achados.append({"tipo": "teste_path_invalido", "id": eid})
+            continue
+        tp = pathlib.Path(tp_raw)
+        alvo = tp if tp.is_absolute() else (base / tp)
+        if not alvo.is_file():
+            achados.append({"tipo": "teste_ausente", "id": eid, "teste_path": tp_raw})
+        elif _sha256_file(alvo) != cp.get("teste_sha256"):
+            achados.append({"tipo": "teste_adulterado", "id": eid, "teste_path": tp_raw})
+
+    return {
+        "veredito": "RECUSADO" if achados else "INTEGRO",
+        "achados": achados,
+        "total": len(reg["entradas"]),
+    }
+
+
+def executar_contraprova(
+    entry: dict[str, Any],
+    *,
+    cwd: str | os.PathLike[str] | None = None,
+    timeout_s: float = 60.0,
+) -> dict[str, Any]:
+    """Executa o comando de contraprova sem `shell=True` e retorna `pass`/`fail`/`timeout`."""
+    cp = entry.get("contraprova") if isinstance(entry, dict) else None
+    if not isinstance(cp, dict):
+        raise ErrataError("entrada sem contraprova")
+    argv = cp.get("argv")
+    if not isinstance(argv, list) or not argv or not all(isinstance(x, str) and x for x in argv):
+        raise ErrataError("argv inválido na contraprova")
+    try:
+        proc = subprocess.run(
+            argv,
+            cwd=str(cwd) if cwd is not None else None,
+            shell=False,
+            capture_output=True,
+            timeout=timeout_s,
+        )
+    except subprocess.TimeoutExpired:
+        return {"resultado": "timeout", "returncode": -1}
+    except OSError as exc:
+        raise ErrataError(f"falha ao executar contraprova: {exc.__class__.__name__}") from exc
+    return {
+        "resultado": "pass" if proc.returncode == 0 else "fail",
+        "returncode": proc.returncode,
+    }

@@ -1,0 +1,39 @@
+{
+  "versao": 1,
+  "id": "PROVA-001",
+  "titulo": "Descricao curta do comportamento comprovado",
+  "perfil": "cli",
+  "risco": "medio",
+  "comandos": [
+    {
+      "nome": "check_higiene",
+      "tipo": "check",
+      "cmd": ["python", "engstack.py", "check", "--repo", "."],
+      "espera_exit": 0,
+      "contem": [],
+      "nao_contem": []
+    },
+    {
+      "nome": "caso_positivo",
+      "tipo": "positiva",
+      "cmd": ["python", "engstack.py", "doctor", "--json"],
+      "espera_exit": 0,
+      "contem": ["PASSOU"],
+      "nao_contem": []
+    },
+    {
+      "nome": "caso_negativo",
+      "tipo": "negativa",
+      "cmd": ["python", "engstack.py", "route", "--intencao", "invalida"],
+      "espera_exit": 2,
+      "contem": [],
+      "nao_contem": []
+    }
+  ],
+  "errata": {
+    "obrigatoria": false,
+    "arquivo": "templates/errata.md",
+    "commit_defeituoso": null
+  },
+  "notas": "Substitua os comandos pelos fluxos reais do produto. Um HTTP 200 ou arquivo existente nao basta como prova funcional."
+}

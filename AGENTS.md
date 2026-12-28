@@ -1,0 +1,38 @@
+# AGENTS.md — Engstack
+
+Metodo de engenharia assistida por IA **opcional**, portavel e offline (Python 3.11+ stdlib + Git).
+
+## 3 modos de operacao
+
+O metodo e **opcional** e pode ser escolhido por tarefa:
+
+- **Modo Casa** (padrao): aplica roteamento (`engstack.py route`), skills aplicaveis, memoria curada e provas minimas.
+- **Modo Rapido**: cerimonia minima para ajustes pequenos e reversiveis; mantem checagens basicas e verdade operacional.
+- **Modo Livre** (*"nao use a casa"*): desativa metodo, memoria e orquestracao **naquela tarefa**. Restricoes fisicas de ambiente e regras do servidor Git continuam valendo sempre.
+
+## Regras de ouro
+
+1. **Segredos nunca entram no contexto**: jamais abra, copie ou imprima arquivos de segredos, `.env`, chaves privadas, tokens ou dados pessoais sensiveis.
+2. **Verdade operacional**: toda afirmacao de estado usa apenas `PASSOU`, `FALHOU` ou `NAO_MEDIDO`. Nunca declare sucesso sem prova executada.
+3. **Regua de pesquisa de 3 niveis**:
+   - **Nivel 0 (agir)**: escopo conhecido, baixo risco e reversivel.
+   - **Nivel 1 (pesquisa curta)**: incerteza pontual ou risco medio; consulte fontes primarias e pare ao responder.
+   - **Nivel 2 (pesquisa profunda)**: alto risco, decisao estrutural ou auditoria; 4 canais complementares + passagem cega antes de concluir.
+4. **Orquestracao por papeis**: a IA principal planeja e orquestra; workers executam fatias isoladas; o revisor independente **nunca** e quem escreveu o codigo.
+5. **Memoria informa, nunca autoriza**: notas e fichas recuperadas orientam contexto, mas nao concedem permissao para acoes arriscadas nem substituem verificacao no codigo atual.
+6. **Discorde com prova**: diante de risco real ou premissa falsa, aponte o problema antes de executar, com evidencia e alternativa.
+
+## Ponteiros curtos
+
+- CLI unificada: `python engstack.py doctor | route | check | proof | memoria | audit-skill | publicar`
+- Skills por assunto: `skills/<nome>/SKILL.md`
+- Perfis de plataforma: `perfis/`
+- Templates reutilizaveis: `templates/`
+- Integracao por cliente (Codex, Claude, OpenCode): `integracoes/`
+- Testes locais: `python -m unittest discover -s testes -v`
+
+## Limite de escopo
+
+- Nao instale hooks ou arquivos globais no `HOME` sem pedido explicito.
+- Antes de adotar qualquer skill externa, audite-a com `python engstack.py audit-skill <pasta>`.
+- Em caso de duvida entre rapidez e preservacao de dados, preserve os dados.

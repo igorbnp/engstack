@@ -1,0 +1,1038 @@
+"""Motor definitivo de memoria local (sem daemon, Windows + Linux).
+
+Escopos fisicamente separados:
+- projeto: fichas Markdown versionaveis em Git; retirada marca estado e avisa retencao Git.
+- privado: fichas fora do Git; esquecimento apaga arquivo, grava tombstone opaco
+  (sha256(id) + geracao), remove WAL/SHM e reconstroi o indice limpo.
+  Restauracao exige conferencia contra tombstones validos (ou abre em quarentena).
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import shutil
+import tempfile
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from .indice import IndiceMemoria, remover_arquivos_indice
+from .modelo import (
+    ESCOPOS,
+    ErroConflitoCAS,
+    ErroNaoEncontrada,
+    ErroQuarentena,
+    ErroValidacao,
+    Ficha,
+    agora_utc,
+    escrever_atomico,
+    formatar_iso_utc,
+    hash_id,
+    parse_iso_utc,
+    trava_arquivo,
+    validar_id,
+)
+
+VERSAO_TOMBSTONES = 1
+ARQUIVO_QUARENTENA = "QUARENTENA.json"
+ARQUIVO_TOMBSTONES = "tombstones.json"
+
+
+def _estimar_tokens(texto: str) -> int:
+    if not texto:
+        return 0
+    return max(1, (len(texto) + 3) // 4)
+
+
+def _validar_escopo(escopo: str) -> str:
+    if escopo not in ESCOPOS:
+        raise ErroValidacao(f"escopo invalido: '{escopo}' (use {', '.join(ESCOPOS)})")
+    return escopo
+
+
+def _ler_tombstones_arquivo(caminho: Path) -> dict[str, Any] | None:
+    """Le e valida tombstones.json. Retorna None se ausente, ilegivel ou invalido."""
+    if not caminho.is_file():
+        return None
+    try:
+        dados = json.loads(caminho.read_text(encoding="utf-8-sig"))
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+        return None
+    if not isinstance(dados, dict):
+        return None
+    if dados.get("versao") != VERSAO_TOMBSTONES:
+        return None
+    geracao = dados.get("geracao")
+    entradas = dados.get("entradas")
+    if isinstance(geracao, bool) or not isinstance(geracao, int) or geracao < 0:
+        return None
+    if not isinstance(entradas, list):
+        return None
+    for e in entradas:
+        if not isinstance(e, dict):
+            return None
+        ih = e.get("id_hash")
+        eg = e.get("geracao")
+        if not isinstance(ih, str) or len(ih) != 64:
+            return None
+        try:
+            int(ih, 16)
+        except ValueError:
+            return None
+        if isinstance(eg, bool) or not isinstance(eg, int) or eg < 1:
+            return None
+    return dados
+
+
+def _esta_dentro(alvo: Path, base: Path) -> bool:
+    """Retorna True se alvo (realpath) for igual ou descendente de base (realpath)."""
+    alvo_norm = os.path.normcase(os.path.realpath(str(alvo)))
+    base_norm = os.path.normcase(os.path.realpath(str(base)))
+    try:
+        return Path(alvo_norm).is_relative_to(Path(base_norm))
+    except ValueError:
+        return False
+
+
+def _validar_sem_escape(caminho: Path, base: Path, *, permitir_symlink: bool = False) -> Path:
+    """Garante que caminho nao escapa de base via symlink ou traversal."""
+    if not permitir_symlink and caminho.is_symlink():
+        raise ErroValidacao(f"symlink nao permitido na memoria: '{caminho.name}'")
+    real = Path(os.path.realpath(str(caminho)))
+    if not _esta_dentro(real, base):
+        raise ErroValidacao(f"caminho escapa da raiz do escopo: '{caminho.name}'")
+    return real
+
+
+def _fundir_tombstones(*fontes: dict[str, Any] | None) -> dict[str, Any]:
+    """Une registros validos de tombstones sem perder nenhuma exclusao nem regredir geracao."""
+    mapa: dict[str, dict[str, Any]] = {}
+    geracao_max = 0
+    for fonte in fontes:
+        if not fonte:
+            continue
+        geracao_max = max(geracao_max, int(fonte.get("geracao", 0)))
+        for entrada in fonte.get("entradas", []):
+            ih = entrada["id_hash"]
+            atual = mapa.get(ih)
+            if atual is None or int(entrada["geracao"]) > int(atual["geracao"]):
+                mapa[ih] = {
+                    "id_hash": ih,
+                    "geracao": int(entrada["geracao"]),
+                    "esquecido_em": str(entrada.get("esquecido_em") or formatar_iso_utc(agora_utc())),
+                }
+                geracao_max = max(geracao_max, int(entrada["geracao"]))
+    return {
+        "versao": VERSAO_TOMBSTONES,
+        "geracao": geracao_max,
+        "atualizado_em": formatar_iso_utc(agora_utc()),
+        "entradas": sorted(mapa.values(), key=lambda x: (x["geracao"], x["id_hash"])),
+    }
+
+
+def _hashes_tombstone(dados: dict[str, Any] | None) -> set[str]:
+    if not dados:
+        return set()
+    return {str(e["id_hash"]) for e in dados.get("entradas", [])}
+
+
+class MotorMemoria:
+    """Gerencia fichas Markdown, locks CAS, tombstones opacos e indices SQLite separados."""
+
+    def __init__(
+        self,
+        raiz_projeto: Path | str,
+        raiz_privado: Path | str | None = None,
+        *,
+        forcar_sem_fts5: bool = False,
+    ) -> None:
+        self.raiz_projeto = Path(os.path.realpath(str(raiz_projeto)))
+        if raiz_privado is None:
+            env_priv = os.environ.get("ENGSTACK_MEMORIA_PRIVADA", "").strip()
+            priv_raw: Path | str | None = env_priv if env_priv else None
+        else:
+            priv_raw = raiz_privado
+
+        if priv_raw is not None:
+            priv_real = Path(os.path.realpath(str(priv_raw)))
+            if _esta_dentro(priv_real, self.raiz_projeto) or _esta_dentro(self.raiz_projeto, priv_real):
+                raise ErroValidacao(
+                    "raiz_privado deve ficar fora de raiz_projeto (sem sobreposicao ou aninhamento)"
+                )
+            self.raiz_privado: Path | None = priv_real
+        else:
+            self.raiz_privado = None
+        self.forcar_sem_fts5 = forcar_sem_fts5
+
+    def _raiz_escopo(self, escopo: str) -> Path:
+        _validar_escopo(escopo)
+        if escopo == "projeto":
+            return self.raiz_projeto
+        if self.raiz_privado is None:
+            raise ErroValidacao(
+                "escopo 'privado' exige raiz_privado explicita ou variavel "
+                "ENGSTACK_MEMORIA_PRIVADA configurada fora de raiz_projeto"
+            )
+        if _esta_dentro(self.raiz_privado, self.raiz_projeto) or _esta_dentro(self.raiz_projeto, self.raiz_privado):
+            raise ErroValidacao(
+                "raiz_privado deve ficar fora de raiz_projeto (sem sobreposicao ou aninhamento)"
+            )
+        return self.raiz_privado
+
+    def _dir_fichas(self, escopo: str) -> Path:
+        raiz = self._raiz_escopo(escopo)
+        pasta = raiz / "fichas"
+        _validar_sem_escape(pasta, raiz)
+        return pasta
+
+    def _caminho_ficha(self, escopo: str, ficha_id: str) -> Path:
+        validar_id(ficha_id)
+        raiz = self._raiz_escopo(escopo)
+        caminho = self._dir_fichas(escopo) / f"{ficha_id}.md"
+        _validar_sem_escape(caminho, raiz)
+        return caminho
+
+    def _caminho_lock(self, escopo: str) -> Path:
+        raiz = self._raiz_escopo(escopo)
+        caminho = raiz / ".lock"
+        _validar_sem_escape(caminho, raiz)
+        return caminho
+
+    def _caminho_db(self, escopo: str) -> Path:
+        raiz = self._raiz_escopo(escopo)
+        nome = "projeto.sqlite3" if escopo == "projeto" else "privado.sqlite3"
+        caminho = raiz / "indices" / nome
+        _validar_sem_escape(caminho, raiz)
+        return caminho
+
+    def _caminho_tombstones(self) -> Path:
+        raiz = self._raiz_escopo("privado")
+        caminho = raiz / ARQUIVO_TOMBSTONES
+        _validar_sem_escape(caminho, raiz)
+        return caminho
+
+    def _caminho_quarentena_flag(self) -> Path:
+        raiz = self._raiz_escopo("privado")
+        caminho = raiz / ARQUIVO_QUARENTENA
+        _validar_sem_escape(caminho, raiz)
+        return caminho
+
+    def _indice(self, escopo: str) -> IndiceMemoria:
+        return IndiceMemoria(self._caminho_db(escopo), escopo, forcar_sem_fts5=self.forcar_sem_fts5)
+
+    def _exigir_nao_quarentena(self, escopo: str) -> None:
+        if escopo == "privado" and self._caminho_quarentena_flag().is_file():
+            raise ErroQuarentena(
+                "memoria privada em quarentena: restaure com tombstones validos antes de ler ou gravar"
+            )
+
+    def _carregar_tombstones_privado(self) -> dict[str, Any]:
+        dados = _ler_tombstones_arquivo(self._caminho_tombstones())
+        if dados is not None:
+            return dados
+        return {
+            "versao": VERSAO_TOMBSTONES,
+            "geracao": 0,
+            "atualizado_em": formatar_iso_utc(agora_utc()),
+            "entradas": [],
+        }
+
+    def _salvar_tombstones_privado(self, dados: dict[str, Any]) -> None:
+        escrever_atomico(
+            self._caminho_tombstones(),
+            json.dumps(dados, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        )
+
+    def _ler_ficha_disco(self, escopo: str, ficha_id: str) -> Ficha:
+        caminho = self._caminho_ficha(escopo, ficha_id)
+        if not caminho.is_file():
+            raise ErroNaoEncontrada(f"ficha '{ficha_id}' nao encontrada no escopo '{escopo}'")
+        ficha = Ficha.de_markdown(caminho.read_text(encoding="utf-8-sig"), verificar_segredos=False)
+        if ficha.escopo != escopo:
+            raise ErroValidacao(f"ficha '{ficha_id}' declara escopo '{ficha.escopo}', esperado '{escopo}'")
+        if ficha.id != ficha_id:
+            raise ErroValidacao(f"id no arquivo '{ficha.id}' diverge do nome '{ficha_id}.md'")
+        return ficha
+
+    def _listar_fichas_disco(self, escopo: str) -> tuple[list[Ficha], dict[str, str], list[str]]:
+        pasta = self._dir_fichas(escopo)
+        if not pasta.is_dir():
+            return [], {}, []
+        fichas: list[Ficha] = []
+        caminhos: dict[str, str] = {}
+        erros: list[str] = []
+        for arq in sorted(pasta.glob("*.md")):
+            try:
+                _validar_sem_escape(arq, self._raiz_escopo(escopo))
+                ficha = Ficha.de_markdown(arq.read_text(encoding="utf-8-sig"), verificar_segredos=False)
+                if ficha.escopo != escopo:
+                    erros.append(f"{arq.name}: escopo '{ficha.escopo}' diverge de '{escopo}'")
+                    continue
+                if ficha.id != arq.stem:
+                    erros.append(f"{arq.name}: id '{ficha.id}' diverge do nome do arquivo")
+                    continue
+                fichas.append(ficha)
+                caminhos[ficha.id] = arq.name
+            except Exception as exc:
+                erros.append(f"{arq.name}: {exc}")
+        return fichas, caminhos, erros
+
+    def _reindexar_sem_lock(self, escopo: str) -> dict[str, Any]:
+        fichas, caminhos, _ = self._listar_fichas_disco(escopo)
+        geracao = 0
+        if escopo == "privado":
+            tombs = self._carregar_tombstones_privado()
+            bloqueados = _hashes_tombstone(tombs)
+            geracao = int(tombs["geracao"])
+            fichas = [f for f in fichas if hash_id(f.id) not in bloqueados]
+        return self._indice(escopo).reconstruir(fichas, caminhos, geracao=geracao)
+
+    def _validar_nao_esquecida(self, escopo: str, ficha_id: str) -> None:
+        if escopo == "privado":
+            tombs = _ler_tombstones_arquivo(self._caminho_tombstones())
+            if hash_id(ficha_id) in _hashes_tombstone(tombs):
+                raise ErroValidacao("id ja foi esquecido anteriormente; use um novo id")
+
+    # ---- Operacoes publicas ----
+
+    def propor(
+        self,
+        id: str,
+        escopo: str,
+        tipo: str,
+        origem: str,
+        corpo: str,
+        *,
+        titulo: str = "",
+        revisar_em: str | None = None,
+        substitui: str | None = None,
+        tags: tuple[str, ...] | list[str] = (),
+        agora: datetime | None = None,
+    ) -> Ficha:
+        return self.guardar(
+            id,
+            escopo,
+            tipo,
+            origem,
+            corpo,
+            titulo=titulo,
+            revisar_em=revisar_em,
+            substitui=substitui,
+            tags=tags,
+            estado="proposta",
+            agora=agora,
+        )
+
+    def guardar(
+        self,
+        id: str,
+        escopo: str,
+        tipo: str,
+        origem: str,
+        corpo: str,
+        *,
+        titulo: str = "",
+        revisar_em: str | None = None,
+        substitui: str | None = None,
+        tags: tuple[str, ...] | list[str] = (),
+        estado: str = "ativa",
+        agora: datetime | None = None,
+    ) -> Ficha:
+        _validar_escopo(escopo)
+        if estado not in ("proposta", "ativa"):
+            raise ErroValidacao("guardar/propor aceita apenas estado 'proposta' ou 'ativa'")
+        self._exigir_nao_quarentena(escopo)
+        instante = agora or agora_utc()
+        ficha = Ficha(
+            id=id,
+            escopo=escopo,
+            tipo=tipo,
+            estado=estado,
+            origem=origem,
+            criado_em=formatar_iso_utc(instante),
+            revisao=1,
+            revisar_em=formatar_iso_utc(parse_iso_utc(revisar_em)) if revisar_em else None,
+            substitui=substitui,
+            titulo=titulo,
+            tags=tuple(t.strip() for t in tags if t.strip()),
+            corpo=corpo,
+        )
+        ficha.validar(verificar_segredos=True)
+        conteudo = ficha.para_markdown()
+
+        with trava_arquivo(self._caminho_lock(escopo)):
+            self._exigir_nao_quarentena(escopo)
+            self._validar_nao_esquecida(escopo, ficha.id)
+            destino = self._caminho_ficha(escopo, ficha.id)
+            if destino.exists():
+                raise ErroConflitoCAS(f"ficha '{ficha.id}' ja existe no escopo '{escopo}'; use substituir")
+            escrever_atomico(destino, conteudo)
+            self._reindexar_sem_lock(escopo)
+        return ficha
+
+    def aprovar(
+        self,
+        id: str,
+        escopo: str,
+        *,
+        revisao_esperada: int | None = None,
+        agora: datetime | None = None,
+    ) -> Ficha:
+        _validar_escopo(escopo)
+        validar_id(id)
+        self._exigir_nao_quarentena(escopo)
+        with trava_arquivo(self._caminho_lock(escopo)):
+            self._exigir_nao_quarentena(escopo)
+            self._validar_nao_esquecida(escopo, id)
+            atual = self._ler_ficha_disco(escopo, id)
+            if revisao_esperada is not None and atual.revisao != revisao_esperada:
+                raise ErroConflitoCAS(
+                    f"conflito CAS ao aprovar '{id}': esperada revisao {revisao_esperada}, atual {atual.revisao}"
+                )
+            if atual.estado != "proposta":
+                raise ErroValidacao(f"ficha '{id}' esta em estado '{atual.estado}', esperado 'proposta'")
+            instante = agora or agora_utc()
+            if atual.expirada_em(instante):
+                raise ErroValidacao(f"ficha '{id}' ja esta expirada em {formatar_iso_utc(instante)}")
+            aprovada = Ficha(
+                id=atual.id,
+                escopo=atual.escopo,
+                tipo=atual.tipo,
+                estado="ativa",
+                origem=atual.origem,
+                criado_em=atual.criado_em,
+                revisao=atual.revisao + 1,
+                revisar_em=atual.revisar_em,
+                substitui=atual.substitui,
+                titulo=atual.titulo,
+                tags=atual.tags,
+                corpo=atual.corpo,
+                extras={**atual.extras, "aprovado_em": formatar_iso_utc(instante)},
+            )
+            escrever_atomico(self._caminho_ficha(escopo, id), aprovada.para_markdown())
+            self._reindexar_sem_lock(escopo)
+        return aprovada
+
+    def obter(self, id: str, escopo: str) -> Ficha:
+        _validar_escopo(escopo)
+        validar_id(id)
+        self._exigir_nao_quarentena(escopo)
+        if escopo == "privado":
+            tombs = _ler_tombstones_arquivo(self._caminho_tombstones())
+            if hash_id(id) in _hashes_tombstone(tombs):
+                raise ErroNaoEncontrada(f"ficha '{id}' nao encontrada no escopo '{escopo}'")
+        return self._ler_ficha_disco(escopo, id)
+
+    def buscar(
+        self,
+        consulta: str,
+        escopo: str,
+        *,
+        tipos: tuple[str, ...] | list[str] | None = None,
+        incluir_inativas: bool = False,
+        limite: int = 20,
+        agora: datetime | None = None,
+    ) -> dict[str, Any]:
+        _validar_escopo(escopo)
+        self._exigir_nao_quarentena(escopo)
+        instante = (agora or agora_utc()).astimezone(timezone.utc)
+        indice = self._indice(escopo)
+        if not indice.existe():
+            with trava_arquivo(self._caminho_lock(escopo)):
+                self._exigir_nao_quarentena(escopo)
+                if not indice.existe():
+                    self._reindexar_sem_lock(escopo)
+        res = indice.buscar(
+            consulta,
+            agora=instante,
+            tipos=tuple(tipos) if tipos else None,
+            incluir_inativas=incluir_inativas,
+            limite=limite,
+        )
+        return {
+            "escopo": escopo,
+            "agora": formatar_iso_utc(instante),
+            **res,
+        }
+
+    def contexto(
+        self,
+        consulta: str,
+        escopo: str,
+        *,
+        max_fichas: int = 5,
+        max_tokens: int = 1000,
+        tipos: tuple[str, ...] | list[str] | None = None,
+        agora: datetime | None = None,
+    ) -> dict[str, Any]:
+        """Devolve apenas id, tipo, origem e resumo dentro do orcamento de fichas e tokens."""
+        if max_fichas < 0 or max_tokens < 0:
+            raise ErroValidacao("orcamento de fichas e tokens deve ser >= 0")
+        busca = self.buscar(consulta, escopo, tipos=tipos, limite=max(max_fichas * 3, 20), agora=agora)
+        itens: list[dict[str, str]] = []
+        tokens_usados = 0
+        truncado = False
+        for r in busca["resultados"]:
+            if len(itens) >= max_fichas:
+                truncado = True
+                break
+            ficha_tmp = Ficha(
+                id=r["id"],
+                escopo=r["escopo"],
+                tipo=r["tipo"],
+                estado=r["estado"],
+                origem=r["origem"],
+                criado_em=r["criado_em"],
+                revisao=r["revisao"],
+                revisar_em=r["revisar_em"],
+                substitui=r["substitui"],
+                titulo=r["titulo"],
+                tags=tuple(r["tags"]),
+                corpo=r["corpo"],
+            )
+            item = {
+                "id": ficha_tmp.id,
+                "tipo": ficha_tmp.tipo,
+                "origem": ficha_tmp.origem,
+                "resumo": ficha_tmp.resumo(240),
+            }
+            custo = _estimar_tokens(f"{item['id']} {item['tipo']} {item['origem']} {item['resumo']}")
+            if tokens_usados + custo > max_tokens:
+                if not itens and max_tokens >= 16:
+                    # Encurta resumo para caber dentro do limite se for o primeiro item
+                    sobra_chars = max(8, (max_tokens - _estimar_tokens(f"{item['id']} {item['tipo']} {item['origem']} ")) * 4 - 4)
+                    item["resumo"] = ficha_tmp.resumo(sobra_chars)
+                    custo = _estimar_tokens(f"{item['id']} {item['tipo']} {item['origem']} {item['resumo']}")
+                    if tokens_usados + custo <= max_tokens:
+                        itens.append(item)
+                        tokens_usados += custo
+                truncado = True
+                break
+            itens.append(item)
+            tokens_usados += custo
+
+        return {
+            "escopo": escopo,
+            "agora": busca["agora"],
+            "modo_indice": busca["modo_indice"],
+            "itens": itens,
+            "fichas": len(itens),
+            "tokens_estimados": tokens_usados,
+            "orcamento_fichas": max_fichas,
+            "orcamento_tokens": max_tokens,
+            "truncado": truncado or (busca["total"] > len(itens)),
+            "conflitos": busca["conflitos"],
+        }
+
+    def substituir(
+        self,
+        id_antigo: str,
+        id_novo: str,
+        escopo: str,
+        *,
+        revisao_esperada: int,
+        origem: str,
+        corpo: str,
+        tipo: str | None = None,
+        titulo: str = "",
+        revisar_em: str | None = None,
+        tags: tuple[str, ...] | list[str] = (),
+        agora: datetime | None = None,
+    ) -> dict[str, Ficha]:
+        """Substitui atomicamente com CAS e revalidacao de revisao e relogio APOS o lock."""
+        _validar_escopo(escopo)
+        validar_id(id_antigo)
+        validar_id(id_novo)
+        if id_antigo == id_novo:
+            raise ErroValidacao("id_novo deve ser diferente de id_antigo")
+        if isinstance(revisao_esperada, bool) or not isinstance(revisao_esperada, int) or revisao_esperada < 1:
+            raise ErroValidacao("revisao_esperada deve ser inteiro >= 1")
+        self._exigir_nao_quarentena(escopo)
+
+        with trava_arquivo(self._caminho_lock(escopo)):
+            self._exigir_nao_quarentena(escopo)
+            # Revalida relogio e revisao APOS adquirir o lock
+            instante = agora or agora_utc()
+            self._validar_nao_esquecida(escopo, id_novo)
+
+            antiga = self._ler_ficha_disco(escopo, id_antigo)
+            if antiga.revisao != revisao_esperada:
+                raise ErroConflitoCAS(
+                    f"conflito CAS em '{id_antigo}': esperada revisao {revisao_esperada}, atual {antiga.revisao}"
+                )
+            if antiga.estado != "ativa":
+                raise ErroConflitoCAS(
+                    f"ficha '{id_antigo}' nao esta ativa (estado atual: '{antiga.estado}')"
+                )
+            if antiga.expirada_em(instante):
+                raise ErroValidacao(
+                    f"ficha '{id_antigo}' expirou em {antiga.revisar_em}; reavalie antes de substituir"
+                )
+            if self._caminho_ficha(escopo, id_novo).exists():
+                raise ErroConflitoCAS(f"ficha nova '{id_novo}' ja existe")
+
+            nova = Ficha(
+                id=id_novo,
+                escopo=escopo,
+                tipo=tipo or antiga.tipo,
+                estado="ativa",
+                origem=origem,
+                criado_em=formatar_iso_utc(instante),
+                revisao=1,
+                revisar_em=formatar_iso_utc(parse_iso_utc(revisar_em)) if revisar_em else None,
+                substitui=id_antigo,
+                titulo=titulo,
+                tags=tuple(t.strip() for t in tags if t.strip()),
+                corpo=corpo,
+            )
+            nova.validar(verificar_segredos=True)
+
+            antiga_atualizada = Ficha(
+                id=antiga.id,
+                escopo=antiga.escopo,
+                tipo=antiga.tipo,
+                estado="substituida",
+                origem=antiga.origem,
+                criado_em=antiga.criado_em,
+                revisao=antiga.revisao + 1,
+                revisar_em=antiga.revisar_em,
+                substitui=antiga.substitui,
+                titulo=antiga.titulo,
+                tags=antiga.tags,
+                corpo=antiga.corpo,
+                extras={
+                    **antiga.extras,
+                    "substituida_por": id_novo,
+                    "substituida_em": formatar_iso_utc(instante),
+                },
+            )
+            escrever_atomico(self._caminho_ficha(escopo, id_novo), nova.para_markdown())
+            escrever_atomico(self._caminho_ficha(escopo, id_antigo), antiga_atualizada.para_markdown())
+            self._reindexar_sem_lock(escopo)
+            return {"antiga": antiga_atualizada, "nova": nova}
+
+    def expirar(
+        self,
+        escopo: str,
+        *,
+        agora: datetime | None = None,
+        aplicar: bool = True,
+    ) -> dict[str, Any]:
+        _validar_escopo(escopo)
+        self._exigir_nao_quarentena(escopo)
+        with trava_arquivo(self._caminho_lock(escopo)):
+            self._exigir_nao_quarentena(escopo)
+            instante = agora or agora_utc()
+            fichas, _, _ = self._listar_fichas_disco(escopo)
+            vencidas = [f for f in fichas if f.estado == "ativa" and f.expirada_em(instante)]
+            ids_vencidas: list[str] = []
+            if aplicar and vencidas:
+                for f in vencidas:
+                    atualizada = Ficha(
+                        id=f.id,
+                        escopo=f.escopo,
+                        tipo=f.tipo,
+                        estado="expirada",
+                        origem=f.origem,
+                        criado_em=f.criado_em,
+                        revisao=f.revisao + 1,
+                        revisar_em=f.revisar_em,
+                        substitui=f.substitui,
+                        titulo=f.titulo,
+                        tags=f.tags,
+                        corpo=f.corpo,
+                        extras={**f.extras, "expirada_em": formatar_iso_utc(instante)},
+                    )
+                    escrever_atomico(self._caminho_ficha(escopo, f.id), atualizada.para_markdown())
+                    ids_vencidas.append(f.id)
+                self._reindexar_sem_lock(escopo)
+            else:
+                ids_vencidas = [f.id for f in vencidas]
+            return {
+                "escopo": escopo,
+                "agora": formatar_iso_utc(instante),
+                "aplicado": aplicar,
+                "expiradas": sorted(ids_vencidas),
+            }
+
+    def retirar(
+        self,
+        id: str,
+        escopo: str = "projeto",
+        *,
+        estado: str = "arquivada",
+        motivo: str = "",
+        revisao_esperada: int | None = None,
+        agora: datetime | None = None,
+    ) -> dict[str, Any]:
+        """Retira ficha de escopo projeto (Git) preservando aviso honesto de retencao."""
+        _validar_escopo(escopo)
+        if estado not in ("arquivada", "substituida"):
+            raise ErroValidacao("retirar aceita apenas estado 'arquivada' ou 'substituida'")
+        validar_id(id)
+        self._exigir_nao_quarentena(escopo)
+
+        with trava_arquivo(self._caminho_lock(escopo)):
+            self._exigir_nao_quarentena(escopo)
+            atual = self._ler_ficha_disco(escopo, id)
+            if revisao_esperada is not None and atual.revisao != revisao_esperada:
+                raise ErroConflitoCAS(
+                    f"conflito CAS ao retirar '{id}': esperada revisao {revisao_esperada}, atual {atual.revisao}"
+                )
+            instante = agora or agora_utc()
+            extras = {**atual.extras, "retirada_em": formatar_iso_utc(instante)}
+            if motivo.strip():
+                extras["motivo_retirada"] = motivo.strip()
+            retirada = Ficha(
+                id=atual.id,
+                escopo=atual.escopo,
+                tipo=atual.tipo,
+                estado=estado,
+                origem=atual.origem,
+                criado_em=atual.criado_em,
+                revisao=atual.revisao + 1,
+                revisar_em=atual.revisar_em,
+                substitui=atual.substitui,
+                titulo=atual.titulo,
+                tags=atual.tags,
+                corpo=atual.corpo,
+                extras=extras,
+            )
+            escrever_atomico(self._caminho_ficha(escopo, id), retirada.para_markdown())
+            self._reindexar_sem_lock(escopo)
+
+        aviso = (
+            f"Escopo 'projeto' versionado em Git: a ficha '{id}' foi marcada como '{estado}', "
+            "mas versoes anteriores permanecem no historico Git ate reescrita explicita."
+            if escopo == "projeto"
+            else f"Ficha privada '{id}' marcada como '{estado}' (para apagar conteudo use 'esquecer')."
+        )
+        return {
+            "id": id,
+            "escopo": escopo,
+            "estado": estado,
+            "revisao": retirada.revisao,
+            "retencao_git": escopo == "projeto",
+            "aviso": aviso,
+        }
+
+    def esquecer(
+        self,
+        id: str,
+        escopo: str = "privado",
+        *,
+        agora: datetime | None = None,
+    ) -> dict[str, Any]:
+        """Esquece definitivamente uma ficha privada com tombstone opaco e rebuild limpo."""
+        _validar_escopo(escopo)
+        if escopo != "privado":
+            raise ErroValidacao("esquecer e permitido apenas no escopo 'privado'; no 'projeto' use 'retirar'")
+        validar_id(id)
+        self._exigir_nao_quarentena("privado")
+
+        with trava_arquivo(self._caminho_lock("privado")):
+            self._exigir_nao_quarentena("privado")
+            instante = agora or agora_utc()
+            caminho_ficha = self._caminho_ficha("privado", id)
+            arquivo_removido = False
+            if caminho_ficha.is_file():
+                caminho_ficha.unlink()
+                arquivo_removido = True
+
+            tombs = self._carregar_tombstones_privado()
+            nova_geracao = int(tombs["geracao"]) + 1
+            ih = hash_id(id)
+            entradas = [e for e in tombs["entradas"] if e["id_hash"] != ih]
+            entradas.append(
+                {
+                    "id_hash": ih,
+                    "geracao": nova_geracao,
+                    "esquecido_em": formatar_iso_utc(instante),
+                }
+            )
+            tombs = {
+                "versao": VERSAO_TOMBSTONES,
+                "geracao": nova_geracao,
+                "atualizado_em": formatar_iso_utc(instante),
+                "entradas": sorted(entradas, key=lambda x: (x["geracao"], x["id_hash"])),
+            }
+            self._salvar_tombstones_privado(tombs)
+
+            wal_shm_removidos = remover_arquivos_indice(self._caminho_db("privado"))
+            info_idx = self._reindexar_sem_lock("privado")
+
+        return {
+            "escopo": "privado",
+            "id_hash": ih,
+            "geracao": nova_geracao,
+            "arquivo_removido": arquivo_removido,
+            "arquivos_indice_removidos": wal_shm_removidos,
+            "indice_reconstruido": True,
+            "modo_indice": info_idx["modo"],
+            "fichas_restantes": info_idx["total_fichas"],
+        }
+
+    def restaurar_privado(
+        self,
+        origem_backup: Path | str,
+        *,
+        tombstones_guarda: Path | str | None = None,
+        permitir_vazio: bool = False,
+        agora: datetime | None = None,
+    ) -> dict[str, Any]:
+        """Restaura copia antiga de memoria privada sem permitir ressurreicao.
+
+        Se o registro de tombstones mais recente estiver ausente ou nao comprovado,
+        abre SOMENTE em quarentena e recusa ativacao.
+        """
+        raiz_priv = self._raiz_escopo("privado")
+        origem = Path(os.path.realpath(str(origem_backup)))
+        if not origem.is_dir():
+            raise ErroValidacao(f"backup de memoria privada nao encontrado: {origem}")
+        instante = agora or agora_utc()
+
+        guarda_path = (
+            Path(os.path.realpath(str(tombstones_guarda)))
+            if tombstones_guarda is not None
+            else self._caminho_tombstones()
+        )
+        pasta_fichas_backup = origem / "fichas" if (origem / "fichas").is_dir() else origem
+        _validar_sem_escape(pasta_fichas_backup, origem)
+
+        with trava_arquivo(self._caminho_lock("privado")):
+            # P0-1: le tombstones SOMENTE depois de adquirir a trava exclusiva
+            tomb_atual_path = self._caminho_tombstones()
+            tomb_atual_bytes = tomb_atual_path.read_bytes() if tomb_atual_path.is_file() else None
+            tomb_atual = _ler_tombstones_arquivo(tomb_atual_path)
+            guarda = tomb_atual if guarda_path == tomb_atual_path else _ler_tombstones_arquivo(guarda_path)
+
+            arquivos_backup = sorted(p for p in pasta_fichas_backup.glob("*.md") if p.is_file() or p.is_symlink())
+
+            if guarda is None:
+                # Sem guarda de tombstones comprovada: SOMENTE QUARENTENA
+                carimbo = formatar_iso_utc(instante).replace(":", "").replace("-", "")
+                pasta_q = raiz_priv / "quarentena" / carimbo
+                pasta_q_fichas = pasta_q / "fichas"
+                pasta_q_fichas.mkdir(parents=True, exist_ok=True)
+                copiadas_q = 0
+                for arq in arquivos_backup:
+                    _validar_sem_escape(arq, pasta_fichas_backup)
+                    shutil.copy2(arq, pasta_q_fichas / arq.name)
+                    copiadas_q += 1
+                motivo = "registro_tombstones_ausente_ou_invalido"
+                relatorio = {
+                    "status": "QUARENTENA",
+                    "ativada": False,
+                    "motivo": motivo,
+                    "criado_em": formatar_iso_utc(instante),
+                    "quarentena_dir": str(pasta_q),
+                    "fichas_em_quarentena": copiadas_q,
+                }
+                escrever_atomico(
+                    self._caminho_quarentena_flag(),
+                    json.dumps(relatorio, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+                )
+                # Garante que nenhum indice ativo seja disponibilizado
+                remover_arquivos_indice(self._caminho_db("privado"))
+                return relatorio
+
+            # P0-2: valida integralmente o backup ANTES de tocar nos arquivos ativos
+            backup_validado: list[tuple[Path, Ficha]] = []
+            for arq in arquivos_backup:
+                _validar_sem_escape(arq, pasta_fichas_backup)
+                try:
+                    ficha = Ficha.de_markdown(arq.read_text(encoding="utf-8-sig"), verificar_segredos=False)
+                except Exception as exc:
+                    raise ErroValidacao(f"backup invalido em '{arq.name}': {exc}") from exc
+                if ficha.escopo != "privado":
+                    raise ErroValidacao(
+                        f"backup invalido em '{arq.name}': escopo '{ficha.escopo}' diverge de 'privado'"
+                    )
+                if ficha.id != arq.stem:
+                    raise ErroValidacao(
+                        f"backup invalido em '{arq.name}': id '{ficha.id}' diverge do nome do arquivo"
+                    )
+                backup_validado.append((arq, ficha))
+
+            # Merge monotono: preserva tombstones atuais + guarda + backup, sem regredir geracao
+            tomb_backup = _ler_tombstones_arquivo(origem / ARQUIVO_TOMBSTONES)
+            consolidado = _fundir_tombstones(tomb_atual, guarda, tomb_backup)
+            geracao_base = max(
+                int(consolidado["geracao"]),
+                *(int(f["geracao"]) for f in (tomb_atual, guarda, tomb_backup) if f is not None),
+            )
+            consolidado["geracao"] = geracao_base + 1
+            bloqueados = _hashes_tombstone(consolidado)
+
+            fichas_para_restaurar: list[tuple[Path, Ficha]] = []
+            suprimidas: list[str] = []
+            for arq, ficha in backup_validado:
+                ih = hash_id(ficha.id)
+                ih_arq = hash_id(arq.stem)
+                if ih in bloqueados or ih_arq in bloqueados:
+                    suprimidas.append(ih)
+                    continue
+                fichas_para_restaurar.append((arq, ficha))
+
+            # Protecao contra restauracao destrutiva de backup vazio
+            fichas_atuais, _, _ = self._listar_fichas_disco("privado")
+            bloqueados_atuais = _hashes_tombstone(tomb_atual)
+            fichas_atuais_vivas = [f for f in fichas_atuais if hash_id(f.id) not in bloqueados_atuais]
+            ativas_backup = [f for _arq, f in fichas_para_restaurar if f.estado == "ativa"]
+            if not permitir_vazio and len(fichas_atuais_vivas) >= 1 and len(ativas_backup) == 0:
+                raise ErroValidacao(
+                    "restauracao recusada: backup tem 0 fichas ativas enquanto a memoria privada atual "
+                    "possui fichas (use permitir_vazio=True para confirmar)"
+                )
+
+            # Prepara staging irmao validado antes de trocar a pasta ativa
+            raiz_priv.mkdir(parents=True, exist_ok=True)
+            staging_dir = Path(tempfile.mkdtemp(prefix=".fichas.staging.", dir=str(raiz_priv)))
+            try:
+                for arq, ficha in fichas_para_restaurar:
+                    shutil.copy2(arq, staging_dir / arq.name)
+                    copiada = Ficha.de_markdown(
+                        (staging_dir / arq.name).read_text(encoding="utf-8-sig"),
+                        verificar_segredos=False,
+                    )
+                    if copiada.id != ficha.id or copiada.escopo != "privado":
+                        raise ErroValidacao(f"falha na validacao do staging para '{arq.name}'")
+            except Exception:
+                shutil.rmtree(staging_dir, ignore_errors=True)
+                raise
+
+            destino_fichas = self._dir_fichas("privado")
+            quarentena_flag = self._caminho_quarentena_flag()
+            quarentena_bytes = quarentena_flag.read_bytes() if quarentena_flag.is_file() else None
+            rollback_dir: Path | None = None
+            troca_feita = False
+            try:
+                if destino_fichas.exists():
+                    rollback_dir = raiz_priv / f".fichas.rollback.{uuid.uuid4().hex}"
+                    destino_fichas.rename(rollback_dir)
+                staging_dir.rename(destino_fichas)
+                troca_feita = True
+
+                self._salvar_tombstones_privado(consolidado)
+                quarentena_flag.unlink(missing_ok=True)
+                remover_arquivos_indice(self._caminho_db("privado"))
+                info_idx = self._reindexar_sem_lock("privado")
+            except Exception:
+                if troca_feita:
+                    if destino_fichas.exists():
+                        descarte = raiz_priv / f".fichas.falha.{uuid.uuid4().hex}"
+                        try:
+                            destino_fichas.rename(descarte)
+                        except OSError:
+                            pass
+                        shutil.rmtree(descarte, ignore_errors=True)
+                    if rollback_dir is not None and rollback_dir.exists():
+                        rollback_dir.rename(destino_fichas)
+                    if tomb_atual_bytes is not None:
+                        tomb_atual_path.write_bytes(tomb_atual_bytes)
+                    else:
+                        tomb_atual_path.unlink(missing_ok=True)
+                    if quarentena_bytes is not None:
+                        quarentena_flag.write_bytes(quarentena_bytes)
+                else:
+                    shutil.rmtree(staging_dir, ignore_errors=True)
+                raise
+
+            if rollback_dir is not None and rollback_dir.exists():
+                shutil.rmtree(rollback_dir, ignore_errors=True)
+
+            return {
+                "status": "RESTAURADA",
+                "ativada": True,
+                "geracao": int(consolidado["geracao"]),
+                "restauradas": len(fichas_para_restaurar),
+                "suprimidas_por_tombstone": len(suprimidas),
+                "suprimidas_hashes": sorted(set(suprimidas)),
+                "modo_indice": info_idx["modo"],
+                "indice_reconstruido": True,
+            }
+
+    def reindexar(self, escopo: str) -> dict[str, Any]:
+        _validar_escopo(escopo)
+        self._exigir_nao_quarentena(escopo)
+        with trava_arquivo(self._caminho_lock(escopo)):
+            self._exigir_nao_quarentena(escopo)
+            info = self._reindexar_sem_lock(escopo)
+            return {"escopo": escopo, **info}
+
+    def verificar(self, escopo: str, *, agora: datetime | None = None) -> dict[str, Any]:
+        """Auditoria read-only do escopo informado."""
+        _validar_escopo(escopo)
+        instante = agora or agora_utc()
+        problemas: list[str] = []
+        avisos: list[str] = []
+
+        em_quarentena = escopo == "privado" and self._caminho_quarentena_flag().is_file()
+        if em_quarentena:
+            problemas.append("memoria privada em quarentena (ativacao bloqueada)")
+
+        fichas, _, erros_leitura = self._listar_fichas_disco(escopo)
+        problemas.extend(erros_leitura)
+
+        tomb_hashes: set[str] = set()
+        if escopo == "privado":
+            tomb_path = self._caminho_tombstones()
+            if tomb_path.exists():
+                tombs = _ler_tombstones_arquivo(tomb_path)
+                if tombs is None:
+                    problemas.append("tombstones.json corrompido ou em formato invalido")
+                else:
+                    tomb_hashes = _hashes_tombstone(tombs)
+
+        expiradas_ativas = 0
+        for f in fichas:
+            try:
+                f.validar(verificar_segredos=True)
+            except ErroValidacao as exc:
+                problemas.append(f"ficha '{f.id}': {exc}")
+            if escopo == "privado" and hash_id(f.id) in tomb_hashes:
+                problemas.append(f"violacao de tombstone: ficha privada '{f.id}' ainda presente em disco")
+            if f.estado == "ativa" and f.expirada_em(instante):
+                expiradas_ativas += 1
+        if expiradas_ativas:
+            avisos.append(f"{expiradas_ativas} ficha(s) ativa(s) com revisar_em vencido")
+
+        indice = self._indice(escopo)
+        indice_presente = indice.existe()
+        modo_indice = "ausente"
+        if not indice_presente:
+            if fichas and not em_quarentena:
+                avisos.append("indice SQLite ausente (rode 'reindexar' ou execute uma busca)")
+        else:
+            meta = indice.ler_meta()
+            modo_indice = meta.get("modo", "desconhecido")
+            escopo_meta = meta.get("escopo")
+            if escopo_meta != escopo:
+                problemas.append(
+                    f"indice SQLite com escopo divergente: '{escopo_meta}' (esperado '{escopo}')"
+                )
+            else:
+                hashes_idx = indice.listar_hashes()
+                hashes_disco = {
+                    f.id: hashlib.sha256(f.para_markdown().encode("utf-8")).hexdigest()
+                    for f in fichas
+                    if hash_id(f.id) not in tomb_hashes
+                }
+                if hashes_idx != hashes_disco:
+                    avisos.append("indice SQLite dessincronizado com as fichas em disco")
+                conflitos = indice.buscar("", agora=instante, incluir_inativas=False, limite=1000)["conflitos"]
+                for c in conflitos:
+                    avisos.append(f"conflito ({c['tipo']}): {c['detalhe']}")
+
+        return {
+            "escopo": escopo,
+            "ok": not problemas,
+            "em_quarentena": em_quarentena,
+            "indice_presente": indice_presente,
+            "modo_indice": modo_indice,
+            "total_fichas": len(fichas),
+            "problemas": problemas,
+            "avisos": avisos,
+        }

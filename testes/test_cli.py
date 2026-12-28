@@ -1,0 +1,298 @@
+"""Testes da camada raiz, CLI, skills, templates e integracoes do Engstack."""
+
+from __future__ import annotations
+
+import io
+import json
+import re
+import subprocess
+import sys
+import types
+import unittest
+from contextlib import redirect_stderr
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+CLI = ROOT / "engstack.py"
+
+EXPECTED_SKILLS = [
+    "orquestrar",
+    "pesquisar",
+    "planejar",
+    "construir",
+    "criar",
+    "revisar",
+    "provar",
+    "memoria",
+    "seguranca",
+    "otimizar-ia",
+]
+
+EXPECTED_TEMPLATES = [
+    "contrato.md",
+    "adr.md",
+    "ficha-tarefa.yaml",
+    "errata.md",
+    "revisao.md",
+    "prova.json",
+]
+
+EXPECTED_INTEGRACOES = [
+    "principios.md",
+    "entrada-minima.md",
+    "codex.md",
+    "claude.md",
+    "opencode.md",
+    "testar.md",
+]
+
+
+def _run_cli(*args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(CLI), *args],
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+
+
+def _owned_files() -> list[Path]:
+    files = [
+        ROOT / "AGENTS.md",
+        ROOT / "README.md",
+        ROOT / "LICENSE",
+        ROOT / "engstack.py",
+        ROOT / "testes" / "test_cli.py",
+    ]
+    files.extend(ROOT / "skills" / name / "SKILL.md" for name in EXPECTED_SKILLS)
+    files.extend(ROOT / "templates" / name for name in EXPECTED_TEMPLATES)
+    files.extend(ROOT / "integracoes" / name for name in EXPECTED_INTEGRACOES)
+    return files
+
+
+class TestEngstackCLI(unittest.TestCase):
+    def test_doctor_json_passa_e_nao_falha_por_opcionais(self) -> None:
+        proc = _run_cli("doctor", "--json")
+        self.assertEqual(proc.returncode, 0, msg=proc.stderr or proc.stdout)
+        data = json.loads(proc.stdout)
+        self.assertEqual(data["status"], "PASSOU")
+
+        por_item = {item["item"]: item for item in data["itens"]}
+        for req in ("python", "git", "sqlite-fts5"):
+            self.assertIn(req, por_item)
+            self.assertEqual(por_item[req]["status"], "PASSOU")
+
+        for opt in ("node", "godot", "playwright"):
+            self.assertIn(opt, por_item)
+            self.assertIn(por_item[opt]["status"], {"PASSOU", "NAO_MEDIDO"})
+
+    def test_doctor_texto(self) -> None:
+        proc = _run_cli("doctor")
+        self.assertEqual(proc.returncode, 0, msg=proc.stderr or proc.stdout)
+        self.assertIn("engstack doctor: PASSOU", proc.stdout)
+
+    def test_route_modo_livre_desativa_metodo(self) -> None:
+        proc = _run_cli(
+            "route",
+            "--intencao",
+            "construir",
+            "--risco",
+            "alto",
+            "--perfil",
+            "servico",
+            "--modo",
+            "livre",
+            "--json",
+        )
+        self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertEqual(data["modo"], "livre")
+        self.assertFalse(data["metodo_ativo"])
+        self.assertFalse(data["memoria_ativa"])
+        self.assertFalse(data["orquestracao_ativa"])
+        self.assertIsNone(data["nivel_pesquisa"])
+        self.assertEqual(data["skills"], [])
+        self.assertEqual(data["provas_minimas"], [])
+        self.assertIn("Modo Livre", data["aviso"])
+
+    def test_route_modo_rapido_minimo(self) -> None:
+        proc = _run_cli(
+            "route",
+            "--intencao",
+            "construir",
+            "--risco",
+            "baixo",
+            "--modo",
+            "rapido",
+            "--json",
+        )
+        self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertEqual(data["modo"], "rapido")
+        self.assertTrue(data["metodo_ativo"])
+        self.assertFalse(data["memoria_ativa"])
+        self.assertEqual(data["skills"], ["construir"])
+        self.assertEqual(data["nivel_pesquisa"], 0)
+
+    def test_route_niveis_de_pesquisa_0_1_2(self) -> None:
+        casos = [
+            ("construir", "baixo", 0),
+            ("construir", "medio", 1),
+            ("construir", "alto", 2),
+            ("pesquisar", "baixo", 1),
+            ("pesquisar", "alto", 2),
+            ("auditar", "medio", 2),
+            ("otimizar-ia", "alto", 2),
+        ]
+        for intencao, risco, esperado in casos:
+            with self.subTest(intencao=intencao, risco=risco):
+                proc = _run_cli(
+                    "route",
+                    "--intencao",
+                    intencao,
+                    "--risco",
+                    risco,
+                    "--modo",
+                    "casa",
+                    "--json",
+                )
+                self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+                data = json.loads(proc.stdout)
+                self.assertEqual(data["nivel_pesquisa"], esperado)
+                self.assertTrue(data["memoria_ativa"])
+                if risco == "alto":
+                    self.assertIn("orquestrar", data["skills"])
+                    self.assertIn("pesquisar", data["skills"])
+
+    def test_route_rejeita_intencao_invalida(self) -> None:
+        proc = _run_cli("route", "--intencao", "inexistente")
+        self.assertEqual(proc.returncode, 2)
+
+    def test_route_perfil_e_saida_texto(self) -> None:
+        proc = _run_cli(
+            "route",
+            "--intencao",
+            "criar",
+            "--risco",
+            "medio",
+            "--perfil",
+            "web",
+        )
+        self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+        self.assertIn("nivel de pesquisa: 1", proc.stdout)
+        self.assertIn("perfil: web (perfis/web.md", proc.stdout)
+
+    def test_delegacao_lazy_import_ausente_e_sucesso(self) -> None:
+        sys.path.insert(0, str(ROOT))
+        try:
+            import engstack  # type: ignore[import-not-found]
+        finally:
+            if str(ROOT) in sys.path:
+                sys.path.remove(str(ROOT))
+
+        stderr_buf = io.StringIO()
+        with mock.patch("importlib.import_module", side_effect=ModuleNotFoundError("sem modulo")):
+            with redirect_stderr(stderr_buf):
+                code = engstack.main(["check", "--repo", "."])
+            self.assertEqual(code, 2)
+        self.assertIn("indisponivel", stderr_buf.getvalue())
+
+        fake_mod = types.SimpleNamespace(cli_proof=mock.Mock(return_value=0))
+        with mock.patch("importlib.import_module", return_value=fake_mod):
+            code = engstack.main(["proof", "verify", "--arquivo", "prova.json"])
+            self.assertEqual(code, 0)
+            fake_mod.cli_proof.assert_called_once_with(["verify", "--arquivo", "prova.json"])
+
+        fake_mem = types.SimpleNamespace(cli_memoria=mock.Mock(return_value=0))
+        with mock.patch("importlib.import_module", return_value=fake_mem):
+            code = engstack.main(["memoria", "buscar", "termo"])
+            self.assertEqual(code, 0)
+            fake_mem.cli_memoria.assert_called_once_with(["buscar", "termo"])
+
+        fake_scan = types.SimpleNamespace(cli_scan=mock.Mock(return_value=0))
+        with mock.patch("importlib.import_module", return_value=fake_scan):
+            code = engstack.main(["audit-skill", "skills/criar"])
+            self.assertEqual(code, 0)
+            fake_scan.cli_scan.assert_called_once()
+            self.assertEqual(fake_scan.cli_scan.call_args[0][0].pasta, "skills/criar")
+
+        fake_pub = types.SimpleNamespace(cli_publicar=mock.Mock(return_value=0))
+        with mock.patch("importlib.import_module", return_value=fake_pub):
+            code = engstack.main(["publicar", "--repo", ".", "--destino", "out", "--allowlist", "allow.txt"])
+            self.assertEqual(code, 0)
+            fake_pub.cli_publicar.assert_called_once()
+
+
+class TestEngstackDocumentos(unittest.TestCase):
+    def test_agents_md_curto_e_declara_3_modos(self) -> None:
+        texto = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        linhas = texto.splitlines()
+        self.assertLess(len(linhas), 60, f"AGENTS.md tem {len(linhas)} linhas (maximo < 60)")
+        for termo in ("Modo Casa", "Modo Rapido", "Modo Livre", "opcional", "nao use a casa"):
+            self.assertIn(termo, texto)
+
+    def test_license_mit_sem_nome_pessoal(self) -> None:
+        texto = (ROOT / "LICENSE").read_text(encoding="utf-8")
+        self.assertIn("MIT License", texto)
+        self.assertIn("Engstack Contributors", texto)
+
+    def test_10_skills_validas(self) -> None:
+        skills_dir = ROOT / "skills"
+        encontradas = sorted(p.name for p in skills_dir.iterdir() if p.is_dir())
+        self.assertEqual(encontradas, sorted(EXPECTED_SKILLS))
+
+        for nome in EXPECTED_SKILLS:
+            path = skills_dir / nome / "SKILL.md"
+            self.assertTrue(path.is_file(), f"Ausente: {path}")
+            texto = path.read_text(encoding="utf-8")
+            self.assertTrue(texto.startswith("---\n"), f"Sem frontmatter: {path}")
+            self.assertIn(f"name: {nome}\n", texto)
+            self.assertIn("description: ", texto)
+            self.assertIn("## Quando usar", texto)
+            self.assertIn("## Quando NAO usar", texto)
+            self.assertIn("## Prova de pronto", texto)
+            linhas = len(texto.splitlines())
+            self.assertGreaterEqual(linhas, 30, f"{nome} curta demais ({linhas} linhas)")
+            self.assertLessEqual(linhas, 85, f"{nome} longa demais ({linhas} linhas)")
+
+    def test_6_templates_validos(self) -> None:
+        tpl_dir = ROOT / "templates"
+        encontrados = sorted(p.name for p in tpl_dir.iterdir() if p.is_file())
+        self.assertEqual(encontrados, sorted(EXPECTED_TEMPLATES))
+
+        prova = json.loads((tpl_dir / "prova.json").read_text(encoding="utf-8"))
+        self.assertIn("comandos", prova)
+        tipos = {c["tipo"] for c in prova["comandos"]}
+        self.assertIn("positiva", tipos)
+        self.assertIn("negativa", tipos)
+
+    def test_6_integracoes_validas(self) -> None:
+        int_dir = ROOT / "integracoes"
+        encontradas = sorted(p.name for p in int_dir.iterdir() if p.is_file())
+        self.assertEqual(encontradas, sorted(EXPECTED_INTEGRACOES))
+
+        testar = (int_dir / "testar.md").read_text(encoding="utf-8")
+        self.assertIn("8 Testes", testar)
+        for n in range(1, 9):
+            self.assertIn(f"| {n} |", testar)
+
+    def test_zero_caminhos_hardcoded_ou_referencias_proibidas(self) -> None:
+        win_drive = re.compile(r"[A-Za-z]:" + chr(92) * 2)
+        unix_home = "/ho" + "me/"
+        term_a = "run" + "stack"
+        term_b = "for" + "gejo"
+
+        for path in _owned_files():
+            texto = path.read_text(encoding="utf-8")
+            with self.subTest(arquivo=str(path.relative_to(ROOT))):
+                self.assertIsNone(win_drive.search(texto), f"Caminho Windows hardcoded em {path}")
+                self.assertNotIn(unix_home, texto, f"Caminho Unix hardcoded em {path}")
+                self.assertNotIn(term_a, texto.lower(), f"Referencia proibida em {path}")
+                self.assertNotIn(term_b, texto.lower(), f"Referencia proibida em {path}")
+
+
+if __name__ == "__main__":
+    unittest.main()

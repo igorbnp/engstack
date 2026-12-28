@@ -1,0 +1,31 @@
+# Errata Executavel — <ERRATA-001>
+
+- **Data**: `AAAA-MM-DD`
+- **Commit defeituoso exato**: `<SHA-curto-ou-completo>`
+- **Commit corrigido**: `<SHA-ou-pendente>`
+- **Severidade**: `critica` | `alta` | `media` | `baixa`
+
+## O que falhou
+
+Descreva o defeito real em 2 ou 3 linhas, sem culpar pessoas ou ferramentas.
+
+## Causa raiz
+
+Qual premissa falsa ou ausencia de validacao permitiu o defeito?
+
+## Contraprova executavel
+
+Comando ou teste minimo que **reprova** no commit defeituoso e **passa** no commit corrigido:
+
+```bash
+<comando de reproducao>
+```
+
+| Estado testado | Resultado esperado | Resultado medido |
+| --- | --- | --- |
+| Commit defeituoso (`<SHA>`) | `FALHOU` | `PASSOU \| FALHOU \| NAO_MEDIDO` |
+| Commit corrigido (`<SHA>`) | `PASSOU` | `PASSOU \| FALHOU \| NAO_MEDIDO` |
+
+## Prevencao
+
+O que muda para impedir que a mesma classe de erro volte? (Ex.: teste negativo permanente, regra de `check`, invariante de perfil.)
