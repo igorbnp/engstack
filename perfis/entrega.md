@@ -23,6 +23,8 @@ Nunca transforme `NAO_MEDIDO` em `PASSOU`.
 
 ## Arquitetura e dados
 
+Para decisões relevantes de persistência, formato de troca, migração ou sincronização, consulte (se útil) o [repertório de dados](../docs/repertorio/dados/catalogo-dados.md). É uma referência por invariante, perda aceitável e custo operacional, não um gate geral nem uma lista obrigatória de dependências.
+
 - Separe regras de domínio, interface e adaptadores de sistema/plataforma.
 - Defina entradas, saídas, donos de escrita e estratégia de volta antes dos testes.
 - Escrita durável: valide tamanho, forma e versão antes de alocar; grave em arquivo temporário no mesmo volume, faça `fsync`, troque atomicamente e retenha a geração anterior.
