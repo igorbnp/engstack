@@ -1,0 +1,46 @@
+{
+  "casos_contrato": [
+    "consulta_vazia",
+    "busca_conjuntiva",
+    "busca_acentos",
+    "busca_sem_resultado",
+    "abrir",
+    "favoritar",
+    "restart_favoritos",
+    "nota_ausente",
+    "estado_invalido",
+    "desfavoritar",
+    "restart_sem_favorito"
+  ],
+  "diferencas_mutante": [
+    "busca_conjuntiva"
+  ],
+  "escopo": "motor CLI sintético; interface gráfica NAO_MEDIDO",
+  "estado_final_refatoracao_igual": true,
+  "melhoria_desempenho": "NAO_MEDIDO",
+  "mutante_paridade": "FALHOU",
+  "notas_intactas": true,
+  "oraculo_busca_conjuntiva": [
+    "01.md"
+  ],
+  "ref_fonte": "3af6f7ecd7c7643e7bec55cf0ed051d5040a0413",
+  "refatoracao_paridade": "PASSOU",
+  "respostas_busca_conjuntiva": {
+    "baseline": [
+      "01.md"
+    ],
+    "mutante": [
+      "01.md",
+      "02.md",
+      "03.txt"
+    ],
+    "refatoracao": [
+      "01.md"
+    ]
+  },
+  "suite_original_rc": {
+    "baseline": 0,
+    "mutante": 0,
+    "refatoracao": 0
+  }
+}
