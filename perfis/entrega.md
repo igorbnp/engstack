@@ -25,6 +25,7 @@ Nunca transforme `NAO_MEDIDO` em `PASSOU`.
 
 - Separe regras de domínio, interface e adaptadores de sistema/plataforma.
 - Defina entradas, saídas, donos de escrita e estratégia de volta antes dos testes.
+- Em estado persistente, distinga dados autoritativos de cache/derivados e declare quais ações podem escrever cada um. Prove que retirar/recriar cache ou consultar/selecionar sem confirmar não altera dados duráveis fora do efeito contratado. Se houver escritores ou revisões simultâneas, exercite comando sobre vista antiga: preserve alterações não relacionadas e recuse/reconcilie conflito, sem sobrescrever o estado inteiro por conveniência.
 - Escrita durável: valide tamanho, forma e versão antes de alocar; grave em arquivo temporário no mesmo volume, faça `fsync`, troque atomicamente e retenha a geração anterior.
 - Para SQLite: use API de backup (incluindo WAL confirmado), migre em transação explícita com versão e integridade referencial. Sem migração segura, abra em somente leitura.
 - Dependência opcional de rede exige consentimento separado e estado utilizável offline.
@@ -57,6 +58,7 @@ empreste sucesso de outro SO, de uma simulação ou de uma bancada genérica.
 Teste também a falha esperada (ex.: recurso ausente). Sem evidência de
 execução e efeito, não anuncie produto utilizável naquele destino.
 
+- Quando determinismo ou compatibilidade de formato forem requisitos, reconstrua a mesma revisão em diretórios limpos variando condições relevantes (ex.: fuso, locale, ordem). Compare SHA-256 dos bytes, inventário/conteúdo decodificado e invariantes do formato por leitura independente do fluxo de gravação; explicite campos excluídos. Identidade de bytes não prova conteúdo correto; equivalência semântica não prova reprodutibilidade. Exemplos sintéticos de contraprovas de estado e ZIP: `python -m unittest discover -s testes -p test_contrato_entrega.py -v`.
 - Separe construir, verificar e autorizar publicação.
 - Registre: destino (SO/arquitetura), revisão exata, comando reduzido, código de saída (`0`/`1`/`2`), início/fim em UTC, SHA-256 dos bytes entregues, contagem de casos e evidência reduzida.
 - Nunca registre segredos, credenciais, tokens, chaves privadas ou caminhos privados do dono.
