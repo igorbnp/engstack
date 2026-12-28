@@ -1,0 +1,507 @@
+{
+  "schema": 1,
+  "estado": "PASSOU",
+  "engine": "158.0.8127.107",
+  "node": "v26.13.1",
+  "python": "3.11.16",
+  "script_sha256": "dda933fe51731230160138b051f897b9f1839fbf84ea77afc6298bef50a3e2da",
+  "scope": "fixture sintética; Chromium headless; DPR1; sem dispositivo físico",
+  "declarado": {
+    "escopo": {
+      "objeto": "relatorio_declarado",
+      "execucao_ui": "NAO_MEDIDO",
+      "pixels": "NAO_MEDIDO",
+      "aprovacao_estetica": "NAO_MEDIDO"
+    },
+    "veredito": "APROVADO",
+    "achados": [],
+    "contrastes": [
+      {
+        "id": "dia",
+        "razao": 14.95428573509788,
+        "minimo": 4.5,
+        "aprovado": true
+      },
+      {
+        "id": "noite",
+        "razao": 15.878341872630973,
+        "minimo": 4.5,
+        "aprovado": true
+      }
+    ],
+    "cobertura": {
+      "largo": {
+        "declarados": 4,
+        "acionados": 4,
+        "faltando": [],
+        "extras": [],
+        "estados": [
+          "dia",
+          "noite",
+          "sinal"
+        ]
+      }
+    },
+    "not_proven": [
+      "composição e reflow"
+    ]
+  },
+  "samplePairs": [
+    {
+      "id": "limite-dia-0",
+      "variant": "limite",
+      "theme": "dia",
+      "n": 0,
+      "declared": {
+        "fg": "#1c1c1c",
+        "bg": "#f0f0f0"
+      },
+      "fg": "#1c1c1c",
+      "bg": "#f0f0f0",
+      "anchors": {
+        "fg": 259,
+        "bg": 12583
+      },
+      "sha256": "b121c011477acce9b3db1ee135617c6bdeb5da3c58c341eb83ee7d09400ffee0",
+      "contrast": 14.95428573509788,
+      "state": "PASSOU"
+    },
+    {
+      "id": "limite-dia-1",
+      "variant": "limite",
+      "theme": "dia",
+      "n": 1,
+      "declared": {
+        "fg": "#1c1c1c",
+        "bg": "#f0f0f0"
+      },
+      "fg": "#404040",
+      "bg": "#d4d4d4",
+      "anchors": {
+        "fg": 259,
+        "bg": 12583
+      },
+      "sha256": "9f7b43351206615168e3f05578efcf96988c97816df6c4fce9f86a365676b13e",
+      "contrast": 6.994950191824218,
+      "state": "PASSOU"
+    },
+    {
+      "id": "limite-dia-2",
+      "variant": "limite",
+      "theme": "dia",
+      "n": 2,
+      "declared": {
+        "fg": "#1c1c1c",
+        "bg": "#f0f0f0"
+      },
+      "fg": "#404040",
+      "bg": "#d4d4d4",
+      "anchors": {
+        "fg": 259,
+        "bg": 12583
+      },
+      "sha256": "9f7b43351206615168e3f05578efcf96988c97816df6c4fce9f86a365676b13e",
+      "contrast": 6.994950191824218,
+      "state": "PASSOU"
+    },
+    {
+      "id": "limite-dia-3",
+      "variant": "limite",
+      "theme": "dia",
+      "n": 3,
+      "declared": {
+        "fg": "#1c1c1c",
+        "bg": "#f0f0f0"
+      },
+      "fg": "#404040",
+      "bg": "#d4d4d4",
+      "anchors": {
+        "fg": 259,
+        "bg": 12583
+      },
+      "sha256": "9f7b43351206615168e3f05578efcf96988c97816df6c4fce9f86a365676b13e",
+      "contrast": 6.994950191824218,
+      "state": "PASSOU"
+    },
+    {
+      "id": "limite-dia-12",
+      "variant": "limite",
+      "theme": "dia",
+      "n": 12,
+      "declared": {
+        "fg": "#1c1c1c",
+        "bg": "#f0f0f0"
+      },
+      "fg": "#404040",
+      "bg": "#d4d4d4",
+      "anchors": {
+        "fg": 259,
+        "bg": 12583
+      },
+      "sha256": "9f7b43351206615168e3f05578efcf96988c97816df6c4fce9f86a365676b13e",
+      "contrast": 6.994950191824218,
+      "state": "PASSOU"
+    },
+    {
+      "id": "limite-noite-0",
+      "variant": "limite",
+      "theme": "noite",
+      "n": 0,
+      "declared": {
+        "fg": "#eeeeee",
+        "bg": "#141414"
+      },
+      "fg": "#eeeeee",
+      "bg": "#141414",
+      "anchors": {
+        "fg": 259,
+        "bg": 12583
+      },
+      "sha256": "877a354d84aecb648b35cd595d80f508abc5e7fcffbb9a04d3a38181510dbf25",
+      "contrast": 15.878341872630973,
+      "state": "PASSOU"
+    },
+    {
+      "id": "limite-noite-1",
+      "variant": "limite",
+      "theme": "noite",
+      "n": 1,
+      "declared": {
+        "fg": "#eeeeee",
+        "bg": "#141414"
+      },
+      "fg": "#cfcfcf",
+      "bg": "#363636",
+      "anchors": {
+        "fg": 259,
+        "bg": 12583
+      },
+      "sha256": "d87c1ec53f8048fbfa987424c8ce8450985aa74c6835b613131bfb9421e2c7ea",
+      "contrast": 7.756527271883211,
+      "state": "PASSOU"
+    },
+    {
+      "id": "limite-noite-2",
+      "variant": "limite",
+      "theme": "noite",
+      "n": 2,
+      "declared": {
+        "fg": "#eeeeee",
+        "bg": "#141414"
+      },
+      "fg": "#cfcfcf",
+      "bg": "#363636",
+      "anchors": {
+        "fg": 259,
+        "bg": 12583
+      },
+      "sha256": "d87c1ec53f8048fbfa987424c8ce8450985aa74c6835b613131bfb9421e2c7ea",
+      "contrast": 7.756527271883211,
+      "state": "PASSOU"
+    },
+    {
+      "id": "limite-noite-3",
+      "variant": "limite",
+      "theme": "noite",
+      "n": 3,
+      "declared": {
+        "fg": "#eeeeee",
+        "bg": "#141414"
+      },
+      "fg": "#cfcfcf",
+      "bg": "#363636",
+      "anchors": {
+        "fg": 259,
+        "bg": 12583
+      },
+      "sha256": "d87c1ec53f8048fbfa987424c8ce8450985aa74c6835b613131bfb9421e2c7ea",
+      "contrast": 7.756527271883211,
+      "state": "PASSOU"
+    },
+    {
+      "id": "limite-noite-12",
+      "variant": "limite",
+      "theme": "noite",
+      "n": 12,
+      "declared": {
+        "fg": "#eeeeee",
+        "bg": "#141414"
+      },
+      "fg": "#cfcfcf",
+      "bg": "#363636",
+      "anchors": {
+        "fg": 259,
+        "bg": 12583
+      },
+      "sha256": "d87c1ec53f8048fbfa987424c8ce8450985aa74c6835b613131bfb9421e2c7ea",
+      "contrast": 7.756527271883211,
+      "state": "PASSOU"
+    },
+    {
+      "id": "sobreposto-dia-0",
+      "variant": "sobreposto",
+      "theme": "dia",
+      "n": 0,
+      "declared": {
+        "fg": "#1c1c1c",
+        "bg": "#f0f0f0"
+      },
+      "fg": "#1c1c1c",
+      "bg": "#f0f0f0",
+      "anchors": {
+        "fg": 259,
+        "bg": 12583
+      },
+      "sha256": "b121c011477acce9b3db1ee135617c6bdeb5da3c58c341eb83ee7d09400ffee0",
+      "contrast": 14.95428573509788,
+      "state": "PASSOU"
+    },
+    {
+      "id": "sobreposto-dia-1",
+      "variant": "sobreposto",
+      "theme": "dia",
+      "n": 1,
+      "declared": {
+        "fg": "#1c1c1c",
+        "bg": "#f0f0f0"
+      },
+      "fg": "#404040",
+      "bg": "#d4d4d4",
+      "anchors": {
+        "fg": 259,
+        "bg": 12583
+      },
+      "sha256": "9f7b43351206615168e3f05578efcf96988c97816df6c4fce9f86a365676b13e",
+      "contrast": 6.994950191824218,
+      "state": "PASSOU"
+    },
+    {
+      "id": "sobreposto-dia-2",
+      "variant": "sobreposto",
+      "theme": "dia",
+      "n": 2,
+      "declared": {
+        "fg": "#1c1c1c",
+        "bg": "#f0f0f0"
+      },
+      "fg": "#595959",
+      "bg": "#c1c1c1",
+      "anchors": {
+        "fg": 259,
+        "bg": 12583
+      },
+      "sha256": "a07d0fd5cf3a962fc683624d950f722b60c2d55781ad6e06e8cc601343a5e4f2",
+      "contrast": 3.8911364414576712,
+      "state": "FALHOU"
+    },
+    {
+      "id": "sobreposto-dia-3",
+      "variant": "sobreposto",
+      "theme": "dia",
+      "n": 3,
+      "declared": {
+        "fg": "#1c1c1c",
+        "bg": "#f0f0f0"
+      },
+      "fg": "#6b6b6b",
+      "bg": "#b3b3b3",
+      "anchors": {
+        "fg": 259,
+        "bg": 12583
+      },
+      "sha256": "f377ad71ec933a165740d1f32f9a9119a4100a0123b5e194358dc3ebe7211cc6",
+      "contrast": 2.5417080170694866,
+      "state": "FALHOU"
+    },
+    {
+      "id": "sobreposto-dia-12",
+      "variant": "sobreposto",
+      "theme": "dia",
+      "n": 12,
+      "declared": {
+        "fg": "#1c1c1c",
+        "bg": "#f0f0f0"
+      },
+      "fg": "#929292",
+      "bg": "#959595",
+      "anchors": {
+        "fg": 259,
+        "bg": 12583
+      },
+      "sha256": "95b54152fe031acfcc59c96fe98ba9a7f24b3c519fb4174ae3e0e5f599123186",
+      "contrast": 1.0388303821704679,
+      "state": "FALHOU"
+    },
+    {
+      "id": "sobreposto-noite-0",
+      "variant": "sobreposto",
+      "theme": "noite",
+      "n": 0,
+      "declared": {
+        "fg": "#eeeeee",
+        "bg": "#141414"
+      },
+      "fg": "#eeeeee",
+      "bg": "#141414",
+      "anchors": {
+        "fg": 259,
+        "bg": 12583
+      },
+      "sha256": "877a354d84aecb648b35cd595d80f508abc5e7fcffbb9a04d3a38181510dbf25",
+      "contrast": 15.878341872630973,
+      "state": "PASSOU"
+    },
+    {
+      "id": "sobreposto-noite-1",
+      "variant": "sobreposto",
+      "theme": "noite",
+      "n": 1,
+      "declared": {
+        "fg": "#eeeeee",
+        "bg": "#141414"
+      },
+      "fg": "#cfcfcf",
+      "bg": "#363636",
+      "anchors": {
+        "fg": 259,
+        "bg": 12583
+      },
+      "sha256": "d87c1ec53f8048fbfa987424c8ce8450985aa74c6835b613131bfb9421e2c7ea",
+      "contrast": 7.756527271883211,
+      "state": "PASSOU"
+    },
+    {
+      "id": "sobreposto-noite-2",
+      "variant": "sobreposto",
+      "theme": "noite",
+      "n": 2,
+      "declared": {
+        "fg": "#eeeeee",
+        "bg": "#141414"
+      },
+      "fg": "#b9b9b9",
+      "bg": "#4e4e4e",
+      "anchors": {
+        "fg": 259,
+        "bg": 12583
+      },
+      "sha256": "c31cd6418f7b7e4813b9f92fb6177caf97d5e36ee1375f84489511ffd273c09e",
+      "contrast": 4.240982067604586,
+      "state": "FALHOU"
+    },
+    {
+      "id": "sobreposto-noite-3",
+      "variant": "sobreposto",
+      "theme": "noite",
+      "n": 3,
+      "declared": {
+        "fg": "#eeeeee",
+        "bg": "#141414"
+      },
+      "fg": "#aaaaaa",
+      "bg": "#5f5f5f",
+      "anchors": {
+        "fg": 259,
+        "bg": 12583
+      },
+      "sha256": "d4901bad4506cb3a97ae001939f7396dc0392ac3b8d3d6c7f4a3d733df92597e",
+      "contrast": 2.7486651400676543,
+      "state": "FALHOU"
+    },
+    {
+      "id": "sobreposto-noite-12",
+      "variant": "sobreposto",
+      "theme": "noite",
+      "n": 12,
+      "declared": {
+        "fg": "#eeeeee",
+        "bg": "#141414"
+      },
+      "fg": "#888888",
+      "bg": "#858585",
+      "anchors": {
+        "fg": 259,
+        "bg": 12583
+      },
+      "sha256": "58603abacf3a04a49eb215a89b699868bbc03b144088a5029c9c4f44c2917c19",
+      "contrast": 1.040944370798152,
+      "state": "FALHOU"
+    }
+  ],
+  "journeys": [
+    {
+      "variant": "limite",
+      "staticStarts": {
+        "largo": "PASSOU",
+        "compacto": "PASSOU"
+      },
+      "steps": [
+        {
+          "layout": "compacto",
+          "before": "adicionar",
+          "visibleFocus": true,
+          "expected": 2,
+          "after": 2,
+          "sha256": "8447c3031b2eab692be855ab34e81fd18918ba3d2177e10bfc4493427563af39",
+          "overflow": false
+        },
+        {
+          "layout": "largo",
+          "before": "adicionar",
+          "visibleFocus": true,
+          "expected": 3,
+          "after": 3,
+          "sha256": "d8413133829243901795449e59b71e83d6cedbffec30020abeb1c3d8086db7dd",
+          "overflow": false
+        }
+      ],
+      "state": "PASSOU"
+    },
+    {
+      "variant": "foco-perdido",
+      "staticStarts": {
+        "largo": "PASSOU",
+        "compacto": "PASSOU"
+      },
+      "steps": [
+        {
+          "layout": "compacto",
+          "before": "sem-acao",
+          "visibleFocus": false,
+          "expected": 2,
+          "after": 1,
+          "sha256": "53737747731138f70d361df14cd26c1c7c56113b1de18f9c4288e75c6d1a4f71",
+          "overflow": false
+        },
+        {
+          "layout": "largo",
+          "before": "sem-acao",
+          "visibleFocus": false,
+          "expected": 3,
+          "after": 1,
+          "sha256": "e8f899cd311def2fe403fe11e21e083c5f528e2406fe9169b19cbc77bb6d72b4",
+          "overflow": false
+        }
+      ],
+      "state": "FALHOU"
+    },
+    {
+      "variant": "limite-independente",
+      "before": "independente",
+      "independent": 2,
+      "added": 0,
+      "sha256": "b72348484e2fe4842a5c074c834d71925b3b6fb42373d1625da9c060ed950d2d",
+      "state": "PASSOU"
+    },
+    {
+      "variant": "foco-roubado-independente",
+      "before": "adicionar",
+      "independent": 1,
+      "added": 1,
+      "sha256": "5af7e97d8a691c1944c191ebda311d06b34b04ac0268fcdc95f6ddcc21fb91fd",
+      "state": "FALHOU"
+    }
+  ],
+  "external": [],
+  "pageErrors": []
+}
