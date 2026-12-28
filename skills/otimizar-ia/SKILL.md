@@ -33,5 +33,6 @@ description: Hill-climbing cientifico de IA local (1 variavel, controles interca
 ## Prova de pronto
 
 - Tabela com baseline, variavel alterada, controles intercalados, pico de memoria e resultado no gate de contexto longo.
+- Cobertura documental nao demonstra competencia. Ganho causal de metodo/modelo exige comparacao controlada em tarefas ineditas, mesmo criterio de aceite e avaliacao independente.
 - Qualquer ganho reportado sem execucao comparavel fica marcado como `NAO_MEDIDO`.
 - Receita destilada validada em ao menos um caso novo no modelo alvo.

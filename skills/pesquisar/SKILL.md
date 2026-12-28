@@ -28,7 +28,7 @@ description: Regua mecanica de pesquisa em 3 niveis (0/1/2), 4 canais complement
 1. **Canal 1 — Codigo e docs locais**: leia o codigo real, testes e contratos do proprio projeto.
 2. **Canal 2 — Documentacao primaria oficial**: especificacoes, RFCs, manuais oficiais e codigo-fonte upstream.
 3. **Canal 3 — Evidencia empirica e contraprovas**: issues abertas, changelogs, regressao conhecida ou experimento local reproduzivel.
-4. **Canal 4 — Perspectiva externa/independente**: busca ampla ou benchmark que desafie a hipotese inicial.
+4. **Canal 4 — Perspectiva externa/independente**: busca ampla ou benchmark que desafie a hipotese inicial. Redes e radar social servem para descoberta; confirme alegacoes na fonte primaria e nao confunda popularidade com prova.
 5. **Passagem cega**: antes de concluir, formule a pergunta neutra sem sua hipotese preferida (ou delegue a revisor sem o rascunho) para verificar se a conclusao se sustenta sem vies de confirmacao.
 6. **Regra de parada**: pare assim que os canais convergirem na pergunta central ou quando duas fontes primarias contraditorias forem isoladas e registradas. Nao colete links por volume.
 
