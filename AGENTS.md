@@ -30,6 +30,8 @@ O metodo e **opcional** e pode ser escolhido por tarefa:
 - Templates reutilizaveis: `templates/`
 - Integracao por cliente (Codex, Claude, OpenCode): `integracoes/`
 - Testes locais: `python -m unittest discover -s testes -v`
+- Conhecimento reutilizavel e pesquisa (sob demanda): `docs/pesquisas/README.md`.
+- PRs: use `.github/pull_request_template.md`; pesquise quando o risco exige, cite provas e revisao do SHA, sem merge automatico.
 
 ## Limite de escopo
 
