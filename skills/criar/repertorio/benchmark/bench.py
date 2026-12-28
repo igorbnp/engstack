@@ -254,17 +254,16 @@ def validate_review(packet,review,root):
         exact(result,["pair","dimensions"]);pid=result["pair"];ids.append(pid);require(pid in assigned,"par desconhecido")
         dims=result["dimensions"];exact(dims,DIMS)
         sides=assigned[pid]["sides"]
-        evidence={};interactions={};render_sizes=set()
+        evidence={};interactions={};render_sizes=set();render_digest={}
         for side,info in sides.items():
             for e in info["evidence"]:
                 require(isinstance(e["file"],str) and re.fullmatch(r"pair-[0-9]+-[AB]-[0-9]+\.(png|json)",e["file"]),"arquivo de prova fora do pacote")
                 p=root/e["file"];require(p.is_file() and not p.is_symlink() and p.stat().st_size<=8*1024*1024 and sha(p.read_bytes())==e["sha256"],"prova física ausente/alterada")
                 evidence[e["id"]]=(side,e["kind"])
                 if e["kind"]=="interaction":interactions[e["id"]]=interaction_receipt(p)
-                else:render_sizes.add(png_dimensions(p.read_bytes()))
+                else:
+                    render_sizes.add(png_dimensions(p.read_bytes()));render_digest[e["id"]]=e["sha256"]
         require(len(render_sizes)==1,"capturas de dimensões incompatíveis")
-        render_hashes={side:collections.Counter(e["sha256"] for e in info["evidence"] if e["kind"]=="render") for side,info in sides.items()}
-        identical=render_hashes["A"]==render_hashes["B"]
         for d,entry in dims.items():
             exact(entry,["choice","reason","evidence"])
             require(entry["choice"] in CHOICES and type(entry["evidence"]) is list,"veredito inválido")
@@ -274,7 +273,11 @@ def validate_review(packet,review,root):
                 require(all(e in evidence and evidence[e][1]==DIMS[d][0] for e in entry["evidence"]),"evidência ausente/errada")
                 require({evidence[e][0] for e in entry["evidence"]}=={"A","B"},"comparação sem evidência dos dois lados")
                 if DIMS[d][0]=="render":
-                    require(not identical or entry["choice"] not in ("A","B"),"capturas idênticas não sustentam preferência por um lado")
+                    # Examine only the bytes actually cited for this dimension.
+                    # Multiplicity is not a new view; an uncited image cannot
+                    # justify choosing a side whose cited pixels are identical.
+                    cited={side:{render_digest[i] for i in entry["evidence"] if evidence[i][0]==side} for side in "AB"}
+                    require(cited["A"]!=cited["B"] or entry["choice"] not in ("A","B"),"capturas idênticas não sustentam preferência por um lado")
                 if DIMS[d][0]=="interaction":
                     require(set(entry["evidence"])==set(interactions),"comparação deve contabilizar todas as tarefas declaradas")
                     require(all(r["state"]!="NAO_MEDIDO" for r in interactions.values()),"tarefas não comparáveis ou não medidas")

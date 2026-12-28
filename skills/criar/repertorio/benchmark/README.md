@@ -159,7 +159,7 @@ antes de descegar. Estudo real necessita custódia externa dos registros.
 
 ### Evidência
 
-16/16 testes stdlib. Duas páginas HTML renderizadas 1024x768 no Chromium,
+17/17 testes stdlib. Duas páginas HTML renderizadas 1024x768 no Chromium,
 listas em coluna lateral vs cartões em faixa, mesmo conteúdo JSON.
 Dois revisores têm lados opostos, respostas **simuladas**, form real em
 Chromium: imagens carregadas, campos, botão gerador e JSON válido,
@@ -167,7 +167,7 @@ nenhuma requisição externa observada pela página. Viewer screenshot
 inspecionado. Nenhum tempo de uso/do modelo medido. Inversão do mapa A/B
 com mesmos packet digests faria 2 votos sintéticos control virar candidate;
 agora reconstrução rejeita. Remover avaliador de packet, review e chave
-também falha. Não é proteção contra alteração coordenada de documentos. Também reprovam assinatura PNG sem pixels, truncamento, CRC inválido, dimensões diferentes do viewport declarado e tentativa de ocultar falha entre recibos. A validação PNG limita-se a 8 bits não entrelaçado (cinza/RGB/RGBA), largura e altura de 200–4096 pixels; o protocolo usa o viewport de saída em pixels a DPR 1. Não certifica a origem dos pixels. Cada estudo tem uma única coorte (humana, IA independente ou sintética), e não mistura votos. Recibo de geração deve corresponder à variante, contrato, modelo, esforço, ferramenta e contadores declarados; não pode ser o arquivo de conteúdo ou o recibo de outro braço. Capturas exatamente idênticas em bytes não sustentam preferência visual por um lado, mas podem terminar empatadas ou ambas inadequadas; equivalência visual de bytes diferentes continua sendo juízo, não inferência do parser. Um efeito deve considerar todos os recibos declarados, inclusive falha e não medido, sem seleção de tentativas favoráveis.
+também falha. Não é proteção contra alteração coordenada de documentos. Também reprovam assinatura PNG sem pixels, truncamento, CRC inválido, dimensões diferentes do viewport declarado e tentativa de ocultar falha entre recibos. A validação PNG limita-se a 8 bits não entrelaçado (cinza/RGB/RGBA), largura e altura de 200–4096 pixels; o protocolo usa o viewport de saída em pixels a DPR 1. Não certifica a origem dos pixels. Cada estudo tem uma única coorte (humana, IA independente ou sintética), e não mistura votos. Recibo de geração deve corresponder à variante, contrato, modelo, esforço, ferramenta e contadores declarados; não pode ser o arquivo de conteúdo ou o recibo de outro braço. Capturas citadas exatamente idênticas em bytes (ignorando duplicações) não sustentam preferência visual por um lado, ainda que existam arquivos adicionais não citados, mas podem terminar empatadas ou ambas inadequadas; equivalência visual de bytes diferentes continua sendo juízo, não inferência do parser. Um efeito deve considerar todos os recibos declarados, inclusive falha e não medido, sem seleção de tentativas favoráveis.
 
 Saída: MECHANISM_ONLY, dois revisores sintéticos, dois votos de **um único
 par**, eficácia NAO_MEDIDO, approval NOT_AUTOMATED. Não atribuir

@@ -143,6 +143,22 @@ class Protocol(unittest.TestCase):
         review["judgments"][0]["dimensions"]["hierarquia"]["choice"]="A"
         with self.assertRaisesRegex(ValueError,"idênticas"):bench.validate_review(packet,review,output/"r1")
 
+    def test_visual_preference_cannot_use_uncited_or_duplicate_render(self):
+        for kind in ("duplicate", "uncited"):
+            with self.subTest(kind=kind):
+                study=deepcopy(self.study);v,w=study["pairs"][0]["variants"]
+                alternate=deepcopy(w["evidence"][0]);w["evidence"]=deepcopy(v["evidence"])
+                extra=deepcopy(v["evidence"][0]) if kind=="duplicate" else alternate
+                extra["id"]="extra";w["evidence"].append(extra)
+                output=Path(self.temp.name)/kind;packets=bench.prepare(study,self.root,output,42)
+                packet=packets["r1"];review=pilot.sample_review(packet)
+                dim=review["judgments"][0]["dimensions"]["hierarquia"]
+                dim.update(choice="A",evidence=["A-1","B-1"],reason="só cita os mesmos pixels")
+                with self.assertRaisesRegex(ValueError,"idênticas"):bench.validate_review(packet,review,output/"r1")
+                if kind=="uncited":
+                    dim["evidence"]=[e["id"] for info in packet["pairs"][0]["sides"].values() for e in info["evidence"]]
+                    self.assertTrue(bench.validate_review(packet,review,output/"r1"))
+
     def test_forced_winner_and_quality_seal_are_not_fields(self):
         for field,val in (("winner","A"),("overall_score",10),("quality_seal","PASSOU")):
             r=deepcopy(self.review);r[field]=val

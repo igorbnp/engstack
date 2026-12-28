@@ -14,8 +14,9 @@ test_paired_receipt_cannot_claim_pass_over_failed_task (test_bench.Protocol.test
 test_png_signature_truncation_dimensions_and_crc (test_bench.Protocol.test_png_signature_truncation_dimensions_and_crc) ... ok
 test_receipt_cannot_hide_failed_attempt_and_cohorts_separate (test_bench.Protocol.test_receipt_cannot_hide_failed_attempt_and_cohorts_separate) ... ok
 test_tampered_physical_capture_detected (test_bench.Protocol.test_tampered_physical_capture_detected) ... ok
+test_visual_preference_cannot_use_uncited_or_duplicate_render (test_bench.Protocol.test_visual_preference_cannot_use_uncited_or_duplicate_render) ... ok
 
 ----------------------------------------------------------------------
-Ran 16 tests in 0.554s
+Ran 17 tests in 0.629s
 
 OK
