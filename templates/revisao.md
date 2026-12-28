@@ -10,18 +10,7 @@
 
 - Fases cobertas: superficie/fronteiras, logica/bordas, reproducao de achados, contraprovas negativas.
 - O que ficou **`NAO_MEDIDO`**: `<listar honestamente>`
-
-## Matriz de escopo (auditoria completa ou risco alto)
-
-- Contrato, revisao exata, ambiente/destino, fronteiras autorizadas e regra de parada: `<...>`
-- Inventario: `<metodo e componentes/fluxos/dados identificados; partes desconhecidas>`
-- Exclusoes justificadas: `<...>`
-
-| Item/risco | Efeito observavel esperado | Prova e revisao | Estado | Lacuna / dono |
-| --- | --- | --- | --- | --- |
-| <item> | <criterio> | <comando/evidencia> | PASSOU / FALHOU / NAO_MEDIDO | <...> |
-
-- Denominador identificado: `<N>`; PASSOU `<N>`, FALHOU `<N>`, NAO_MEDIDO `<N>`; inventario completo dentro do escopo? `<sim/nao; o que falta>`.
+- Auditoria material (opcional): universo/denominador, examinados, excluidos e risco residual. Para refatoracao, oraculo antes/depois e alteracoes funcionais separadas.
 
 ## Achados bloqueadores
 
@@ -40,16 +29,3 @@
 - Caso positivo: `PASSOU` | `FALHOU` | `NAO_MEDIDO`
 - Caso negativo: `PASSOU` | `FALHOU` | `NAO_MEDIDO`
 - Errata executavel (quando aplicavel): `PASSOU` | `FALHOU` | `NAO_MEDIDO`
-
-## Paridade de refatoracao (quando aplicavel)
-
-- Contrato observavel preservado (e mudanca funcional separada, se houver): `<...>`
-- Revisao anterior / candidata e mesmo oraculo/ambiente: `<...>`
-- Caso negativo demonstra deteccao de comportamento alterado: `<evidencia>`
-- O que nao foi medido: `<...>`
-
-## Discordancia e fechamento (se houver divergencia material)
-
-- Premissa, fato/evidencia e impacto: `<...>`
-- Alternativas, trade-offs e o que invalidaria o argumento: `<...>`
-- Decisao/autoridade (ou bloqueada), razao, risco residual e condicao de reabertura: `<...>`
