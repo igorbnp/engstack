@@ -1,0 +1,43 @@
+{
+  "fontes": [
+    {
+      "escopo": "ligado",
+      "fonte": "https://sqlite.org/foreignkeys.html#fk_enable",
+      "rejeita_orfao": true,
+      "versao": "3.53.1"
+    },
+    {
+      "escopo": "desligado",
+      "fonte": "https://sqlite.org/foreignkeys.html#fk_enable",
+      "rejeita_orfao": false,
+      "versao": "3.53.1"
+    }
+  ],
+  "guias": {
+    "antigo": {
+      "efeito_correto": false,
+      "referencia_abre": true,
+      "retorno": 2
+    },
+    "atual": {
+      "efeito_correto": true,
+      "referencia_abre": true,
+      "retorno": 0
+    }
+  },
+  "nao_medido": [
+    "leitura humana",
+    "outras versoes",
+    "inferencia semantica automatica"
+  ],
+  "perguntas": {
+    "conflito_injetado": "NAO_MEDIDO",
+    "desligado": "nao",
+    "ligado": "sim",
+    "sem_escopo": "NAO_MEDIDO",
+    "versao_nao_exercitada": "NAO_MEDIDO"
+  },
+  "python": "3.11.16",
+  "resultado": "PASSOU",
+  "sqlite": "3.53.1"
+}
