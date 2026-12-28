@@ -1,0 +1,64 @@
+{
+  "entrega": {
+    "dois_commits": {
+      "efeitos_sem_com_dedup": [
+        2,
+        1
+      ],
+      "entregas_recebidas": [
+        1,
+        1
+      ],
+      "pedido_caixa_apos_corte": [
+        1,
+        0
+      ],
+      "pedido_caixa_apos_retentativa": [
+        1,
+        1
+      ]
+    },
+    "transacao_unica": {
+      "efeitos_sem_com_dedup": [
+        2,
+        1
+      ],
+      "entregas_recebidas": [
+        1,
+        1
+      ],
+      "pedido_caixa_apos_corte": [
+        0,
+        0
+      ],
+      "pedido_caixa_apos_retentativa": [
+        1,
+        1
+      ]
+    }
+  },
+  "fronteira": {
+    "direta": {
+      "caminho_proibido": [
+        "regra",
+        "adaptador"
+      ],
+      "checagem_direta_aprova": false,
+      "saida": 12
+    },
+    "limpa": {
+      "caminho_proibido": [],
+      "checagem_direta_aprova": true,
+      "saida": 12
+    },
+    "transitiva": {
+      "caminho_proibido": [
+        "regra",
+        "auxiliar",
+        "adaptador"
+      ],
+      "checagem_direta_aprova": true,
+      "saida": 12
+    }
+  }
+}
