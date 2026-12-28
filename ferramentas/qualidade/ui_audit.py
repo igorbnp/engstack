@@ -2,9 +2,11 @@
 
 Verifica:
 - Inventário declarado, comparado com a lista de acionamentos informados por viewport
-- Contraste WCAG 2.1 calculado por luminância relativa real (>= 4.5:1 normal, >= 3.0:1 grande)
+- Contraste WCAG 2.2 calculado por luminância relativa (>= 4.5:1 normal, >= 3.0:1 texto grande)
 - Rejeição de clone cromático idêntico ou quase idêntico disfarçado de 2ª alternativa
 - Campo `not_proven` explícito (lista obrigatória).
+
+Valida os dados declarados, não certifica acessibilidade em uma UI renderizada.
 """
 from __future__ import annotations
 
@@ -39,13 +41,13 @@ def _canal_linear(c_255: int) -> float:
 
 
 def luminancia_relativa(color: str | tuple[int, int, int]) -> float:
-    """Calcula luminância relativa WCAG 2.1 (0.0 a 1.0)."""
+    """Calcula luminância relativa WCAG 2.2 (0.0 a 1.0)."""
     r, g, b = parse_hex_color(color) if isinstance(color, str) else color
     return 0.2126 * _canal_linear(r) + 0.7152 * _canal_linear(g) + 0.0722 * _canal_linear(b)
 
 
 def contraste_wcag(fg: str, bg: str) -> float:
-    """Calcula razão de contraste WCAG 2.1 entre foreground e background (1.0 a 21.0)."""
+    """Calcula razão de contraste WCAG 2.2 entre foreground e background (1.0 a 21.0)."""
     l1 = luminancia_relativa(fg)
     l2 = luminancia_relativa(bg)
     claro, escuro = (l1, l2) if l1 >= l2 else (l2, l1)
@@ -60,14 +62,19 @@ def distancia_cromatica(c1: str, c2: str) -> float:
     return dist / math.sqrt(3 * (255 ** 2))
 
 
+def _texto_grafico(texto: object) -> bool:
+    """Rótulos exigem ao menos letra, número, pontuação ou símbolo Unicode."""
+    return isinstance(texto, str) and any(unicodedata.category(c)[0] in "LNPS" for c in texto)
+
+
 def _chave(texto: object) -> str:
-    return " ".join(unicodedata.normalize("NFKC", texto).casefold().split()) if isinstance(texto, str) else ""
+    return " ".join(unicodedata.normalize("NFKC", texto).casefold().split()) if _texto_grafico(texto) else ""
 
 
 def _lista_ids(valor: object) -> bool:
-    """Rótulos não vazios; IDs de controles são literais e podem diferir por caixa."""
+    """Rótulos gráficos; IDs de controles são literais e podem diferir por caixa."""
     return (isinstance(valor, list)
-            and all(isinstance(x, str) and x.strip() and x == x.strip() for x in valor)
+            and all(_texto_grafico(x) and x == x.strip() for x in valor)
             and len(set(valor)) == len(valor))
 
 
@@ -98,7 +105,15 @@ def auditar_ui(
     contraste_grande_min: float = 3.0,
     clone_threshold: float = 0.05,
 ) -> dict[str, Any]:
-    """Valida relatório estruturado de auditoria de UI."""
+    """Valida relatório estruturado de auditoria de UI.
+
+    `texto_grande` é booleano (ausente = False); True pressupõe classificação
+    verificada na interface: em geral, ao menos 18 pt ou 14 pt em negrito
+    (WCAG 2.2, SC 1.4.3). Não representa controles/gráficos não textuais
+    (SC 1.4.11) nem infere tamanho, peso, transparência ou cor adjacente.
+    A razão numérica no relatório é preservada sem arredondamento; qualquer
+    formatação para apresentação é posterior ao veredito.
+    """
     achados: list[dict[str, Any]] = []
     try:
         safety.safe_json(relatorio, field="ui_audit", check_secrets=True)
@@ -127,7 +142,7 @@ def auditar_ui(
         achados.append({"tipo": "falta_not_proven", "detalhe": "campo obrigatório 'not_proven' (lista)"})
         not_proven: list[str] = []
     else:
-        not_proven = [x for x in relatorio["not_proven"] if isinstance(x, str) and x.strip()]
+        not_proven = [x for x in relatorio["not_proven"] if _texto_grafico(x)]
         if len(not_proven) != len(relatorio["not_proven"]):
             achados.append({"tipo": "not_proven_invalido", "detalhe": "itens de 'not_proven' devem ser strings não vazias"})
 
@@ -199,10 +214,18 @@ def auditar_ui(
                 achados.append({"tipo": "par_contraste_invalido", "detalhe": "entrada deve ser objeto"})
                 continue
             pid = str(par.get("id") or "sem-id")
-            grande = bool(par.get("texto_grande", False))
+            grande = par.get("texto_grande", False)
+            if not isinstance(grande, bool):
+                achados.append({
+                    "tipo": "texto_grande_invalido",
+                    "id": pid,
+                    "detalhe": "campo 'texto_grande' deve ser booleano",
+                })
+                continue
             minimo = contraste_grande_min if grande else contraste_min
             try:
-                razao = round(contraste_wcag(par["fg"], par["bg"]), 2)
+                # WCAG 2.2: compare a razão sem arredondar ao limiar.
+                razao = contraste_wcag(par["fg"], par["bg"])
             except (KeyError, ValueError) as exc:
                 achados.append({"tipo": "cor_invalida", "id": pid, "detalhe": str(exc)})
                 continue
@@ -217,7 +240,9 @@ def auditar_ui(
                     "detalhe": f"contraste {razao}:1 abaixo do mínimo {minimo}:1",
                 })
 
-    # 4. Detecção de clone cromático entre alternativas de paleta/tema
+    # 4. Alternativas são uma alegação independente de diversidade de PALETA.
+    # A mesma identidade visual em direções distintas pertence só a "direcoes".
+    # Se ambos os campos forem informados, nenhum anula a validação do outro.
     alternativas = relatorio.get("alternativas", [])
     if isinstance(alternativas, list) and len(alternativas) >= 2:
         for i in range(len(alternativas)):
@@ -245,7 +270,7 @@ def auditar_ui(
                         "detalhe": f"'{id_a}' e '{id_b}' têm paletas quase idênticas nas cores comparadas (distância máx {max(dists):.4f} < {clone_threshold})",
                     })
 
-    # "alternativas" compara PALETAS legadas; "direcoes" compara composição/ação.
+    # Composições e ações não são inferidas das cores; valide a decisão declarada.
     # Duas direções podem e frequentemente devem compartilhar as mesmas cores.
     if "direcoes" in relatorio:
         achados.extend(_checar_direcoes(relatorio["direcoes"]))

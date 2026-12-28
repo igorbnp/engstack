@@ -12,7 +12,9 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from .ficha_tarefa import FichaTarefa, carregar_ficha_tarefa, salvar_ficha_tarefa
+from .ficha_tarefa import (
+    FichaTarefa, carregar_ficha_tarefa, registrar_efeito_ficha_tarefa, salvar_ficha_tarefa,
+)
 from .modelo import (
     ESCOPOS,
     TIPOS,
@@ -299,11 +301,10 @@ def cli_memoria(argv: list[str] | None = None) -> int:
                 _imprimir(ft.para_dict(), args.json)
                 return 0
             if args.tarefa_cmd == "efeito":
-                ft = carregar_ficha_tarefa(args.arquivo)
-                novo, reg = ft.registrar_efeito(args.chave, args.descricao, resultado=args.resultado)
-                if novo:
-                    salvar_ficha_tarefa(args.arquivo, ft)
-                _imprimir({"novo": novo, "registro": reg, "revisao": ft.revisao}, args.json)
+                novo, reg, revisao = registrar_efeito_ficha_tarefa(
+                    args.arquivo, args.chave, args.descricao, resultado=args.resultado,
+                )
+                _imprimir({"novo": novo, "registro": reg, "revisao": revisao}, args.json)
                 return 0
             if args.tarefa_cmd == "ler":
                 ft = carregar_ficha_tarefa(args.arquivo)

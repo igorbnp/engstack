@@ -70,3 +70,42 @@ class DirecoesTest(unittest.TestCase):
             with self.subTest(val=val):
                 r=relatorio();r["viewports"][0]["estados"]=val
                 self.assertEqual(auditar_ui(r)["veredito"],"RECUSADO")
+
+    def test_campos_de_paleta_e_direcao_sao_alegacoes_independentes(self):
+        r = relatorio()
+        r["direcoes"] = [direcao("A", "Fila", "Abrir", "#f30"),
+                          direcao("B", "Sessão", "Focar", "#f30")]
+        self.assertEqual(auditar_ui(r)["veredito"], "APROVADO")
+        # Repetir os conceitos em "alternativas" afirma também que as paletas
+        # são diferentes. Direções distintas não anulam o contrato cromático.
+        r["alternativas"] = r["direcoes"]
+        self.assertEqual([a["tipo"] for a in auditar_ui(r)["achados"]], ["clone_cromatico"])
+        r["alternativas"] = [{"id": "Tema A", "paleta": {"cor": "#000"}},
+                               {"id": "Tema B", "paleta": {"cor": "#fff"}}]
+        self.assertEqual(auditar_ui(r)["veredito"], "APROVADO")
+        r["direcoes"][1].update(composicao="Fila", acao_principal="Abrir")
+        self.assertEqual([a["tipo"] for a in auditar_ui(r)["achados"]], ["direcao_repetida"])
+
+    def test_rotulos_invisiveis_nao_contam_e_rotulos_unicode_legitimos_passam(self):
+        for invisivel in ("\u200b", "\u2060", "\u034f"):
+            with self.subTest(invisivel=ascii(invisivel)):
+                r = relatorio()
+                r["viewports"][0]["nome"] = invisivel
+                self.assertEqual(auditar_ui(r)["veredito"], "RECUSADO")
+                r = relatorio()
+                r["viewports"][0].update(controles_declarados=[invisivel], controles_acionados=[invisivel])
+                self.assertEqual(auditar_ui(r)["veredito"], "RECUSADO")
+                r = relatorio()
+                r["viewports"][0]["estados"] = [invisivel]
+                self.assertEqual(auditar_ui(r)["veredito"], "RECUSADO")
+                r = relatorio()
+                r["not_proven"] = [invisivel]
+                self.assertEqual(auditar_ui(r)["veredito"], "RECUSADO")
+                r = relatorio()
+                r["direcoes"] = [direcao("A", invisivel, "Abrir", "#f30"),
+                                  direcao("B", "Sessão", "Focar", "#f30")]
+                self.assertEqual(auditar_ui(r)["veredito"], "RECUSADO")
+        r = relatorio()
+        r["viewports"][0].update(nome="Δ", controles_declarados=["ação", "Ação", "✓"],
+                                 controles_acionados=["ação", "Ação", "✓"])
+        self.assertEqual(auditar_ui(r)["veredito"], "APROVADO")
