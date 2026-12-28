@@ -35,3 +35,11 @@ description: Hill-climbing cientifico de IA local (1 variavel, controles interca
 - Tabela com baseline, variavel alterada, controles intercalados, pico de memoria e resultado no gate de contexto longo.
 - Qualquer ganho reportado sem execucao comparavel fica marcado como `NAO_MEDIDO`.
 - Receita destilada validada em ao menos um caso novo no modelo alvo.
+
+## Qualificar método e skills (além de otimizar inferência)
+
+Para afirmar melhoria de comportamento do agente, siga a
+[qualificação prática](../../docs/qualificacao.md): tarefas desconhecidas pareadas,
+mesmo modelo/orçamento, avaliações cegas, resultados funcionais mais limites. Não
+confunda uma sessão boa ou cobertura documental com eficácia. Não examine dados
+privados nem divulgue traces brutos como parte da comparação.
