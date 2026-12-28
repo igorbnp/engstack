@@ -1,0 +1,40 @@
+{
+  "build": {
+    "combinacoes": 4,
+    "hash_normalizado": "7279689b54c4b535c2b6dbdf99efe8139f9bb651d0112fc8539d8308e64b6fe6",
+    "hashes_convencionais": 4,
+    "hashes_normalizados": 1,
+    "mudanca_conteudo_detectada": true
+  },
+  "consumidor": {
+    "bom": {
+      "bytes_preservados": true,
+      "efeito_correto": true,
+      "rc": 0,
+      "resultado": "13",
+      "zip_integro": true
+    },
+    "recurso_obsoleto": {
+      "bytes_preservados": true,
+      "efeito_correto": false,
+      "rc": 0,
+      "resultado": "12",
+      "zip_integro": true
+    },
+    "sem_recurso": {
+      "bytes_preservados": true,
+      "efeito_correto": false,
+      "rc": 6,
+      "resultado": "",
+      "zip_integro": true
+    }
+  },
+  "retry": {
+    "intencao_divergente_rejeitada": true,
+    "outra_ordem": 10,
+    "primeira": 7,
+    "resposta_de_replay": 7,
+    "sem_protecao_total_de_uma_ordem": 14,
+    "total_final": 10
+  }
+}
