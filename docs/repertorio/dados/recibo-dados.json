@@ -106,12 +106,49 @@
       "ids_valores_certos": true,
       "integridade": "ok",
       "linhas_no_restauro": 2,
+      "pares_no_restauro": [
+        [
+          1,
+          "alfa"
+        ],
+        [
+          2,
+          "beta"
+        ]
+      ],
+      "testemunha_exata": "PASSOU",
       "uso_pos_restauro": "PASSOU"
+    },
+    "negativos_da_testemunha": {
+      "controle_valor_errado": {
+        "contraprova": "PASSOU",
+        "integridade": "ok",
+        "pares_no_restauro": [
+          [
+            1,
+            "delta"
+          ]
+        ],
+        "testemunha_exata": "FALHOU"
+      },
+      "controle_vazio": {
+        "contraprova": "PASSOU",
+        "integridade": "ok",
+        "pares_no_restauro": [],
+        "testemunha_exata": "FALHOU"
+      }
     },
     "so_principal": {
       "ids_valores_certos": false,
       "integridade": "ok",
       "linhas_no_restauro": 1,
+      "pares_no_restauro": [
+        [
+          1,
+          "alfa"
+        ]
+      ],
+      "testemunha_exata": "PASSOU",
       "uso_pos_restauro": "NAO_MEDIDO"
     }
   },

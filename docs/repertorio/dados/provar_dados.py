@@ -72,6 +72,55 @@ def revisoes(pasta):
     return resultado
 
 
+def conferir_restauro(categoria, copia, recuperada):
+    # Cada braço tem sua própria testemunha EXATA, não basta que o controle
+    # seja diferente do caso bom. Um controle que perde também alfa é inválido.
+    esperado = {"so_principal": [(1, "alfa")],
+                "api_backup": [(1, "alfa"), (2, "beta")]}[categoria]
+    exigir(not recuperada.exists(), "destino não é novo")
+    shutil.copyfile(copia, recuperada)  # Cópia já fechada.
+    with closing(sqlite3.connect(recuperada, isolation_level=None)) as r:
+        integridade = r.execute("PRAGMA integrity_check").fetchone()[0]
+        exigir(integridade == "ok", "integridade estrutural divergente")
+        itens = r.execute("SELECT id,nome FROM obra ORDER BY id").fetchall()
+        exigir(itens == esperado, "pares no restauro divergentes da testemunha exata")
+        if categoria == "api_backup":
+            r.execute("INSERT INTO obra VALUES(3,'gama')")
+    with closing(sqlite3.connect(recuperada)) as leitor:
+        escrita_persistiu = leitor.execute("SELECT nome FROM obra WHERE id=3").fetchone() == ("gama",)
+    exigir(escrita_persistiu == (categoria == "api_backup"), "uso pós-restauro divergente")
+    return {"integridade": integridade,
+            "linhas_no_restauro": len(itens), "pares_no_restauro": itens,
+            "ids_valores_certos": categoria == "api_backup",
+            "testemunha_exata": "PASSOU",
+            "uso_pos_restauro": "PASSOU" if escrita_persistiu else "NAO_MEDIDO"}
+
+
+def controles_negativos_restauro(pasta):
+    res = {}
+    # Duas cópias estruturalmente válidas que NÃO representam o checkpoint
+    # esperado. A primeira perdeu alfa; a segunda manteve a contagem mas não alfa.
+    # Submetê-las à mesmíssima verificação que aprova o controle em E3.
+    for nome, pares in (("controle_vazio", []), ("controle_valor_errado", [(1, "delta")])):
+        copia = pasta / (nome + ".sqlite")
+        with closing(sqlite3.connect(copia, isolation_level=None)) as defeituosa:
+            defeituosa.execute("CREATE TABLE obra(id INTEGER PRIMARY KEY, nome TEXT NOT NULL)")
+            defeituosa.executemany("INSERT INTO obra VALUES(?,?)", pares)
+            integridade = defeituosa.execute("PRAGMA integrity_check").fetchone()[0]
+            observados = defeituosa.execute("SELECT id,nome FROM obra ORDER BY id").fetchall()
+        exigir(integridade == "ok" and observados == pares, "fixture negativa incorreta")
+        try:
+            conferir_restauro("so_principal", copia, pasta / ("restauro-" + nome + ".sqlite"))
+        except RuntimeError as erro:
+            exigir(str(erro) == "pares no restauro divergentes da testemunha exata",
+                   "rejeição ocorreu por razão diferente do conteúdo")
+        else:
+            raise RuntimeError("controle negativo aceito: " + nome)
+        res[nome] = {"integridade": integridade, "pares_no_restauro": observados,
+                     "testemunha_exata": "FALHOU", "contraprova": "PASSOU"}
+    return res
+
+
 def restauracao(pasta):
     base, ing, boa = [pasta / (x + ".sqlite") for x in ("base", "principal", "backup")]
     with closing(sqlite3.connect(base, isolation_level=None)) as viva:
@@ -82,26 +131,14 @@ def restauracao(pasta):
         exigir(viva.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone() == (0, 0, 0), "checkpoint inicial")
         viva.execute("INSERT INTO obra VALUES(2, 'beta')")
         exigir(Path(str(base) + "-wal").stat().st_size > 32, "fixture não mantém commit no WAL")
+        exigir(viva.execute("SELECT id,nome FROM obra ORDER BY id").fetchall() ==
+               [(1, "alfa"), (2, "beta")], "origem não contém ambos os commits")
         shutil.copyfile(base, ing)  # Contraprova deliberada, somente na fixture.
         with closing(sqlite3.connect(boa)) as dest:
             viva.backup(dest)
-    res = {}
-    for categoria, copia in (("so_principal", ing), ("api_backup", boa)):
-        recuperada = pasta / ("restauro-" + categoria + ".sqlite")
-        exigir(not recuperada.exists(), "destino não é novo")
-        shutil.copyfile(copia, recuperada)  # As duas cópias já estão fechadas.
-        with closing(sqlite3.connect(recuperada, isolation_level=None)) as r:
-            integridade = r.execute("PRAGMA integrity_check").fetchone()[0]
-            itens = r.execute("SELECT id,nome FROM obra ORDER BY id").fetchall()
-            consistente = itens == [(1, "alfa"), (2, "beta")]
-            if consistente:
-                r.execute("INSERT INTO obra VALUES(3,'gama')")
-        with closing(sqlite3.connect(recuperada)) as leitor:
-            escrita_persistiu = leitor.execute("SELECT nome FROM obra WHERE id=3").fetchone() == ("gama",)
-        res[categoria] = {"integridade": integridade, "linhas_no_restauro": len(itens),
-                          "ids_valores_certos": consistente, "uso_pos_restauro": "PASSOU" if escrita_persistiu else "NAO_MEDIDO"}
-        exigir(integridade == "ok" and consistente == (categoria == "api_backup")
-               and escrita_persistiu == consistente, "testemunha de restauro divergente")
+    res = {categoria: conferir_restauro(categoria, copia, pasta / ("restauro-" + categoria + ".sqlite"))
+           for categoria, copia in (("so_principal", ing), ("api_backup", boa))}
+    res["negativos_da_testemunha"] = controles_negativos_restauro(pasta)
     return res
 
 
