@@ -8,14 +8,23 @@
 
 Qual problema real precisa ser decidido e quais restricoes existem (offline, dados, compatibilidade, prazo, hardware)?
 
+- **Requisitos/atributos que motivam esta escolha**: `<R-01, Q-01; origem, meta e restricoes>`
+- **Fronteira / estado**: `<componentes, interfaces, autoridade sobre dados, invariante e risco>`
+
 ## Decisao
 
 Qual opcao foi escolhida em termos objetivos e verificaveis?
 
-## Alternativas descartadas
+## Alternativas consideradas
 
-1. **<Opcao A>** — motivo objetivo pelo qual foi descartada.
-2. **<Opcao B>** — motivo objetivo pelo qual foi descartada.
+Compare alternativas realmente distintas, incluindo manter o estado atual ou a
+solucao mais simples quando fizer sentido. Separe restricoes eliminatorias,
+consequencias e incertezas; cite as provas/fontes que mudaram a decisao.
+Custo no horizonte real: construir, manter, operar, reverter, aprender e falhar
+(medido ou estimado com premissas; NAO_MEDIDO quando desconhecido).
+
+1. **<Opcao A>** — tradeoff e motivo objetivo para escolher ou descartar.
+2. **<Opcao B>** — tradeoff e motivo objetivo para escolher ou descartar.
 
 ## Consequencias
 
@@ -26,3 +35,4 @@ Qual opcao foi escolhida em termos objetivos e verificaveis?
 ## O que invalidaria esta decisao
 
 - `<evidencia objetiva que obriga reabrir esta ADR>`
+- **Fatias e provas vinculadas**: `<T-01 / prova e resultado observavel; estado atual>`

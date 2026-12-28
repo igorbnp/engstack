@@ -12,6 +12,16 @@ Descreva o estado final verificavel (1 a 3 frases objetivas).
 
 - `<ex.: comando X passa a retornar Y em caso valido e codigo 2 em caso invalido>`
 
+Para cada requisito material acordado, identifique origem/ID e alvo observavel.
+Para atributo de qualidade relevante, descreva cenario (fonte, estimulo,
+ambiente, artefato, resposta, medida). Registre exclusoes e decisoes abertas.
+
+| Requisito / origem | Resultado / medida | ADR ou desenho/fatia | Prova positiva / contraprova critica | Evidencia / estado |
+| --- | --- | --- | --- | --- |
+| <R-01 / origem> | <alvo observavel> | <T-01, ADR se material> | <casos reais> | NAO_MEDIDO |
+
+Use somente linhas necessarias; nao declare cumprimento por preencher a tabela.
+
 ## 2. Autoridade
 
 - **Pode decidir sozinho**: `<ex.: estrutura interna dentro da pasta X, criacao de testes locais>`
