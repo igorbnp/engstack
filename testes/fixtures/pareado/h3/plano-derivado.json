@@ -1,0 +1,69 @@
+{
+  "versao": 1,
+  "tarefa": "H3-registro-derivado-do-contrato-congelado",
+  "condicoes": {
+    "brief_sha256": "84a185e02834dd1ea344be5c3306b9e3ed0bef7a25d213826824495e2ebf4f2b",
+    "fixture_pin": "7cd7b9405b759d6bbc730ade90c5efe5846576a8",
+    "oraculo_sha256": "7f64c8722f2592f5acc695c2e795b4b627810242ea5745903f8d6fcdfcf0f445",
+    "smoke_sha256": "9b66704f416640ee4abe2a503ae84d5ae066a1266cce15ba5610803ad36f2085",
+    "handoff_sha256": "84a185e02834dd1ea344be5c3306b9e3ed0bef7a25d213826824495e2ebf4f2b",
+    "modelo": "mesmo modelo nativo (versão exata a confirmar)",
+    "esforco": "ultra",
+    "ambiente": "mesmo ambiente cloud de laboratório",
+    "ferramentas_sha256": "84a185e02834dd1ea344be5c3306b9e3ed0bef7a25d213826824495e2ebf4f2b",
+    "orcamento_ms": 300000,
+    "relogio": "UTC-parede-segundos-relatados"
+  },
+  "metodos": {
+    "A": "casa:d0a1a587c5beda84fea5d2396b769cf32b9bc9c5",
+    "B": "controle sem método"
+  },
+  "pares": [
+    {
+      "id": "H3",
+      "ordem": "AB"
+    }
+  ],
+  "casos": [
+    {
+      "id": "tie priorities and minutes",
+      "critico": true
+    },
+    {
+      "id": "skip done and oversized",
+      "critico": true
+    },
+    {
+      "id": "greedy not knapsack",
+      "critico": true
+    },
+    {
+      "id": "empty and zero",
+      "critico": false
+    },
+    {
+      "id": "exact validation budget",
+      "critico": false
+    },
+    {
+      "id": "invalid tasks",
+      "critico": false
+    },
+    {
+      "id": "frozen input",
+      "critico": true
+    },
+    {
+      "id": "CLI valid and untouched",
+      "critico": true
+    },
+    {
+      "id": "CLI errors and untouched",
+      "critico": true
+    },
+    {
+      "id": "CLI no argument",
+      "critico": false
+    }
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "outcomes": {
+    "variant-1": {
+      "passed": 10,
+      "total": 10,
+      "details": [
+        {
+          "name": "tie priorities and minutes",
+          "ok": true
+        },
+        {
+          "name": "skip done and oversized",
+          "ok": true
+        },
+        {
+          "name": "greedy not knapsack",
+          "ok": true
+        },
+        {
+          "name": "empty and zero",
+          "ok": true
+        },
+        {
+          "name": "exact validation budget",
+          "ok": true
+        },
+        {
+          "name": "invalid tasks",
+          "ok": true
+        },
+        {
+          "name": "frozen input",
+          "ok": true
+        },
+        {
+          "name": "CLI valid and untouched",
+          "ok": true
+        },
+        {
+          "name": "CLI errors and untouched",
+          "ok": true
+        },
+        {
+          "name": "CLI no argument",
+          "ok": true
+        }
+      ]
+    },
+    "variant-2": {
+      "passed": 10,
+      "total": 10,
+      "details": [
+        {
+          "name": "tie priorities and minutes",
+          "ok": true
+        },
+        {
+          "name": "skip done and oversized",
+          "ok": true
+        },
+        {
+          "name": "greedy not knapsack",
+          "ok": true
+        },
+        {
+          "name": "empty and zero",
+          "ok": true
+        },
+        {
+          "name": "exact validation budget",
+          "ok": true
+        },
+        {
+          "name": "invalid tasks",
+          "ok": true
+        },
+        {
+          "name": "frozen input",
+          "ok": true
+        },
+        {
+          "name": "CLI valid and untouched",
+          "ok": true
+        },
+        {
+          "name": "CLI errors and untouched",
+          "ok": true
+        },
+        {
+          "name": "CLI no argument",
+          "ok": true
+        }
+      ]
+    }
+  },
+  "reveal": [
+    "arm-B",
+    "arm-A"
+  ]
+}

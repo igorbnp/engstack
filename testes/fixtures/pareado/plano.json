@@ -1,0 +1,37 @@
+{
+  "versao": 1,
+  "tarefa": "EXEMPLO-SINTETICO",
+  "condicoes": {
+    "brief_sha256": "29a8825bd242f14386ee528d76e0e8f1e38f3c8c4047d7b2d6df7493368a17d0",
+    "fixture_pin": "f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+    "oraculo_sha256": "6b6d26f44f314a5762a810efec909039b3d7c11abbd1dc66acdc74a98ac3601f",
+    "smoke_sha256": "04d588cb41b8022d1233924f0fe8280d9e2bb92cdc81658eb102ef9c42fc9452",
+    "handoff_sha256": "249215fed826e1cff9368c2c7490760a16f7bd49f875d39a9f23eaf1505d076d",
+    "modelo": "modelo de exemplo",
+    "esforco": "orcamento igual",
+    "ambiente": "ambiente sintético",
+    "ferramentas_sha256": "068b480e20b37bc2ea802a19b35b0100720e53636659109b3cc366e5fae81ac6",
+    "orcamento_ms": 300000,
+    "relogio": "duracao-monotonica-ms"
+  },
+  "metodos": {
+    "A": "controle",
+    "B": "candidata:93152b895e31f1a19f162f06d8308248ee3bf2e8db9fdd3f7ccd213da80c7dc0"
+  },
+  "pares": [
+    {
+      "id": "p1",
+      "ordem": "SIMULTANEA"
+    }
+  ],
+  "casos": [
+    {
+      "id": "retornar",
+      "critico": true
+    },
+    {
+      "id": "ordenar",
+      "critico": false
+    }
+  ]
+}

@@ -8,6 +8,7 @@ description: Hill-climbing cientifico de IA local (1 variavel, controles interca
 ## Quando usar
 
 - Ajuste de modelos locais, quantizacao, parametros de inferencia, prompts ou destilacao de fluxos bem-sucedidos para modelo menor/local.
+- Decidir se uma mudanca de metodo ou skill melhora resultados: [ensaio pareado opcional](referencias/avaliacao-pareada.md), sem novo gate para tarefas comuns.
 
 ## Quando NAO usar
 

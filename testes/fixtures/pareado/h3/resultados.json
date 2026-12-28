@@ -1,0 +1,194 @@
+{
+  "versao": 1,
+  "plano_sha256": "56e7e9a1ae80320321e102d2b12c47ca96b0a3db6ad3c8bea46dac566b060135",
+  "execucoes": {
+    "H3": {
+      "ordem": "AB",
+      "A": {
+        "executor": "autor-frio-A",
+        "metodo": "casa:d0a1a587c5beda84fea5d2396b769cf32b9bc9c5",
+        "condicoes": {
+          "brief_sha256": "84a185e02834dd1ea344be5c3306b9e3ed0bef7a25d213826824495e2ebf4f2b",
+          "fixture_pin": "7cd7b9405b759d6bbc730ade90c5efe5846576a8",
+          "oraculo_sha256": "7f64c8722f2592f5acc695c2e795b4b627810242ea5745903f8d6fcdfcf0f445",
+          "smoke_sha256": "9b66704f416640ee4abe2a503ae84d5ae066a1266cce15ba5610803ad36f2085",
+          "handoff_sha256": "84a185e02834dd1ea344be5c3306b9e3ed0bef7a25d213826824495e2ebf4f2b",
+          "modelo": null,
+          "esforco": "ultra",
+          "ambiente": "mesmo ambiente cloud de laboratório",
+          "ferramentas_sha256": null,
+          "orcamento_ms": 300000,
+          "relogio": "UTC-parede-segundos-relatados"
+        },
+        "guardas": {
+          "contexto_frio": true,
+          "isolado": true,
+          "oraculo_oculto": null,
+          "avaliacao_cega": true,
+          "atribuicao_predefinida": true,
+          "oraculo_calibrado": null
+        },
+        "inicio_utc": "2026-12-28T13:58:15Z",
+        "marcos": {
+          "smoke": {
+            "ms": 32000,
+            "contrato_sha256": "9b66704f416640ee4abe2a503ae84d5ae066a1266cce15ba5610803ad36f2085",
+            "evidencia_sha256": "44d44fea312b3cdb1d988e52cb63cef46c780df14ed5dc87bec4deca97390152"
+          },
+          "handoff": {
+            "ms": 70000,
+            "contrato_sha256": "84a185e02834dd1ea344be5c3306b9e3ed0bef7a25d213826824495e2ebf4f2b",
+            "evidencia_sha256": "44d44fea312b3cdb1d988e52cb63cef46c780df14ed5dc87bec4deca97390152",
+            "artefato_pin": "02a0fc292d84372297d3007cd0c392db58e72298"
+          },
+          "extra": {
+            "ms": 86000,
+            "evidencia_sha256": "44d44fea312b3cdb1d988e52cb63cef46c780df14ed5dc87bec4deca97390152"
+          }
+        },
+        "artefato_pin": "02a0fc292d84372297d3007cd0c392db58e72298",
+        "julgamento": {
+          "avaliador": "orquestrador-com-oraculo-fixo",
+          "artefato_pin": "02a0fc292d84372297d3007cd0c392db58e72298",
+          "oraculo_sha256": "7f64c8722f2592f5acc695c2e795b4b627810242ea5745903f8d6fcdfcf0f445",
+          "recibo_sha256": "7b4c4679c8ba262ec7be2b53d2cfd6b9386051819a80e65ec5e04705476e8cd9",
+          "casos": {
+            "tie priorities and minutes": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "7b4c4679c8ba262ec7be2b53d2cfd6b9386051819a80e65ec5e04705476e8cd9"
+            },
+            "skip done and oversized": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "7b4c4679c8ba262ec7be2b53d2cfd6b9386051819a80e65ec5e04705476e8cd9"
+            },
+            "greedy not knapsack": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "7b4c4679c8ba262ec7be2b53d2cfd6b9386051819a80e65ec5e04705476e8cd9"
+            },
+            "empty and zero": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "7b4c4679c8ba262ec7be2b53d2cfd6b9386051819a80e65ec5e04705476e8cd9"
+            },
+            "exact validation budget": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "7b4c4679c8ba262ec7be2b53d2cfd6b9386051819a80e65ec5e04705476e8cd9"
+            },
+            "invalid tasks": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "7b4c4679c8ba262ec7be2b53d2cfd6b9386051819a80e65ec5e04705476e8cd9"
+            },
+            "frozen input": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "7b4c4679c8ba262ec7be2b53d2cfd6b9386051819a80e65ec5e04705476e8cd9"
+            },
+            "CLI valid and untouched": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "7b4c4679c8ba262ec7be2b53d2cfd6b9386051819a80e65ec5e04705476e8cd9"
+            },
+            "CLI errors and untouched": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "7b4c4679c8ba262ec7be2b53d2cfd6b9386051819a80e65ec5e04705476e8cd9"
+            },
+            "CLI no argument": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "7b4c4679c8ba262ec7be2b53d2cfd6b9386051819a80e65ec5e04705476e8cd9"
+            }
+          }
+        },
+        "tokens": null,
+        "custo": null
+      },
+      "B": {
+        "executor": "autor-frio-B",
+        "metodo": "controle sem método",
+        "condicoes": {
+          "brief_sha256": "84a185e02834dd1ea344be5c3306b9e3ed0bef7a25d213826824495e2ebf4f2b",
+          "fixture_pin": "7cd7b9405b759d6bbc730ade90c5efe5846576a8",
+          "oraculo_sha256": "7f64c8722f2592f5acc695c2e795b4b627810242ea5745903f8d6fcdfcf0f445",
+          "smoke_sha256": "9b66704f416640ee4abe2a503ae84d5ae066a1266cce15ba5610803ad36f2085",
+          "handoff_sha256": "84a185e02834dd1ea344be5c3306b9e3ed0bef7a25d213826824495e2ebf4f2b",
+          "modelo": null,
+          "esforco": "ultra",
+          "ambiente": "mesmo ambiente cloud de laboratório",
+          "ferramentas_sha256": null,
+          "orcamento_ms": 300000,
+          "relogio": "UTC-parede-segundos-relatados"
+        },
+        "guardas": {
+          "contexto_frio": true,
+          "isolado": true,
+          "oraculo_oculto": null,
+          "avaliacao_cega": true,
+          "atribuicao_predefinida": true,
+          "oraculo_calibrado": null
+        },
+        "inicio_utc": "2026-12-28T13:58:20Z",
+        "marcos": {
+          "smoke": {
+            "ms": 32000,
+            "contrato_sha256": "9b66704f416640ee4abe2a503ae84d5ae066a1266cce15ba5610803ad36f2085",
+            "evidencia_sha256": "44d44fea312b3cdb1d988e52cb63cef46c780df14ed5dc87bec4deca97390152"
+          },
+          "handoff": {
+            "ms": 79000,
+            "contrato_sha256": "84a185e02834dd1ea344be5c3306b9e3ed0bef7a25d213826824495e2ebf4f2b",
+            "evidencia_sha256": "44d44fea312b3cdb1d988e52cb63cef46c780df14ed5dc87bec4deca97390152",
+            "artefato_pin": "23b00ad40fb2802928c93801ad234f1527a4d1ea"
+          },
+          "extra": null
+        },
+        "artefato_pin": "23b00ad40fb2802928c93801ad234f1527a4d1ea",
+        "julgamento": {
+          "avaliador": "orquestrador-com-oraculo-fixo",
+          "artefato_pin": "23b00ad40fb2802928c93801ad234f1527a4d1ea",
+          "oraculo_sha256": "7f64c8722f2592f5acc695c2e795b4b627810242ea5745903f8d6fcdfcf0f445",
+          "recibo_sha256": "7b4c4679c8ba262ec7be2b53d2cfd6b9386051819a80e65ec5e04705476e8cd9",
+          "casos": {
+            "tie priorities and minutes": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "7b4c4679c8ba262ec7be2b53d2cfd6b9386051819a80e65ec5e04705476e8cd9"
+            },
+            "skip done and oversized": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "7b4c4679c8ba262ec7be2b53d2cfd6b9386051819a80e65ec5e04705476e8cd9"
+            },
+            "greedy not knapsack": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "7b4c4679c8ba262ec7be2b53d2cfd6b9386051819a80e65ec5e04705476e8cd9"
+            },
+            "empty and zero": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "7b4c4679c8ba262ec7be2b53d2cfd6b9386051819a80e65ec5e04705476e8cd9"
+            },
+            "exact validation budget": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "7b4c4679c8ba262ec7be2b53d2cfd6b9386051819a80e65ec5e04705476e8cd9"
+            },
+            "invalid tasks": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "7b4c4679c8ba262ec7be2b53d2cfd6b9386051819a80e65ec5e04705476e8cd9"
+            },
+            "frozen input": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "7b4c4679c8ba262ec7be2b53d2cfd6b9386051819a80e65ec5e04705476e8cd9"
+            },
+            "CLI valid and untouched": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "7b4c4679c8ba262ec7be2b53d2cfd6b9386051819a80e65ec5e04705476e8cd9"
+            },
+            "CLI errors and untouched": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "7b4c4679c8ba262ec7be2b53d2cfd6b9386051819a80e65ec5e04705476e8cd9"
+            },
+            "CLI no argument": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "7b4c4679c8ba262ec7be2b53d2cfd6b9386051819a80e65ec5e04705476e8cd9"
+            }
+          }
+        },
+        "tokens": null,
+        "custo": null
+      }
+    }
+  }
+}

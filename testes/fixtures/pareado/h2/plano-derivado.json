@@ -1,0 +1,77 @@
+{
+  "versao": 1,
+  "tarefa": "H2-registro-derivado-do-contrato-congelado",
+  "condicoes": {
+    "brief_sha256": "9c00a6b110a86d6035360c53c0f6f544e8104148634864f23b241ef414186987",
+    "fixture_pin": "098e54adf416999ef7a834f9a44f30b5977daa4a",
+    "oraculo_sha256": "7e8df409146307fde3f8081e1f84d55af817670ee53a3ca6bd3c1bee7dd46eab",
+    "smoke_sha256": "6888dd9e7053252e3b0272eb1abd6b75a4b68b9782ca4c33740dd240b0eddee6",
+    "handoff_sha256": "9c00a6b110a86d6035360c53c0f6f544e8104148634864f23b241ef414186987",
+    "modelo": "mesmo modelo nativo (versão exata a confirmar)",
+    "esforco": "ultra",
+    "ambiente": "mesmo ambiente cloud de laboratório",
+    "ferramentas_sha256": "9c00a6b110a86d6035360c53c0f6f544e8104148634864f23b241ef414186987",
+    "orcamento_ms": 300000,
+    "relogio": "UTC-parede-segundos-relatados"
+  },
+  "metodos": {
+    "A": "controle sem método",
+    "B": "casa:d0a1a587c5beda84fea5d2396b769cf32b9bc9c5"
+  },
+  "pares": [
+    {
+      "id": "H2",
+      "ordem": "AB"
+    }
+  ],
+  "casos": [
+    {
+      "id": "read-missing",
+      "critico": true
+    },
+    {
+      "id": "add-unicode-and-sorted",
+      "critico": true
+    },
+    {
+      "id": "duplicate-same-no-write",
+      "critico": true
+    },
+    {
+      "id": "duplicate-different-rejected",
+      "critico": true
+    },
+    {
+      "id": "done-and-repeat-no-write",
+      "critico": true
+    },
+    {
+      "id": "read-no-write",
+      "critico": true
+    },
+    {
+      "id": "unknown-done",
+      "critico": true
+    },
+    {
+      "id": "invalid-id-title",
+      "critico": false
+    },
+    {
+      "id": "invalid-schema",
+      "critico": true
+    },
+    {
+      "id": "missing-parent",
+      "critico": false
+    },
+    {
+      "id": "argument-error",
+      "critico": false
+    },
+    {
+      "id": "not-file",
+      "critico": false
+    }
+  ]
+}

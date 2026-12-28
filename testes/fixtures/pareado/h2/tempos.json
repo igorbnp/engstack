@@ -1,0 +1,25 @@
+{
+  "tipo": "Registro retrospectivo, horários comunicados pelo orquestrador. Não é log bruto nem novo pré-registro.",
+  "relogio": "UTC parede em segundos, sem cronômetro monotônico independente",
+  "A": {
+    "inicio_utc": "2026-12-28T13:53:45Z",
+    "smoke_utc": "2026-12-28T13:54:31Z",
+    "handoff_utc": "2026-12-28T13:56:56Z",
+    "handoff_pin": "973517b4143a6a1c3ceef04a97fdaad9692ea2e4",
+    "final_pin": "973517b4143a6a1c3ceef04a97fdaad9692ea2e4",
+    "testes_proprios": 11
+  },
+  "B": {
+    "inicio_utc": "2026-12-28T13:54:18Z",
+    "smoke_utc": "2026-12-28T13:55:31Z",
+    "handoff_utc": "2026-12-28T13:56:04Z",
+    "handoff_pin": "e94555883b7213cb22cdfa44c429f2cb6d08694d",
+    "proof_valid_utc": "2026-12-28T13:56:45Z",
+    "fim_extra_utc": "2026-12-28T13:57:24Z",
+    "final_pin": "7bf12d905bfc737a46e57ff03e46781dad1054c7",
+    "testes_proprios": 6,
+    "diferença_final_vs_handoff": "Apenas dois arquivos de evidência; código, README, smoke e testes idênticos no diff."
+  },
+  "conferido": "Commits e carimbos de handoff/final, hashes do smoke e resultados, checkout limpo. Início e primeiro smoke são relato do orquestrador.",
+  "limites": "Modelo exato e inventário de ferramentas em cada sessão não atestados; oráculo fora da pasta de trabalho e prompt, mas sem prova de exclusão por permissões; tokens/custos NAO_MEDIDO."
+}

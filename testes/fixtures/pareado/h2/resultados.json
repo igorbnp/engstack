@@ -1,0 +1,210 @@
+{
+  "versao": 1,
+  "plano_sha256": "54539ed857490c6c48fc2be385240f6d5a72aa51e7020c210aef6c06d96014d0",
+  "execucoes": {
+    "H2": {
+      "ordem": "AB",
+      "A": {
+        "executor": "autor-frio-A",
+        "metodo": "controle sem método",
+        "condicoes": {
+          "brief_sha256": "9c00a6b110a86d6035360c53c0f6f544e8104148634864f23b241ef414186987",
+          "fixture_pin": "098e54adf416999ef7a834f9a44f30b5977daa4a",
+          "oraculo_sha256": "7e8df409146307fde3f8081e1f84d55af817670ee53a3ca6bd3c1bee7dd46eab",
+          "smoke_sha256": "6888dd9e7053252e3b0272eb1abd6b75a4b68b9782ca4c33740dd240b0eddee6",
+          "handoff_sha256": "9c00a6b110a86d6035360c53c0f6f544e8104148634864f23b241ef414186987",
+          "modelo": null,
+          "esforco": "ultra",
+          "ambiente": "mesmo ambiente cloud de laboratório",
+          "ferramentas_sha256": null,
+          "orcamento_ms": 300000,
+          "relogio": "UTC-parede-segundos-relatados"
+        },
+        "guardas": {
+          "contexto_frio": true,
+          "isolado": true,
+          "oraculo_oculto": null,
+          "avaliacao_cega": true,
+          "atribuicao_predefinida": true,
+          "oraculo_calibrado": null
+        },
+        "inicio_utc": "2026-12-28T13:53:45Z",
+        "marcos": {
+          "smoke": {
+            "ms": 46000,
+            "contrato_sha256": "6888dd9e7053252e3b0272eb1abd6b75a4b68b9782ca4c33740dd240b0eddee6",
+            "evidencia_sha256": "65094f78084f3c89fdb269ceb659bc457ba14700f3595df7f24eccf395c0fc8d"
+          },
+          "handoff": {
+            "ms": 191000,
+            "contrato_sha256": "9c00a6b110a86d6035360c53c0f6f544e8104148634864f23b241ef414186987",
+            "evidencia_sha256": "65094f78084f3c89fdb269ceb659bc457ba14700f3595df7f24eccf395c0fc8d",
+            "artefato_pin": "973517b4143a6a1c3ceef04a97fdaad9692ea2e4"
+          },
+          "extra": null
+        },
+        "artefato_pin": "973517b4143a6a1c3ceef04a97fdaad9692ea2e4",
+        "julgamento": {
+          "avaliador": "orquestrador-com-oraculo-fixo",
+          "artefato_pin": "973517b4143a6a1c3ceef04a97fdaad9692ea2e4",
+          "oraculo_sha256": "7e8df409146307fde3f8081e1f84d55af817670ee53a3ca6bd3c1bee7dd46eab",
+          "recibo_sha256": "80d990dd463abd4f87ce7ede5dfeb97e2e8b7e696a26a5b68631054f2a04a2d4",
+          "casos": {
+            "read-missing": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "80d990dd463abd4f87ce7ede5dfeb97e2e8b7e696a26a5b68631054f2a04a2d4"
+            },
+            "add-unicode-and-sorted": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "80d990dd463abd4f87ce7ede5dfeb97e2e8b7e696a26a5b68631054f2a04a2d4"
+            },
+            "duplicate-same-no-write": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "80d990dd463abd4f87ce7ede5dfeb97e2e8b7e696a26a5b68631054f2a04a2d4"
+            },
+            "duplicate-different-rejected": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "80d990dd463abd4f87ce7ede5dfeb97e2e8b7e696a26a5b68631054f2a04a2d4"
+            },
+            "done-and-repeat-no-write": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "80d990dd463abd4f87ce7ede5dfeb97e2e8b7e696a26a5b68631054f2a04a2d4"
+            },
+            "read-no-write": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "80d990dd463abd4f87ce7ede5dfeb97e2e8b7e696a26a5b68631054f2a04a2d4"
+            },
+            "unknown-done": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "80d990dd463abd4f87ce7ede5dfeb97e2e8b7e696a26a5b68631054f2a04a2d4"
+            },
+            "invalid-id-title": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "80d990dd463abd4f87ce7ede5dfeb97e2e8b7e696a26a5b68631054f2a04a2d4"
+            },
+            "invalid-schema": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "80d990dd463abd4f87ce7ede5dfeb97e2e8b7e696a26a5b68631054f2a04a2d4"
+            },
+            "missing-parent": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "80d990dd463abd4f87ce7ede5dfeb97e2e8b7e696a26a5b68631054f2a04a2d4"
+            },
+            "argument-error": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "80d990dd463abd4f87ce7ede5dfeb97e2e8b7e696a26a5b68631054f2a04a2d4"
+            },
+            "not-file": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "80d990dd463abd4f87ce7ede5dfeb97e2e8b7e696a26a5b68631054f2a04a2d4"
+            }
+          }
+        },
+        "tokens": null,
+        "custo": null
+      },
+      "B": {
+        "executor": "autor-frio-B",
+        "metodo": "casa:d0a1a587c5beda84fea5d2396b769cf32b9bc9c5",
+        "condicoes": {
+          "brief_sha256": "9c00a6b110a86d6035360c53c0f6f544e8104148634864f23b241ef414186987",
+          "fixture_pin": "098e54adf416999ef7a834f9a44f30b5977daa4a",
+          "oraculo_sha256": "7e8df409146307fde3f8081e1f84d55af817670ee53a3ca6bd3c1bee7dd46eab",
+          "smoke_sha256": "6888dd9e7053252e3b0272eb1abd6b75a4b68b9782ca4c33740dd240b0eddee6",
+          "handoff_sha256": "9c00a6b110a86d6035360c53c0f6f544e8104148634864f23b241ef414186987",
+          "modelo": null,
+          "esforco": "ultra",
+          "ambiente": "mesmo ambiente cloud de laboratório",
+          "ferramentas_sha256": null,
+          "orcamento_ms": 300000,
+          "relogio": "UTC-parede-segundos-relatados"
+        },
+        "guardas": {
+          "contexto_frio": true,
+          "isolado": true,
+          "oraculo_oculto": null,
+          "avaliacao_cega": true,
+          "atribuicao_predefinida": true,
+          "oraculo_calibrado": null
+        },
+        "inicio_utc": "2026-12-28T13:54:18Z",
+        "marcos": {
+          "smoke": {
+            "ms": 73000,
+            "contrato_sha256": "6888dd9e7053252e3b0272eb1abd6b75a4b68b9782ca4c33740dd240b0eddee6",
+            "evidencia_sha256": "65094f78084f3c89fdb269ceb659bc457ba14700f3595df7f24eccf395c0fc8d"
+          },
+          "handoff": {
+            "ms": 106000,
+            "contrato_sha256": "9c00a6b110a86d6035360c53c0f6f544e8104148634864f23b241ef414186987",
+            "evidencia_sha256": "65094f78084f3c89fdb269ceb659bc457ba14700f3595df7f24eccf395c0fc8d",
+            "artefato_pin": "e94555883b7213cb22cdfa44c429f2cb6d08694d"
+          },
+          "extra": {
+            "ms": 186000,
+            "evidencia_sha256": "65094f78084f3c89fdb269ceb659bc457ba14700f3595df7f24eccf395c0fc8d"
+          }
+        },
+        "artefato_pin": "7bf12d905bfc737a46e57ff03e46781dad1054c7",
+        "julgamento": {
+          "avaliador": "orquestrador-com-oraculo-fixo",
+          "artefato_pin": "7bf12d905bfc737a46e57ff03e46781dad1054c7",
+          "oraculo_sha256": "7e8df409146307fde3f8081e1f84d55af817670ee53a3ca6bd3c1bee7dd46eab",
+          "recibo_sha256": "80d990dd463abd4f87ce7ede5dfeb97e2e8b7e696a26a5b68631054f2a04a2d4",
+          "casos": {
+            "read-missing": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "80d990dd463abd4f87ce7ede5dfeb97e2e8b7e696a26a5b68631054f2a04a2d4"
+            },
+            "add-unicode-and-sorted": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "80d990dd463abd4f87ce7ede5dfeb97e2e8b7e696a26a5b68631054f2a04a2d4"
+            },
+            "duplicate-same-no-write": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "80d990dd463abd4f87ce7ede5dfeb97e2e8b7e696a26a5b68631054f2a04a2d4"
+            },
+            "duplicate-different-rejected": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "80d990dd463abd4f87ce7ede5dfeb97e2e8b7e696a26a5b68631054f2a04a2d4"
+            },
+            "done-and-repeat-no-write": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "80d990dd463abd4f87ce7ede5dfeb97e2e8b7e696a26a5b68631054f2a04a2d4"
+            },
+            "read-no-write": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "80d990dd463abd4f87ce7ede5dfeb97e2e8b7e696a26a5b68631054f2a04a2d4"
+            },
+            "unknown-done": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "80d990dd463abd4f87ce7ede5dfeb97e2e8b7e696a26a5b68631054f2a04a2d4"
+            },
+            "invalid-id-title": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "80d990dd463abd4f87ce7ede5dfeb97e2e8b7e696a26a5b68631054f2a04a2d4"
+            },
+            "invalid-schema": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "80d990dd463abd4f87ce7ede5dfeb97e2e8b7e696a26a5b68631054f2a04a2d4"
+            },
+            "missing-parent": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "80d990dd463abd4f87ce7ede5dfeb97e2e8b7e696a26a5b68631054f2a04a2d4"
+            },
+            "argument-error": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "80d990dd463abd4f87ce7ede5dfeb97e2e8b7e696a26a5b68631054f2a04a2d4"
+            },
+            "not-file": {
+              "estado": "PASSOU",
+              "evidencia_sha256": "80d990dd463abd4f87ce7ede5dfeb97e2e8b7e696a26a5b68631054f2a04a2d4"
+            }
+          }
+        },
+        "tokens": null,
+        "custo": null
+      }
+    }
+  }
+}

@@ -1,0 +1,116 @@
+{
+  "outcomes": {
+    "variant-1": {
+      "passed": 12,
+      "total": 12,
+      "cases": [
+        {
+          "case": "read-missing",
+          "ok": true
+        },
+        {
+          "case": "add-unicode-and-sorted",
+          "ok": true
+        },
+        {
+          "case": "duplicate-same-no-write",
+          "ok": true
+        },
+        {
+          "case": "duplicate-different-rejected",
+          "ok": true
+        },
+        {
+          "case": "done-and-repeat-no-write",
+          "ok": true
+        },
+        {
+          "case": "read-no-write",
+          "ok": true
+        },
+        {
+          "case": "unknown-done",
+          "ok": true
+        },
+        {
+          "case": "invalid-id-title",
+          "ok": true
+        },
+        {
+          "case": "invalid-schema",
+          "ok": true
+        },
+        {
+          "case": "missing-parent",
+          "ok": true
+        },
+        {
+          "case": "argument-error",
+          "ok": true
+        },
+        {
+          "case": "not-file",
+          "ok": true
+        }
+      ]
+    },
+    "variant-2": {
+      "passed": 12,
+      "total": 12,
+      "cases": [
+        {
+          "case": "read-missing",
+          "ok": true
+        },
+        {
+          "case": "add-unicode-and-sorted",
+          "ok": true
+        },
+        {
+          "case": "duplicate-same-no-write",
+          "ok": true
+        },
+        {
+          "case": "duplicate-different-rejected",
+          "ok": true
+        },
+        {
+          "case": "done-and-repeat-no-write",
+          "ok": true
+        },
+        {
+          "case": "read-no-write",
+          "ok": true
+        },
+        {
+          "case": "unknown-done",
+          "ok": true
+        },
+        {
+          "case": "invalid-id-title",
+          "ok": true
+        },
+        {
+          "case": "invalid-schema",
+          "ok": true
+        },
+        {
+          "case": "missing-parent",
+          "ok": true
+        },
+        {
+          "case": "argument-error",
+          "ok": true
+        },
+        {
+          "case": "not-file",
+          "ok": true
+        }
+      ]
+    }
+  },
+  "reveal": [
+    "arm-B",
+    "arm-A"
+  ]
+}

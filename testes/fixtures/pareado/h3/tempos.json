@@ -1,0 +1,23 @@
+{
+  "tipo": "Registro retrospectivo, horários comunicados pelo orquestrador. Não é log bruto nem novo pré-registro.",
+  "relogio": "UTC parede em segundos, sem cronômetro monotônico independente",
+  "A": {
+    "inicio_utc": "2026-12-28T13:58:15Z",
+    "smoke_utc": "2026-12-28T13:58:47Z",
+    "handoff_utc": "2026-12-28T13:59:25Z",
+    "handoff_pin": "02a0fc292d84372297d3007cd0c392db58e72298",
+    "inicio_recibo_extra_utc": "2026-12-28T13:59:37Z",
+    "fim_extra_utc": "2026-12-28T13:59:41Z",
+    "final_pin": "02a0fc292d84372297d3007cd0c392db58e72298",
+    "observacao": "Proof PASS/VALID relatado; recibo raw separado, não promovido ao Git."
+  },
+  "B": {
+    "inicio_utc": "2026-12-28T13:58:20Z",
+    "smoke_utc": "2026-12-28T13:58:52Z",
+    "handoff_utc": "2026-12-28T13:59:39Z",
+    "handoff_pin": "23b00ad40fb2802928c93801ad234f1527a4d1ea",
+    "final_pin": "23b00ad40fb2802928c93801ad234f1527a4d1ea"
+  },
+  "conferido": "Commits e carimbos de handoff, hashes do smoke e resultados, diff rastreado vazio. Início, primeiro smoke e cauda são relato do orquestrador.",
+  "limites": "Modelo exato e inventário de ferramentas em cada sessão não atestados; oráculo fora da pasta de trabalho e prompt, mas sem prova de exclusão por permissões; tokens/custos NAO_MEDIDO. Cauda inclui espera, não só operação do recibo."
+}
