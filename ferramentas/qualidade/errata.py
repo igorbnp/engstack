@@ -14,12 +14,15 @@ import json
 import os
 import pathlib
 import re
+import stat
 import subprocess
+import tempfile
 from typing import Any
 
 from ferramentas.seguranca import safety
 
 _HEX_SHA_RX = re.compile(r"^[0-9a-fA-F]{7,40}$")
+_REGISTRY_LOCK_TIMEOUT_S = 10.0
 
 
 class ErrataError(ValueError):
@@ -39,16 +42,145 @@ def _calcular_digest(entry: dict[str, Any]) -> str:
     return hashlib.sha256(_canonical_bytes(base)).hexdigest()
 
 
+def _interpretar_registro(conteudo: bytes) -> dict[str, Any]:
+    # Escrita e leitura usam o mesmo parser estrito e o mesmo teto em bytes.
+    try:
+        dados = safety.loads_json(conteudo, field="errata", check_secrets=True)
+    except safety.SafetyError as exc:
+        raise ErrataError(f"registro inválido: {exc}") from exc
+    if not isinstance(dados, dict) or not isinstance(dados.get("entradas"), list):
+        raise ErrataError("estrutura de registro de errata inválida")
+    if type(dados.get("versao")) is not int or dados["versao"] != 1:
+        raise ErrataError("versão de registro de errata inválida")
+    return dados
+
+
 def _carregar_registro(registro_path: pathlib.Path) -> dict[str, Any]:
     if not registro_path.exists():
         return {"versao": 1, "entradas": []}
     try:
-        dados = safety.loads_json(registro_path.read_bytes(), field="errata", check_secrets=True)
-    except (OSError, safety.SafetyError) as exc:
+        return _interpretar_registro(registro_path.read_bytes())
+    except OSError as exc:
         raise ErrataError(f"registro inválido: {exc}") from exc
-    if not isinstance(dados, dict) or not isinstance(dados.get("entradas"), list):
-        raise ErrataError("estrutura de registro de errata inválida")
-    return dados
+
+
+def _achados_estrutura(reg: dict[str, Any]) -> list[dict[str, Any]]:
+    """Schema v1 e digest, sem abrir arquivos de contraprova nem executar argv."""
+    achados: list[dict[str, Any]] = []
+    vistos: set[str] = set()
+    for idx, entry in enumerate(reg["entradas"]):
+        if not isinstance(entry, dict):
+            achados.append({"tipo": "entrada_invalida", "indice": idx})
+            continue
+        try:
+            eid = safety.safe_id(entry.get("id"), field="id")
+        except safety.SafetyError:
+            eid = f"idx-{idx}"
+            achados.append({"tipo": "id_invalido", "indice": idx})
+        if eid in vistos:
+            achados.append({"tipo": "id_duplicado", "id": eid})
+        vistos.add(eid)
+        try:
+            safety.safe_text(entry.get("titulo"), field="titulo", allow_newlines=False, max_len=240)
+        except safety.SafetyError:
+            achados.append({"tipo": "titulo_invalido", "id": eid})
+        if entry.get("status") not in ("aberta", "corrigida"):
+            achados.append({"tipo": "status_invalido", "id": eid})
+        if not isinstance(entry.get("criado_em"), str) or not entry["criado_em"]:
+            achados.append({"tipo": "criado_em_invalido", "id": eid})
+        if entry.get("digest") != _calcular_digest(entry):
+            achados.append({"tipo": "digest_adulterado", "id": eid})
+
+        commit_def = entry.get("commit_defeituoso")
+        if not isinstance(commit_def, str) or not _HEX_SHA_RX.fullmatch(commit_def):
+            achados.append({"tipo": "commit_invalido", "id": eid})
+        commit_correcao = entry.get("commit_correcao")
+        if commit_correcao is not None and (
+            not isinstance(commit_correcao, str) or not _HEX_SHA_RX.fullmatch(commit_correcao)
+        ):
+            achados.append({"tipo": "commit_correcao_invalido", "id": eid})
+
+        cp = entry.get("contraprova")
+        if not isinstance(cp, dict):
+            achados.append({"tipo": "contraprova_ausente", "id": eid})
+            continue
+        argv = cp.get("argv")
+        if not isinstance(argv, list) or not argv or not all(isinstance(x, str) and x for x in argv):
+            achados.append({"tipo": "argv_invalido", "id": eid})
+        tp_raw = cp.get("teste_path")
+        if not isinstance(tp_raw, str) or not tp_raw:
+            achados.append({"tipo": "teste_path_invalido", "id": eid})
+        sha = cp.get("teste_sha256")
+        if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{64}", sha):
+            achados.append({"tipo": "teste_sha256_invalido", "id": eid})
+        if cp.get("esperado_antes") != "fail" or cp.get("esperado_depois") != "pass":
+            achados.append({"tipo": "expectativa_invalida", "id": eid})
+    return achados
+
+
+def _sincronizar_diretorio(pasta: pathlib.Path) -> None:
+    """Confirma a troca do nome no diretorio em POSIX, quando suportado."""
+    if os.name != "posix":
+        # O fsync do arquivo (no Windows, _commit) continua obrigatorio;
+        # Python nao fornece aqui o equivalente portavel para diretorios.
+        return
+    fd = os.open(pasta, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def _gravar_registro(registro_path: pathlib.Path, registro: dict[str, Any]) -> None:
+    """Publica uma unica versao completa; o chamador mantem a trava lateral."""
+    try:
+        conteudo = (json.dumps(registro, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    except (TypeError, ValueError, RecursionError) as exc:
+        raise ErrataError("registro final não serializável em JSON UTF-8") from exc
+    # Valide os bytes finais, inclusive o teto do leitor e entradas antigas,
+    # antes de criar o temporário ou tocar a versão autoritativa.
+    dados = _interpretar_registro(conteudo)
+    achados = _achados_estrutura(dados)
+    if achados:
+        tipos = ", ".join(sorted({a["tipo"] for a in achados}))
+        raise ErrataError(f"estrutura de registro final inválida: {tipos}")
+    try:
+        st = registro_path.stat()
+    except FileNotFoundError:
+        st = None
+    if st is not None:
+        if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
+            raise ErrataError("registro deve ser arquivo regular sem outros hardlinks")
+        if not os.access(registro_path, os.W_OK):
+            raise ErrataError("registro sem permissao de escrita")
+    fd, nome = tempfile.mkstemp(
+        prefix=f".{registro_path.name}.", suffix=".tmp", dir=registro_path.parent,
+    )
+    tmp = pathlib.Path(nome)
+    try:
+        with os.fdopen(fd, "wb") as arquivo:
+            arquivo.write(conteudo)
+            arquivo.flush()
+            if st is not None and os.name == "posix":
+                # Mantem as permissoes do arquivo existente sem reusar seu inode.
+                os.fchmod(arquivo.fileno(), stat.S_IMODE(st.st_mode))
+            os.fsync(arquivo.fileno())
+        # Ponto de publicacao: antes, falhas nao alteram o arquivo antigo;
+        # depois, o registro novo ja pode estar visivel aos leitores.
+        os.replace(tmp, registro_path)
+        try:
+            _sincronizar_diretorio(registro_path.parent)
+        except OSError as exc:
+            raise ErrataError(
+                "registro substituido, durabilidade nao confirmada; verifique o ID antes de repetir"
+            ) from exc
+    finally:
+        # Inclusive interrupcoes trataveis antes de replace. Um kill abrupto
+        # pode deixar temporario orfao, que nunca e lido como registro.
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def registrar_errata(
@@ -75,42 +207,53 @@ def registrar_errata(
     if not isinstance(argv, list) or not argv or not all(isinstance(x, str) and x for x in argv):
         raise ErrataError("argv deve ser lista não vazia de strings (sem shell=True)")
 
-    rp = pathlib.Path(registro_path)
-    base = pathlib.Path(base_dir) if base_dir is not None else rp.parent
+    caminho_informado = pathlib.Path(registro_path)
+    base = pathlib.Path(base_dir) if base_dir is not None else caminho_informado.parent
+    # Uma unica identidade de trava mesmo para caminho absoluto/relativo
+    # ou symlink estavel. O diretorio e considerado confiavel.
+    rp = caminho_informado.resolve()
     tp = pathlib.Path(teste_path)
     alvo_teste = tp if tp.is_absolute() else (base / tp)
     if not alvo_teste.is_file():
         raise ErrataError("arquivo de teste de contraprova não encontrado")
 
-    reg = _carregar_registro(rp)
-    if any(e.get("id") == id for e in reg["entradas"] if isinstance(e, dict)):
-        raise ErrataError(f"errata com id '{id}' já existe")
+    # Reusa a trava local ja adotada pelo EngStack (fcntl/msvcrt + RLock).
+    # Importacao local: nao ativa nem consulta memoria e mantem leitura isolada.
+    from ferramentas.memoria.modelo import ErroLock, trava_arquivo
 
+    lock_path = rp.with_name(f".{rp.name}.lock")
     try:
-        teste_rel = alvo_teste.resolve().relative_to(base.resolve()).as_posix()
-    except ValueError:
-        teste_rel = str(tp).replace("\\", "/")
+        with trava_arquivo(lock_path, timeout_s=_REGISTRY_LOCK_TIMEOUT_S):
+            reg = _carregar_registro(rp)
+            if any(e.get("id") == id for e in reg["entradas"] if isinstance(e, dict)):
+                raise ErrataError(f"errata com id '{id}' já existe")
 
-    entry: dict[str, Any] = {
-        "id": id,
-        "titulo": titulo,
-        "commit_defeituoso": commit_defeituoso.lower(),
-        "commit_correcao": commit_correcao.lower() if commit_correcao else None,
-        "status": status,
-        "contraprova": {
-            "teste_path": teste_rel,
-            "teste_sha256": _sha256_file(alvo_teste),
-            "argv": list(argv),
-            "esperado_antes": "fail",
-            "esperado_depois": "pass",
-        },
-        "criado_em": dt.datetime.now(dt.timezone.utc).isoformat(),
-    }
-    entry["digest"] = _calcular_digest(entry)
-    reg["entradas"].append(entry)
-    rp.parent.mkdir(parents=True, exist_ok=True)
-    rp.write_text(json.dumps(reg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    return entry
+            try:
+                teste_rel = alvo_teste.resolve().relative_to(base.resolve()).as_posix()
+            except ValueError:
+                teste_rel = str(tp).replace("\\", "/")
+
+            entry: dict[str, Any] = {
+                "id": id,
+                "titulo": titulo,
+                "commit_defeituoso": commit_defeituoso.lower(),
+                "commit_correcao": commit_correcao.lower() if commit_correcao else None,
+                "status": status,
+                "contraprova": {
+                    "teste_path": teste_rel,
+                    "teste_sha256": _sha256_file(alvo_teste),
+                    "argv": list(argv),
+                    "esperado_antes": "fail",
+                    "esperado_depois": "pass",
+                },
+                "criado_em": dt.datetime.now(dt.timezone.utc).isoformat(),
+            }
+            entry["digest"] = _calcular_digest(entry)
+            reg["entradas"].append(entry)
+            _gravar_registro(rp, reg)
+            return entry
+    except ErroLock as exc:
+        raise ErrataError("registro ocupado; tente novamente sem alterar o ID") from exc
 
 
 def verificar_integridade_errata(
@@ -128,37 +271,19 @@ def verificar_integridade_errata(
         return {"veredito": "RECUSADO", "achados": [{"tipo": "registro_invalido", "detalhe": str(exc)}], "total": 0}
 
     base = pathlib.Path(base_dir) if base_dir is not None else rp.parent
-    achados: list[dict[str, Any]] = []
-    vistos: set[str] = set()
+    achados = _achados_estrutura(reg)
 
+    # Integridade dos arquivos de teste é uma checagem separada da
+    # estrutura do registro; a escrita não abre contraprovas antigas.
     for idx, entry in enumerate(reg["entradas"]):
         if not isinstance(entry, dict):
-            achados.append({"tipo": "entrada_invalida", "indice": idx})
             continue
         eid = str(entry.get("id") or f"idx-{idx}")
-        if eid in vistos:
-            achados.append({"tipo": "id_duplicado", "id": eid})
-        vistos.add(eid)
-
-        if entry.get("digest") != _calcular_digest(entry):
-            achados.append({"tipo": "digest_adulterado", "id": eid})
-
-        commit_def = str(entry.get("commit_defeituoso") or "")
-        if not _HEX_SHA_RX.match(commit_def):
-            achados.append({"tipo": "commit_invalido", "id": eid})
-
         cp = entry.get("contraprova")
         if not isinstance(cp, dict):
-            achados.append({"tipo": "contraprova_ausente", "id": eid})
             continue
-
-        argv = cp.get("argv")
-        if not isinstance(argv, list) or not argv or not all(isinstance(x, str) and x for x in argv):
-            achados.append({"tipo": "argv_invalido", "id": eid})
-
         tp_raw = cp.get("teste_path")
         if not isinstance(tp_raw, str) or not tp_raw:
-            achados.append({"tipo": "teste_path_invalido", "id": eid})
             continue
         tp = pathlib.Path(tp_raw)
         alvo = tp if tp.is_absolute() else (base / tp)
