@@ -19,6 +19,9 @@ def exercitar(nome):
     guia = (ROOT / nome).read_text(encoding="utf-8")
     links = re.findall(r"\[[^\]]+\]\(([^)]+)\)", guia)
     exigir(links, ["ref.md"])
+    # Convenção explícita desta fixture, não um parser de instruções genérico.
+    expectativas = re.findall(r"^O resultado esperado é `([^`\r\n]+)`\.", guia, re.MULTILINE)
+    exigir(len(expectativas), 1)
     linhas = re.findall(r"```console\n([^\n]+)\n```", guia)
     exigir(len(linhas), 1)
     args = shlex.split(linhas[0])
@@ -30,7 +33,7 @@ def exercitar(nome):
                                input=entrada, text=True, capture_output=True,
                                timeout=5, check=False)
     return {"referencia_abre": (ROOT / links[0]).is_file(), "retorno": resultado.returncode,
-            "efeito_correto": resultado.returncode == 0 and resultado.stdout == "Recife\n"}
+            "efeito_correto": resultado.returncode == 0 and resultado.stdout == expectativas[0] + "\n"}
 
 def observar(ligar):
     with closing(sqlite3.connect(":memory:")) as con:
