@@ -7,8 +7,10 @@ Metodo de engenharia assistida por IA **opcional**, portavel e offline (Python 3
 O metodo e **opcional** e pode ser escolhido por tarefa:
 
 - **Modo Casa** (padrao): aplica roteamento (`engstack.py route`), skills aplicaveis, memoria curada e provas minimas.
-- **Modo Rapido**: cerimonia minima para ajustes pequenos e reversiveis; mantem checagens basicas e verdade operacional.
+- **Modo Rapido**: risco baixo e reversivel; reduz leitura/cerimonia, nao as provas do resultado. Risco efetivo medio/alto recomenda Casa.
 - **Modo Livre** (*"nao use a casa"*): desativa metodo, memoria e orquestracao **naquela tarefa**. Restricoes fisicas de ambiente e regras do servidor Git continuam valendo sempre.
+
+Classifique pelos efeitos, nao por linhas de diff. `route --impacto` pode elevar risco; nao executa nem autoriza. Reavalie ao descobrir efeito novo. Para tarefa simples, resultado/limite, revisao e prova (alvo/comando/resultado) no registro existente bastam; nao duplique em contrato, ADR, ficha e recibo sem finalidade.
 
 ## Regras de ouro
 

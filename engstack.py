@@ -46,6 +46,17 @@ PERFIS = (
 
 MODOS = ("casa", "rapido", "livre")
 
+# Pisos conservadores a partir dos efeitos declarados, nao de tamanho do diff.
+# Nao detectam efeitos no codigo nem concedem autoridade para a acao.
+_PISOS_IMPACTO = {
+    "incerteza": "medio",
+    "dados-duraveis": "alto",
+    "contrato-publico": "alto",
+    "permissoes": "alto",
+    "efeito-externo": "alto",
+    "irreversivel": "alto",
+}
+
 # Tabela deterministica de nivel de pesquisa (0 = agir, 1 = curta, 2 = profunda 4 canais + passagem cega)
 _NIVEL_PESQUISA: dict[str, dict[str, int]] = {
     "pesquisar": {"baixo": 1, "medio": 1, "alto": 2},
@@ -212,6 +223,7 @@ def build_route(
     risco: str = "medio",
     perfil: str | None = None,
     modo: str = "casa",
+    impactos: list[str] | None = None,
 ) -> dict[str, Any]:
     if modo == "livre":
         return {
@@ -230,12 +242,29 @@ def build_route(
             ),
         }
 
+    modo_pedido, risco_informado = modo, risco
+    impactos = list(dict.fromkeys(impactos or []))
+    for impacto in impactos:
+        if impacto not in _PISOS_IMPACTO:
+            raise ValueError(f"impacto desconhecido: {impacto}")
+        piso = _PISOS_IMPACTO[impacto]
+        if RISCOS.index(piso) > RISCOS.index(risco):
+            risco = piso
+    escalonamentos = []
+    if risco != risco_informado:
+        escalonamentos.append("risco efetivo elevado pelos efeitos declarados")
+    if modo == "rapido" and risco != "baixo":
+        modo = "casa"
+        escalonamentos.append("Modo Rapido exige risco baixo; usar Modo Casa")
+
     nivel = _NIVEL_PESQUISA[intencao][risco]
     if modo == "rapido":
         skills = list(_SKILLS_RAPIDO[intencao])
-        provas = ["verdade operacional (PASSOU/FALHOU/NAO_MEDIDO)"]
-        if risco == "alto":
-            provas.append("revisao independente recomendada antes de aplicar")
+        # Reduzir leitura e cerimonia, nao a prova do efeito prometido.
+        provas = [
+            "verdade operacional (PASSOU/FALHOU/NAO_MEDIDO)",
+            *_PROVAS_POR_INTENCAO[intencao],
+        ]
     else:
         skills = list(_SKILLS_POR_INTENCAO[intencao])
         if nivel == 2 and "pesquisar" not in skills:
@@ -243,6 +272,8 @@ def build_route(
         if risco == "alto" and "orquestrar" not in skills:
             skills.append("orquestrar")
         provas = list(_PROVAS_POR_INTENCAO[intencao])
+        if risco == "medio" and intencao in {"construir", "criar", "entregar", "otimizar-ia"}:
+            provas.append("revisao independente da mudanca material")
         if risco == "alto":
             for extra in _PROVAS_RISCO_ALTO:
                 if extra not in provas:
@@ -258,7 +289,7 @@ def build_route(
             "presente": (ROOT / caminho_perfil).is_file(),
         }
 
-    return {
+    payload = {
         "modo": modo,
         "metodo_ativo": True,
         "memoria_ativa": modo == "casa",
@@ -272,6 +303,16 @@ def build_route(
         "perfil": perfil_info,
         "provas_minimas": provas,
     }
+    # Mantenha a saida comum concisa e compativel (novos campos so quando
+    # explicam efeitos informados ou mudanca da rota pedida).
+    if impactos or escalonamentos:
+        payload.update(
+            modo_solicitado=modo_pedido,
+            risco_informado=risco_informado,
+            impactos=impactos,
+            escalonamentos=escalonamentos,
+        )
+    return payload
 
 
 def run_route(args: argparse.Namespace) -> int:
@@ -280,6 +321,7 @@ def run_route(args: argparse.Namespace) -> int:
         risco=args.risco,
         perfil=args.perfil,
         modo=args.modo,
+        impactos=getattr(args, "impacto", None),
     )
     if args.json:
         print(json.dumps(payload, ensure_ascii=False, indent=2))
@@ -290,6 +332,10 @@ def run_route(args: argparse.Namespace) -> int:
         return 0
 
     print(f"modo: {payload['modo']} | intencao: {payload['intencao']} | risco: {payload['risco']}")
+    for motivo in payload.get("escalonamentos", []):
+        print(f"escalonamento: {motivo}")
+    if payload.get("impactos"):
+        print(f"efeitos declarados: {', '.join(payload['impactos'])}")
     print(f"nivel de pesquisa: {payload['nivel_pesquisa']} - {payload['descricao_pesquisa']}")
     print(f"memoria ativa: {'sim' if payload['memoria_ativa'] else 'nao'}")
     print(f"skills: {', '.join(payload['skills_caminhos'])}")
@@ -342,6 +388,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_route.add_argument("--risco", choices=RISCOS, default="medio")
     p_route.add_argument("--perfil", choices=PERFIS, default=None)
     p_route.add_argument("--modo", choices=MODOS, default="casa")
+    p_route.add_argument(
+        "--impacto", choices=tuple(_PISOS_IMPACTO), action="append", default=[],
+        help="Efeito declarado (repetivel), eleva piso de risco. Nao concede autorizacao.",
+    )
     p_route.add_argument("--json", action="store_true", help="Saida em JSON.")
 
     p_check = sub.add_parser("check", help="Verificacoes de seguranca e higiene.")
