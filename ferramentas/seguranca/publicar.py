@@ -2,6 +2,7 @@
 
 Garantias:
 - Recusa symlinks (120000) e submódulos (160000) entre os permitidos.
+- Preserva caminhos, bytes e modos Git selecionados (100644/100755).
 - Executa `staged_audit` e `historico` antes de liberar o destino final.
 - NUNCA executa `git push` nem `--force`.
 - Se bloqueada, mantém a cópia isolada em pasta `.nao-publicar-<uuid>` e retorna erro.
@@ -10,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import pathlib
 import subprocess
 import sys
@@ -63,15 +65,73 @@ def _repo_sujo(repo: pathlib.Path) -> bool:
     return False
 
 
-def _git_local(dest: pathlib.Path, *args: str, env: dict[str, str]) -> None:
-    proc = subprocess.run(
-        ["git", "-C", str(dest), *args],
-        capture_output=True,
-        env=env,
-        timeout=staged_audit.TIMEOUT_GIT,
-    )
+def _git_local(
+    dest: pathlib.Path, *args: str, env: dict[str, str], entrada: bytes | None = None
+) -> bytes:
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(dest), *args],
+            input=entrada, capture_output=True, env=env,
+            timeout=staged_audit.TIMEOUT_GIT,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise staged_audit.GitNaoMedido(f"git local falhou: {exc.__class__.__name__}") from exc
     if proc.returncode != 0:
         raise staged_audit.GitNaoMedido(f"git local falhou ({args[0]}): código {proc.returncode}")
+    return proc.stdout
+
+
+def _ler_arvore(repo: pathlib.Path, ref: str) -> dict[str, tuple[str, str]]:
+    """Snapshot de caminho -> (modo, objeto); nunca substitui bytes inválidos no nome."""
+    bruto = staged_audit.run_git(repo, "ls-tree", "-r", "-z", ref).stdout
+    arvore: dict[str, tuple[str, str]] = {}
+    try:
+        for raw in bruto.decode("utf-8").split("\0"):
+            if not raw:
+                continue
+            meta, caminho = raw.split("\t", 1)
+            modo, _tipo, objeto = meta.split()
+            if not caminho or caminho in arvore:
+                raise ValueError("caminho inválido ou duplicado")
+            arvore[caminho] = (modo, objeto)
+    except (UnicodeError, ValueError) as exc:
+        raise staged_audit.GitNaoMedido("não foi possível ler a árvore Git sem perdas") from exc
+    return arvore
+
+
+def _montar_indice(
+    repo: pathlib.Path, staging: pathlib.Path, selecionados: dict[str, tuple[str, str]],
+    env: dict[str, str],
+) -> tuple[dict[str, tuple[str, str]], str]:
+    """Importa só blobs selecionados e modos, sem filtros, ignores ou histórico da origem."""
+    esperado = {}
+    registros = []
+    for caminho, (modo, objeto) in selecionados.items():
+        bruto = staged_audit.run_git(repo, "cat-file", "blob", objeto).stdout
+        novo_objeto = _git_local(
+            staging, "hash-object", "-w", "--stdin", "--no-filters", env=env, entrada=bruto
+        ).decode("ascii").strip()
+        esperado[caminho] = (modo, novo_objeto)
+        registros.append(f"{modo} {novo_objeto}\t{caminho}\0".encode("utf-8"))
+    _git_local(staging, "update-index", "-z", "--index-info", env=env, entrada=b"".join(registros))
+    arvore = _git_local(staging, "write-tree", env=env).decode("ascii").strip()
+    if _ler_arvore(staging, arvore) != esperado:
+        raise staged_audit.GitNaoMedido("índice da cópia diverge da árvore selecionada")
+    return esperado, arvore
+
+
+def _materializar(
+    staging: pathlib.Path, selecionados: dict[str, tuple[str, str]],
+) -> None:
+    """Materializa os bytes já auditados; modo de execução no índice vale também no Windows."""
+    for caminho, (modo, objeto) in selecionados.items():
+        alvo = staging / caminho
+        alvo.parent.mkdir(parents=True, exist_ok=True)
+        alvo.write_bytes(staged_audit.run_git(staging, "cat-file", "blob", objeto).stdout)
+        if modo == "100755" and os.name == "posix":
+            permissoes = alvo.stat().st_mode & 0o777
+            # Acrescenta execução a quem tem leitura, sem ampliar acesso concedido pelo umask.
+            alvo.chmod(permissoes | ((permissoes & 0o444) >> 2))
 
 
 def exportar_copia_limpa(
@@ -106,6 +166,7 @@ def exportar_copia_limpa(
             "nomes_pessoais_status": nomes_status,
         }
 
+    staging = None
     try:
         if _repo_sujo(repo_path):
             raise staged_audit.GitNaoMedido("há mudanças não commitadas na origem")
@@ -118,26 +179,15 @@ def exportar_copia_limpa(
             lista_arq = pathlib.Path(caminho_lista) if caminho_lista else (repo_path / "publicar.json")
             allowlist = _carregar_allowlist(lista_arq)
 
-        arvore = staged_audit.run_git(repo_path, "ls-tree", "-r", "-z", "HEAD").stdout.decode(
-            "utf-8", errors="replace"
-        )
-        entradas: list[tuple[str, str]] = []
-        for raw in arvore.split("\0"):
-            if not raw.strip() or "\t" not in raw:
-                continue
-            meta, caminho = raw.split("\t", 1)
-            modo = meta.split()[0]
-            entradas.append((modo, caminho))
-
-        existem = [c for _m, c in entradas]
-        ausentes = [p for p in allowlist if not any(_esta_permitido(c, [p]) for c in existem)]
+        entradas = _ler_arvore(repo_path, "HEAD")
+        ausentes = [p for p in allowlist if not any(_esta_permitido(c, [p]) for c in entradas)]
         if ausentes:
             raise staged_audit.GitNaoMedido(
                 f"allowlist referencia caminhos inexistentes em HEAD: {', '.join(ausentes)}"
             )
 
-        selecionados = [(m, c) for m, c in entradas if _esta_permitido(c, allowlist)]
-        for modo, caminho in selecionados:
+        selecionados = {c: v for c, v in entradas.items() if _esta_permitido(c, allowlist)}
+        for caminho, (modo, _objeto) in selecionados.items():
             if modo == "120000":
                 return {
                     "veredito": "RECUSADO",
@@ -153,12 +203,11 @@ def exportar_copia_limpa(
                     "nomes_pessoais_status": nomes_status,
                 }
 
+            if modo not in ("100644", "100755"):
+                raise staged_audit.GitNaoMedido("modo Git não suportado entre os permitidos")
+
         staging = final.with_name(f".nao-publicar-{uuid.uuid4().hex}")
         staging.mkdir(parents=True)
-        for _modo, caminho in selecionados:
-            alvo = staging / caminho
-            alvo.parent.mkdir(parents=True, exist_ok=True)
-            alvo.write_bytes(staged_audit.run_git(repo_path, "show", f"HEAD:{caminho}").stdout)
 
         env = staged_audit.git_env()
         env["GIT_AUTHOR_NAME"] = autor
@@ -168,11 +217,12 @@ def exportar_copia_limpa(
 
         _git_local(staging, "init", "-q", env=env)
         _git_local(staging, "config", "core.autocrlf", "false", env=env)
-        _git_local(staging, "add", "-A", env=env)
-    except staged_audit.GitNaoMedido as exc:
+        esperado, arvore_validada = _montar_indice(repo_path, staging, selecionados, env)
+    except (staged_audit.GitNaoMedido, OSError) as exc:
         return {
             "veredito": "NAO_MEDIDO",
-            "motivo": str(exc),
+            "motivo": str(exc) if isinstance(exc, staged_audit.GitNaoMedido) else "falha de E/S na cópia",
+            **({"copia_isolada": str(staging)} if staging is not None and staging.is_dir() else {}),
             "achados": [],
             "nomes_pessoais_status": nomes_status,
         }
@@ -190,14 +240,21 @@ def exportar_copia_limpa(
         }
 
     try:
+        if (aud_staged["arquivos_staged"] != len(esperado)
+                or aud_staged["blobs_lidos"] != len(esperado)):
+            raise staged_audit.GitNaoMedido("auditoria staged não cobriu toda a árvore selecionada")
+        _materializar(staging, esperado)
         _git_local(
             staging, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "copia limpa para publicar",
             env=env,
         )
-    except staged_audit.GitNaoMedido as exc:
+        arvore_final = staged_audit.run_git(staging, "rev-parse", "HEAD^{tree}").stdout.decode("ascii").strip()
+        if arvore_final != arvore_validada:
+            raise staged_audit.GitNaoMedido("commit da cópia diverge da árvore selecionada e auditada")
+    except (staged_audit.GitNaoMedido, OSError) as exc:
         return {
             "veredito": "NAO_MEDIDO",
-            "motivo": str(exc),
+            "motivo": str(exc) if isinstance(exc, staged_audit.GitNaoMedido) else "falha de E/S na cópia",
             "copia_isolada": str(staging),
             "achados": [],
             "nomes_pessoais_status": nomes_status,

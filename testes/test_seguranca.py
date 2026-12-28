@@ -323,6 +323,104 @@ class TestHistoricoEPacoteGit(unittest.TestCase):
 
 
 class TestPublicar(unittest.TestCase):
+    def test_publicar_preserva_arvore_por_allowlist(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            repo = _init_repo(base / "origem")
+            (repo / "retido.txt").write_bytes(b"arquivo permitido\n")
+            (repo / "tool.py").write_bytes(b"print(42)\n")
+            (repo / "dados").mkdir()
+            (repo / "dados" / "caixa de teste.txt").write_bytes(b"linha 1\r\nlinha 2\r\n")
+            (repo / "somente-origem.txt").write_bytes(b"fora da selecao\n")
+            _git(repo, "add", ".")
+            # O bit executavel pertence a arvore Git, mesmo sem suporte no filesystem.
+            _git(repo, "config", "core.filemode", "false")
+            _git(repo, "update-index", "--chmod=+x", "tool.py")
+            _git(repo, "commit", "-q", "-m", "arquivos rastreados")
+            (repo / ".gitignore").write_bytes(b"retido.txt\n")
+            (repo / ".gitattributes").write_bytes(b"dados/*.txt text eol=lf\n")
+            # A configuracao local da origem preserva CRLF; o destino nao herda info/attributes.
+            (repo / ".git" / "info" / "attributes").write_bytes(b"dados/*.txt -text\n")
+            _git(repo, "add", ".gitignore", ".gitattributes")
+            _git(repo, "commit", "-q", "-m", "regras posteriores")
+            self.assertEqual(_git(repo, "status", "--porcelain").stdout, b"")
+            permitido = [".gitignore", ".gitattributes", "retido.txt", "tool.py", "dados"]
+            arvore_origem = _git(repo, "ls-tree", "-r", "-z", "HEAD").stdout
+            esperado = {
+                caminho: meta for item in arvore_origem.split(b"\0") if item
+                for meta, caminho in [item.split(b"\t", 1)]
+                if caminho != b"somente-origem.txt"
+            }
+            dest = base / "copia"
+            res = publicar.exportar_copia_limpa(
+                repo, dest, permitidos=permitido, permitir_sem_pii_local=True
+            )
+            self.assertEqual(res["veredito"], "LIMPO", res)
+            self.assertEqual(res["arquivos_exportados"], len(esperado))
+            atual = {
+                caminho: meta for item in _git(dest, "ls-tree", "-r", "-z", "HEAD").stdout.split(b"\0")
+                if item for meta, caminho in [item.split(b"\t", 1)]
+            }
+            self.assertEqual(atual, esperado)
+            self.assertTrue(atual[b"tool.py"].startswith(b"100755 blob "))
+            for caminho, meta in esperado.items():
+                blob = _git(repo, "cat-file", "blob", meta.split()[-1].decode()).stdout
+                self.assertEqual((dest / caminho.decode()).read_bytes(), blob)
+            if os.name == "posix":
+                self.assertTrue((dest / "tool.py").stat().st_mode & 0o100)
+            self.assertFalse((dest / "somente-origem.txt").exists())
+            self.assertEqual(_git(repo, "ls-tree", "-r", "-z", "HEAD").stdout, arvore_origem)
+            self.assertEqual(_git(dest, "rev-list", "--count", "HEAD").stdout.strip(), b"1")
+
+    def test_publicar_exige_cobertura_integral_da_auditoria(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            repo = _init_repo(base / "origem")
+            (repo / "README.md").write_bytes(b"conteudo aprovado\n")
+            _git(repo, "add", "README.md")
+            _git(repo, "commit", "-q", "-m", "original")
+            dest = base / "copia"
+            auditar = staged_audit.auditar_staged
+
+            def medicao_incompleta(*args, **kwargs):
+                resultado = auditar(*args, **kwargs)
+                resultado["blobs_lidos"] = 0
+                return resultado
+
+            with mock.patch.object(staged_audit, "auditar_staged", side_effect=medicao_incompleta):
+                resultado = publicar.exportar_copia_limpa(
+                    repo, dest, permitidos=["README.md"], permitir_sem_pii_local=True
+                )
+            self.assertEqual(resultado["veredito"], "NAO_MEDIDO", resultado)
+            self.assertFalse(dest.exists())
+            self.assertTrue(pathlib.Path(resultado["copia_isolada"]).is_dir())
+
+    def test_publicar_recusa_arvore_final_divergente(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            repo = _init_repo(base / "origem")
+            (repo / "README.md").write_bytes(b"conteudo aprovado\n")
+            _git(repo, "add", "README.md")
+            _git(repo, "commit", "-q", "-m", "original")
+            dest = base / "copia"
+            git_local = publicar._git_local
+
+            def alterar_depois_do_commit(pasta, *args, **kwargs):
+                res = git_local(pasta, *args, **kwargs)
+                if "commit" in args:
+                    (pasta / "README.md").write_bytes(b"conteudo diferente, igualmente benigno\n")
+                    _git(pasta, "add", "README.md")
+                    _git(pasta, "commit", "-q", "--amend", "--no-edit")
+                return res
+
+            with mock.patch.object(publicar, "_git_local", side_effect=alterar_depois_do_commit):
+                resultado = publicar.exportar_copia_limpa(
+                    repo, dest, permitidos=["README.md"], permitir_sem_pii_local=True
+                )
+            self.assertEqual(resultado["veredito"], "NAO_MEDIDO", resultado)
+            self.assertFalse(dest.exists())
+            self.assertTrue(pathlib.Path(resultado["copia_isolada"]).is_dir())
+
     def test_publicar_recusa_sem_pii_local_e_sem_flag_explicita(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             base = pathlib.Path(tmp)
