@@ -8,9 +8,9 @@ TMPDIR="$D" python3 -I -B experimentos.py > "$D/novo.json"
 python3 -I -B verificar.py "$D/novo.json"
 ```
 
-Python deve estar sem `-O`; as invariantes semânticas são conferidas durante a medição. O recibo JSON guarda a identidade do script, valores brutos de cada rodada e latências individuais por rajada, contexto do runtime e hardware **sem** nome de máquina/usuário. O verificador recalcula os resumos e recusa quatro mutações: mediana inventada, pico de concorrência incorreto, percentil incoerente e identidade de script trocada. Ele não autentica o operador nem prova que JSON fabricado é impossível.
+Os dois CLIs recusam `-O` explicitamente, inclusive o worker. O oráculo semântico e as consultas SQLite não dependem de `assert`. O recibo guarda identidade do script, valores brutos, latências individuais, semente, UTC e contexto genérico de runtime/hardware **sem** nome de máquina/usuário; `null` declara informação opcional não medida. O verificador confere proveniência e resumos, recusa 11 mutações (inclusive ausência de máquina, UTC ou semente), aceita casos sintéticos válidos com percentis empatados ou campos opcionais nulos e executa quatro contraprovas em Python `-O`: rejeição dos três pontos de entrada e recusa de uma soma errada em função chamada diretamente. Ele não autentica o operador nem prova que JSON fabricado é impossível.
 
-**Condições:** uma máquina Linux x86_64, i7-1165G7 / 8 CPUs lógicas na afinidade; Python 3.11.16, SQLite 3.53.1, arquivo de ensaio em Btrfs. Uma execução integral; seis rodadas por variante, blocos determinísticos com ordem balanceada para evitar sempre favorecer a primeira/última posição; sem fixar frequência/temperatura, controlar SSD/estado do SO ou parar outros processos. Sem perfis de usuário, rede, cliente real, kernel global modificado, crash forçado ou PC1. Apresentar mediana [mín.–máx.]; arredondamento **somente** na apresentação. Sem teste de significância: observação aqui não prevê outra máquina. Espaço de tempo medido é o bloco de trabalho, não lançamento do script.
+**Condições:** uma máquina Linux x86_64, i7-1165G7 / 8 CPUs lógicas na afinidade; Python 3.11.16, SQLite 3.53.1, arquivo de ensaio em Btrfs. Cada execução integral contém seis rodadas por variante, blocos determinísticos com ordem balanceada para evitar sempre favorecer a primeira/última posição; sem fixar frequência/temperatura, controlar SSD/estado do SO ou parar outros processos. Sem perfis de usuário, rede, cliente real, kernel global modificado, crash forçado ou PC1. Apresentar mediana [mín.–máx.]; arredondamento **somente** na apresentação. Sem teste de significância: observação aqui não prevê outra máquina. Espaço de tempo medido é o bloco de trabalho, não lançamento do script.
 
 ### 1. Escrita local: transação unitária, em lote e única
 
@@ -18,11 +18,11 @@ Python deve estar sem `-O`; as invariantes semânticas são conferidas durante a
 
 | Itens/commit | Lote total ms |
 |---:|---:|
-| 1 | 523,96 [309,58–2.553,16] |
-| 12 | 33,91 [28,08–39,21] |
-| 72 | 4,92 [4,39–7,43] |
+| 1 | 340,38 [326,83–347,70] |
+| 12 | 26,90 [26,02–29,39] |
+| 72 | 4,49 [4,32–4,99] |
 
-**Decisão:** para uma importação cujo aceite só ocorre no fim, testar agrupar commits antes de buscar outro banco. Se cada item precisa confirmação durável imediata, esse ganho muda o contrato e **não** é uma substituição equivalente. A rodada de 2.553,16 ms foi mantida; causa não isolada. Btrfs identifica filesystem, não a política real do hardware em falta de energia. Banco novo não significa disco ou caches frios. Não há conclusão sobre WAL, SQL concorrente nem curva assintótica.
+**Decisão:** para uma importação cujo aceite só ocorre no fim, testar agrupar commits antes de buscar outro banco. Se cada item precisa confirmação durável imediata, esse ganho muda o contrato e **não** é uma substituição equivalente. A série anterior à correção dos falsos verdes está preservada no commit `35fa89f48fdf18f4817545b5a1b79c6d7ecb0b3a` (mediana 523,96 ms e máximo 2.553,16 ms para um registro por commit). A nova série foi medida com os bytes corrigidos; os resumos desta página são dela, sem ocultar a variação entre séries nem imputar causa. Btrfs identifica filesystem, não a política real do hardware em falta de energia. Banco novo não significa disco ou caches frios. Não há conclusão sobre WAL, SQL concorrente nem curva assintótica.
 
 ### 2. Cálculo: materializar ou consumir em fluxo
 
@@ -30,8 +30,8 @@ Python deve estar sem `-O`; as invariantes semânticas são conferidas durante a
 
 | Variante | Tempo ms | Pico Python rastreado |
 |---|---:|---:|
-| Lista materializada | 6,71 [6,09–10,35] | 2.414.640 B em todas as seis |
-| Gerador | 5,72 [5,49–10,42] | 536 B em todas as seis |
+| Lista materializada | 5,36 [5,03–5,65] | 2.414.640 B em todas as seis |
+| Gerador | 4,55 [4,27–5,13] | 536 B em todas as seis |
 
 **Decisão:** se o uso é uma única passagem, medir retenção antes de sugerir uma reescrita nativa. Não há medição de RSS, GC global, GPU, energia, Rust/C, workload textual ou algoritmo que exija indexação. Os intervalos de tempo se sobrepõem; o ensaio sustenta a redução de retenção, não uma afirmação geral de ganho de velocidade. O número de 536 B exclui interpretador, dados anteriores ao tracer e alocações não rastreadas.
 
@@ -41,9 +41,9 @@ Rajada de 40 operações locais, capacidade simulada do serviço = 4; quatro ope
 
 | Limite do cliente | Lote total ms | p95 da rajada ms (mediana de 6 p95, não p95 global) | Máx. admitidas |
 |---:|---:|---:|---:|
-| 1 | 153,13 [152,71–161,62] | 146,90 | 1 |
-| 4 | 41,92 [41,72–42,47] | 38,73 | 4 |
-| 40 | 41,94 [41,87–43,12] | 38,74 | 40 |
+| 1 | 154,58 [152,98–156,12] | 148,31 | 1 |
+| 4 | 41,67 [41,11–42,50] | 38,93 | 4 |
+| 40 | 41,85 [40,93–42,84] | 38,98 | 40 |
 
 **Decisão:** 4 sobrepôs esperas e 40 não mostrou benefício identificável sobre 4; os intervalos se sobrepõem. Não é prova de equivalência estatística, valor universal de limite, gasto de RAM ou p99 em tráfego contínuo. Se a carga real for independente e contínua, fixe as chegadas e capture eventos atrasados, falhos e desistências.
 

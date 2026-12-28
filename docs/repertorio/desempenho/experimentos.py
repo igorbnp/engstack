@@ -22,6 +22,10 @@ NJOBS = 40
 REPS = 6
 SEED = 11849
 
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
 def q(vals, p):
     """Nearest rank; usar só quando a população faz sentido para o alvo."""
     return sorted(vals)[max(1, math.ceil(len(vals)*p))-1]
@@ -40,9 +44,11 @@ def sql(group):
     with tempfile.TemporaryDirectory() as td:
         path = Path(td)/"fixture.db"
         with sqlite3.connect(path, isolation_level=None) as conn:
-            assert conn.execute("PRAGMA journal_mode=DELETE").fetchone()[0].lower() == 'delete'
+            journal = conn.execute("PRAGMA journal_mode=DELETE").fetchone()[0]
+            require(journal.lower() == 'delete', 'journal incorreto')
             conn.execute("PRAGMA synchronous=FULL")
-            assert conn.execute("PRAGMA synchronous").fetchone()[0] == 2
+            synchronous = conn.execute("PRAGMA synchronous").fetchone()[0]
+            require(synchronous == 2, 'synchronous incorreto')
             conn.execute("CREATE TABLE x(id INTEGER PRIMARY KEY, v INTEGER NOT NULL)")
             start = time.perf_counter_ns()
             for pos in range(0, NROWS, group):
@@ -52,9 +58,10 @@ def sql(group):
             elapsed =(time.perf_counter_ns()-start)/1e6
         conn.close()
         with sqlite3.connect(path) as restored:
-            assert restored.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+            integrity = restored.execute("PRAGMA integrity_check").fetchone()
+            require(integrity == ("ok",), 'integridade SQLite incorreta')
             rows = restored.execute("SELECT id,v FROM x ORDER BY id").fetchall()
-            assert rows == [(i,i*i) for i in range(NROWS)]
+            require(rows == [(i,i*i) for i in range(NROWS)], 'dados persistidos incorretos')
         restored.close()
     return elapsed
 
@@ -68,7 +75,7 @@ def memchild(mode, trace):
     result = sum(list(values()) if mode=="list" else values())
     elapsed = (time.perf_counter_ns()-t)/1e6
     peak = tracemalloc.get_traced_memory()[1] if trace else None
-    assert result == 37347306, result
+    require(result == 37347306, 'soma incorreta')
     return peak if trace else elapsed
 
 async def io(concurrency):
@@ -88,8 +95,8 @@ async def io(concurrency):
         return (i,i*i)
     got=await asyncio.gather(*(one(i) for i in range(NJOBS)))
     end=(time.perf_counter_ns()-start)/1e6
-    assert got==[(i,i*i) for i in range(NJOBS)]
-    assert maxflight==min(NJOBS,concurrency)
+    require(got==[(i,i*i) for i in range(NJOBS)], 'resultado assíncrono incorreto')
+    require(maxflight==min(NJOBS,concurrency), 'admissão incorreta')
     return dict(batch_ms=end,p50_ms=q(latency,.50),p95_ms=q(latency,.95),admitted_max=maxflight, latencies_ms=latency)
 
 def machine():
@@ -128,8 +135,9 @@ def run():
                 logic_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),seed=SEED,reps=REPS,rows=NROWS,integers=NINT,jobs_per_burst=NJOBS,results=raw)
 
 if __name__=="__main__":
+    if not __debug__:
+        raise SystemExit('modo otimizado (-O) não permitido')
     if len(sys.argv)>1 and sys.argv[1]=="worker":
         print(json.dumps(memchild(sys.argv[2],bool(int(sys.argv[3])))))
     else:
-        assert __debug__, "Checks must be enabled"
         print(json.dumps(run(),indent=2,sort_keys=True))
