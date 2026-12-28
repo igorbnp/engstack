@@ -2,7 +2,8 @@
 
 Garantias:
 - Recusa symlinks (120000) e submódulos (160000) entre os permitidos.
-- Preserva caminhos, bytes e modos Git selecionados (100644/100755).
+- Preserva caminhos, bytes originais de HEAD e modos Git selecionados (100644/100755).
+- Seleção por caminhos Git UTF-8; caminhos fora da allowlist não são importados.
 - Executa `staged_audit` e `historico` antes de liberar o destino final.
 - NUNCA executa `git push` nem `--force`.
 - Se bloqueada, mantém a cópia isolada em pasta `.nao-publicar-<uuid>` e retorna erro.
@@ -22,12 +23,25 @@ from . import historico, pii, safety, staged_audit
 
 
 def _normalizar_lista(itens: Iterable[str]) -> list[str]:
+    """Valida caminhos Git relativos; o nome escolhido nunca é reescrito."""
+    if isinstance(itens, (str, bytes, dict)):
+        raise staged_audit.GitNaoMedido("allowlist deve conter uma coleção de caminhos")
+    try:
+        iterator = iter(itens)
+    except TypeError as exc:
+        raise staged_audit.GitNaoMedido("allowlist deve conter uma coleção de caminhos") from exc
     limpos: list[str] = []
-    for raw in itens:
-        item = str(raw).replace("\\", "/").strip().strip("/")
-        if not item:
-            continue
-        if ".." in item.split("/") or item.startswith("/") or (len(item) >= 2 and item[1] == ":"):
+    for item in iterator:
+        if not isinstance(item, str) or not item or not item.strip():
+            raise staged_audit.GitNaoMedido("item inválido na allowlist")
+        try:
+            # A validação não converte espaços, separadores nem Unicode.
+            item.encode("utf-8", errors="strict")
+        except UnicodeError as exc:
+            raise staged_audit.GitNaoMedido("item inválido na allowlist") from exc
+        if ("\x00" in item or "\\" in item or
+                any(parte in {"", ".", ".."} for parte in item.split("/")) or
+                (len(item) >= 2 and item[1] == ":")):
             raise staged_audit.GitNaoMedido("item inválido na allowlist")
         limpos.append(item)
     return limpos
@@ -49,17 +63,22 @@ def _carregar_allowlist(caminho: pathlib.Path) -> list[str]:
 
 
 def _esta_permitido(rel: str, allowlist: list[str]) -> bool:
-    norm = rel.replace("\\", "/")
-    return any(norm == p or norm.startswith(p + "/") for p in allowlist)
+    # ls-tree usa separadores "/" no próprio caminho Git. Não confunda
+    # uma barra invertida literal da origem com um separador de diretório.
+    return any(rel == p or rel.startswith(p + "/") for p in allowlist)
 
 
 def _repo_sujo(repo: pathlib.Path) -> bool:
-    proc = staged_audit.run_git(repo, "status", "--porcelain", "-z")
-    for entry in proc.stdout.decode("utf-8", errors="replace").split("\0"):
-        if not entry.strip():
+    # -z devolve nomes Git literais; sem renames, cada registro contém um
+    # único nome. Ignorar apenas vivo/ real, nunca um caminho parecido.
+    proc = staged_audit.run_git(repo, "--no-replace-objects", "status", "--porcelain", "-z", "--no-renames")
+    for entry in proc.stdout.split(b"\0"):
+        if not entry:
             continue
-        caminho = entry[3:].replace("\\", "/").strip()
-        if caminho == "vivo" or caminho.startswith("vivo/"):
+        if len(entry) < 4 or entry[2:3] != b" ":
+            return True
+        caminho = entry[3:]
+        if caminho == b"vivo" or caminho.startswith(b"vivo/"):
             continue
         return True
     return False
@@ -81,21 +100,30 @@ def _git_local(
     return proc.stdout
 
 
-def _ler_arvore(repo: pathlib.Path, ref: str) -> dict[str, tuple[str, str]]:
-    """Snapshot de caminho -> (modo, objeto); nunca substitui bytes inválidos no nome."""
-    bruto = staged_audit.run_git(repo, "ls-tree", "-r", "-z", ref).stdout
+def _ler_arvore(
+    repo: pathlib.Path, ref: str, allowlist: list[str] | None = None
+) -> dict[str, tuple[str, str]]:
+    """Lê caminhos/objetos originais; filtra por bytes antes de decodificar nomes."""
+    bruto = staged_audit.run_git(repo, "--no-replace-objects", "ls-tree", "-r", "-z", ref).stdout
     arvore: dict[str, tuple[str, str]] = {}
     try:
-        for raw in bruto.decode("utf-8").split("\0"):
+        prefixos = None if allowlist is None else [p.encode("utf-8") for p in allowlist]
+        for raw in bruto.split(b"\0"):
             if not raw:
                 continue
-            meta, caminho = raw.split("\t", 1)
-            modo, _tipo, objeto = meta.split()
+            meta, caminho_bruto = raw.split(b"\t", 1)
+            if prefixos is not None and not any(
+                caminho_bruto == p or caminho_bruto.startswith(p + b"/") for p in prefixos
+            ):
+                # Nome não portável fora do escopo não bloqueia nem entra na cópia.
+                continue
+            caminho = caminho_bruto.decode("utf-8", errors="strict")
+            modo, _tipo, objeto = meta.decode("ascii").split()
             if not caminho or caminho in arvore:
                 raise ValueError("caminho inválido ou duplicado")
             arvore[caminho] = (modo, objeto)
     except (UnicodeError, ValueError) as exc:
-        raise staged_audit.GitNaoMedido("não foi possível ler a árvore Git sem perdas") from exc
+        raise staged_audit.GitNaoMedido("não foi possível ler a árvore Git selecionada sem perdas") from exc
     return arvore
 
 
@@ -107,7 +135,14 @@ def _montar_indice(
     esperado = {}
     registros = []
     for caminho, (modo, objeto) in selecionados.items():
-        bruto = staged_audit.run_git(repo, "cat-file", "blob", objeto).stdout
+        bruto = staged_audit.run_git(repo, "--no-replace-objects", "cat-file", "blob", objeto).stdout
+        # Recalcula o OID com o formato de objetos da origem, sem escrever nela.
+        # Comparar só com o hash novo do destino não prova identidade original.
+        confirmado = staged_audit.run_git(
+            repo, "--no-replace-objects", "hash-object", "--stdin", "--no-filters", entrada=bruto
+        ).stdout.strip()
+        if confirmado != objeto.encode("ascii"):
+            raise staged_audit.GitNaoMedido("bytes do blob divergem do objeto selecionado em HEAD")
         novo_objeto = _git_local(
             staging, "hash-object", "-w", "--stdin", "--no-filters", env=env, entrada=bruto
         ).decode("ascii").strip()
@@ -127,7 +162,7 @@ def _materializar(
     for caminho, (modo, objeto) in selecionados.items():
         alvo = staging / caminho
         alvo.parent.mkdir(parents=True, exist_ok=True)
-        alvo.write_bytes(staged_audit.run_git(staging, "cat-file", "blob", objeto).stdout)
+        alvo.write_bytes(staged_audit.run_git(staging, "--no-replace-objects", "cat-file", "blob", objeto).stdout)
         if modo == "100755" and os.name == "posix":
             permissoes = alvo.stat().st_mode & 0o777
             # Acrescenta execução a quem tem leitura, sem ampliar acesso concedido pelo umask.
@@ -179,14 +214,14 @@ def exportar_copia_limpa(
             lista_arq = pathlib.Path(caminho_lista) if caminho_lista else (repo_path / "publicar.json")
             allowlist = _carregar_allowlist(lista_arq)
 
-        entradas = _ler_arvore(repo_path, "HEAD")
+        entradas = _ler_arvore(repo_path, "HEAD", allowlist)
         ausentes = [p for p in allowlist if not any(_esta_permitido(c, [p]) for c in entradas)]
         if ausentes:
             raise staged_audit.GitNaoMedido(
                 f"allowlist referencia caminhos inexistentes em HEAD: {', '.join(ausentes)}"
             )
 
-        selecionados = {c: v for c, v in entradas.items() if _esta_permitido(c, allowlist)}
+        selecionados = entradas
         for caminho, (modo, _objeto) in selecionados.items():
             if modo == "120000":
                 return {
