@@ -1,39 +1,20 @@
 {
-  "versao": 1,
   "id": "PROVA-001",
-  "titulo": "Descricao curta do comportamento comprovado",
-  "perfil": "cli",
-  "risco": "medio",
-  "comandos": [
-    {
-      "nome": "check_higiene",
-      "tipo": "check",
-      "cmd": ["python", "engstack.py", "check", "--repo", "."],
-      "espera_exit": 0,
-      "contem": [],
-      "nao_contem": []
-    },
-    {
-      "nome": "caso_positivo",
-      "tipo": "positiva",
-      "cmd": ["python", "engstack.py", "doctor", "--json"],
-      "espera_exit": 0,
-      "contem": ["PASSOU"],
-      "nao_contem": []
-    },
-    {
-      "nome": "caso_negativo",
-      "tipo": "negativa",
-      "cmd": ["python", "engstack.py", "route", "--intencao", "invalida"],
-      "espera_exit": 2,
-      "contem": [],
-      "nao_contem": []
-    }
+  "titulo": "Route em modo rapido retorna JSON valido e rejeita intencao invalida",
+  "comando": [
+    "@python",
+    "-B",
+    "-m",
+    "unittest",
+    "testes.test_cli.TestEngstackCLI.test_route_modo_rapido_minimo",
+    "testes.test_cli.TestEngstackCLI.test_route_rejeita_intencao_invalida"
   ],
-  "errata": {
-    "obrigatoria": false,
-    "arquivo": "templates/errata.md",
-    "commit_defeituoso": null
-  },
-  "notas": "Substitua os comandos pelos fluxos reais do produto. Um HTTP 200 ou arquivo existente nao basta como prova funcional."
+  "cwd": "..",
+  "inputs": [
+    "engstack.py",
+    "testes/test_cli.py"
+  ],
+  "outputs": [],
+  "timeout_s": 60,
+  "env_allow": []
 }

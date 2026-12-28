@@ -74,6 +74,39 @@ class TestProofRun(unittest.TestCase):
                 rc = proof_run.cli_proof(["verify", str(spec), "--receipt", str(recibo), "--json"])
             self.assertEqual(rc, 1)
 
+    def test_python_portavel_vincula_argv_exato_ao_token(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            spec = base / "spec.json"
+            command = ["@python", "-c", "print('ok')", "@python"]
+            spec.write_text(json.dumps({"id": "prova-python-port", "comando": command}), encoding="utf-8")
+            ins = proof_run.inspect_spec(spec)
+            esperado = [str(pathlib.Path(sys.executable)), *command[1:]]
+            self.assertEqual(ins["comando"], esperado)
+
+            # Mudança do interpretador resolvido invalida aprovação antes do subprocesso.
+            outro = base / "outro-executavel"
+            outro.write_bytes(b"fixture")
+            with mock.patch.object(proof_run.sys, "executable", str(outro)):
+                self.assertNotEqual(proof_run.inspect_spec(spec)["token"], ins["token"])
+                with mock.patch.object(proof_run.subprocess, "run") as run:
+                    with self.assertRaises(proof_run.ProofError):
+                        proof_run.run_spec(spec, ins["token"])
+                    run.assert_not_called()
+
+            for ausente in (None, "", "python-inexistente"):
+                with self.subTest(ausente=ausente), mock.patch.object(proof_run.sys, "executable", ausente):
+                    with self.assertRaises(proof_run.ProofError):
+                        proof_run.inspect_spec(spec)
+
+            result = proof_run.run_spec(spec, ins["token"])
+            self.assertEqual(result["status"], "PASS")
+            self.assertEqual(result["comando"], esperado)
+
+            # Um "python" literal continua literal; não o reinterprete.
+            spec.write_text(json.dumps({"id": "prova-python-literal", "comando": ["python", "--version"]}), encoding="utf-8")
+            self.assertEqual(proof_run.inspect_spec(spec)["comando"], ["python", "--version"])
+
     def test_snapshot_unico_sem_releitura_e_mutacao_durante_execucao_vira_stale(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             base = pathlib.Path(tmp)
