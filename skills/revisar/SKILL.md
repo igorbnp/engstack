@@ -21,7 +21,7 @@ description: Revisao adversarial em contexto limpo, auditoria em fases com achad
 ## Fluxo (em fases)
 
 1. **Contexto limpo**: comece pelo diff/codigo final, contrato e criterios de aceite — nao pelo otimismo do autor.
-2. **Fase 1 — Superficie e fronteiras**: mapeie entradas nao confiaveis, permissoes, acesso a disco/rede, segredos e migracoes de dados.
+2. **Fase 1 — Superficie e fronteiras**: mapeie entradas nao confiaveis, permissoes, acesso a disco/rede, segredos e migracoes de dados. Em auditoria, declare denominador, itens examinados, exclusoes e risco residual; nao generalize amostra para todo o alvo.
 3. **Fase 2 — Logica e casos de borda**: procure falsos positivos em testes, estados impossiveis, race conditions, tratamento de erro silencioso e violacoes de idempotencia.
 4. **Fase 3 — Reproducao**: transforme cada suspeita em **achado reproduzivel** (arquivo, linha, passos de reproducao, impacto real, severidade `critica|alta|media|baixa`).
 5. **Fase 4 — Validacao de cobertura**: verifique se existe contraprova negativa (o teste realmente falha quando o bug volta?).

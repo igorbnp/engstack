@@ -33,6 +33,7 @@ Leia apenas o perfil da plataforma alvo antes de editar:
 ## Regras de fronteira
 
 - Edite somente os arquivos necessarios para a tarefa (evite refatoracao oportuna fora do escopo).
+- Em refatoracao material, caracterize o comportamento antes e depois com o mesmo oraculo; separe mudanca funcional em fatia propria. Preserve invariantes e adicione contraprova de regressao.
 - Nunca grave segredos, caminhos absolutos pessoais ou dados reais de clientes em codigo, exemplos ou fixtures.
 
 ## Prova de pronto

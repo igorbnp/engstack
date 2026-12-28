@@ -10,6 +10,7 @@
 
 - Fases cobertas: superficie/fronteiras, logica/bordas, reproducao de achados, contraprovas negativas.
 - O que ficou **`NAO_MEDIDO`**: `<listar honestamente>`
+- Auditoria material (opcional): universo/denominador, examinados, excluidos e risco residual. Para refatoracao, oraculo antes/depois e alteracoes funcionais separadas.
 
 ## Achados bloqueadores
 
