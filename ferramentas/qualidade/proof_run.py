@@ -17,6 +17,7 @@ import os
 import pathlib
 import subprocess
 import sys
+import tempfile
 import time
 from typing import Any
 
@@ -93,6 +94,12 @@ def _carregar_spec(spec_path: str | os.PathLike[str]) -> tuple[dict[str, Any], s
     if not isinstance(outputs, list) or not all(isinstance(x, str) and x for x in outputs):
         raise ProofError("campo 'outputs' deve ser lista de strings")
 
+    exigir_outputs_novos = dados.get("exigir_outputs_novos", False)
+    if not isinstance(exigir_outputs_novos, bool):
+        raise ProofError("campo 'exigir_outputs_novos' deve ser booleano")
+    if exigir_outputs_novos and not outputs:
+        raise ProofError("exigir_outputs_novos requer pelo menos um output")
+
     timeout_s = dados.get("timeout_s", DEFAULT_TIMEOUT_S)
     if isinstance(timeout_s, bool) or not isinstance(timeout_s, (int, float)) or timeout_s <= 0 or timeout_s > MAX_TIMEOUT_S:
         raise ProofError(f"campo 'timeout_s' deve estar entre 0 e {MAX_TIMEOUT_S}")
@@ -117,6 +124,7 @@ def _carregar_spec(spec_path: str | os.PathLike[str]) -> tuple[dict[str, Any], s
         "cwd": str(cwd),
         "inputs": list(inputs),
         "outputs": list(outputs),
+        "exigir_outputs_novos": exigir_outputs_novos,
         "timeout_s": float(timeout_s),
         "env_allow": list(env_allow),
     }
@@ -141,6 +149,68 @@ def _hash_lista(itens: list[str], base: pathlib.Path, *, exigir_existir: bool) -
     return hashes
 
 
+def _verificar_outputs_novos(spec: dict[str, Any], cwd: pathlib.Path) -> None:
+    if not spec["exigir_outputs_novos"]:
+        return
+    for item in spec["outputs"]:
+        alvo = _resolver_arquivo(item, cwd)
+        if alvo.exists() or alvo.is_symlink():
+            raise ProofError(f"output deve estar ausente antes da prova: {item}")
+
+
+def _verificar_destino_recibo(
+    destino: pathlib.Path,
+    protegidos: list[pathlib.Path],
+    esperado: pathlib.Path | None = None,
+) -> pathlib.Path:
+    """Checa identidade e caminho antes e depois da execução isolada."""
+    try:
+        resolvido = destino.resolve()
+        if destino.is_symlink() or (esperado is not None and resolvido != esperado):
+            raise ProofError("destino do recibo mudou ou e link simbolico")
+        for protegido in protegidos:
+            if resolvido == protegido.resolve() or (
+                destino.exists() and protegido.exists() and destino.samefile(protegido)
+            ):
+                raise ProofError("recibo nao pode substituir spec, input ou output")
+    except (OSError, RuntimeError) as exc:
+        raise ProofError("falha ao verificar destino do recibo") from exc
+    return resolvido
+
+
+def _gravar_recibo_atomico(
+    destino: pathlib.Path,
+    protegidos: list[pathlib.Path],
+    esperado: pathlib.Path,
+    recibo: dict[str, Any],
+) -> None:
+    """Troca o nome, nunca escreve no inode existente (inclusive hardlink)."""
+    temporario: pathlib.Path | None = None
+    try:
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        _verificar_destino_recibo(destino, protegidos, esperado)
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=destino.parent,
+            prefix=".proof-receipt-", delete=False,
+        ) as arquivo:
+            temporario = pathlib.Path(arquivo.name)
+            arquivo.write(json.dumps(recibo, ensure_ascii=False, indent=2) + "\n")
+            arquivo.flush()
+            os.fsync(arquivo.fileno())
+        # Revalida após o comando e imediatamente antes da troca de nome.
+        _verificar_destino_recibo(destino, protegidos, esperado)
+        os.replace(temporario, destino)
+        temporario = None
+    except OSError as exc:
+        raise ProofError("falha ao gravar recibo atomicamente") from exc
+    finally:
+        if temporario is not None:
+            try:
+                temporario.unlink(missing_ok=True)
+            except OSError as exc:
+                raise ProofError("falha ao limpar recibo temporario") from exc
+
+
 def _calcular_token(spec_sha: str, spec: dict[str, Any], input_hashes: dict[str, str | None]) -> str:
     payload = {
         "spec_sha256": spec_sha,
@@ -159,6 +229,7 @@ def inspect_spec(spec_path: str | os.PathLike[str]) -> dict[str, Any]:
     if not cwd.is_dir():
         raise ProofError("diretório cwd inexistente")
     input_hashes = _hash_lista(spec["inputs"], cwd, exigir_existir=True)
+    _verificar_outputs_novos(spec, cwd)
     token = _calcular_token(spec_sha, spec, input_hashes)
     return {
         "status": "INSPECTED",
@@ -169,6 +240,7 @@ def inspect_spec(spec_path: str | os.PathLike[str]) -> dict[str, Any]:
         "cwd": spec["cwd"],
         "inputs": input_hashes,
         "outputs": spec["outputs"],
+        "exigir_outputs_novos": spec["exigir_outputs_novos"],
         "timeout_s": spec["timeout_s"],
     }
 
@@ -191,6 +263,15 @@ def run_spec(
     token_calculado = _calcular_token(spec_sha, spec, input_hashes)
     if not approve_token or not hmac.compare_digest(str(approve_token), token_calculado):
         raise ProofError("token de aprovação inválido ou desatualizado")
+
+    _verificar_outputs_novos(spec, cwd)
+    destino_recibo = pathlib.Path(receipt_path).absolute() if receipt_path is not None else None
+    protegidos = [sp, *(
+        _resolver_arquivo(nome, cwd) for nome in spec["inputs"] + spec["outputs"]
+    )]
+    destino_resolvido = (
+        _verificar_destino_recibo(destino_recibo, protegidos) if destino_recibo is not None else None
+    )
 
     env = {k: os.environ[k] for k in _SAFE_ENV_KEYS if k in os.environ}
     for k in spec["env_allow"]:
@@ -220,6 +301,11 @@ def run_spec(
         raise ProofError(f"falha ao executar comando: {exc.__class__.__name__}") from exc
     duracao = round(time.monotonic() - inicio, 4)
 
+    # O comando pode ter criado um alias para um arquivo protegido: nunca
+    # grave um recibo antes de revalidar os nomes e identidades resultantes.
+    if destino_recibo is not None:
+        _verificar_destino_recibo(destino_recibo, protegidos, destino_resolvido)
+
     try:
         spec_sha_pos = _sha256_bytes(sp.read_bytes()) if sp.is_file() else None
     except OSError:
@@ -230,6 +316,10 @@ def run_spec(
     outputs_hashes = _hash_lista(spec["outputs"], cwd, exigir_existir=False)
     inputs_imutaveis = inputs_pos == input_hashes
     outputs_ok = all(v is not None for v in outputs_hashes.values())
+    if spec["exigir_outputs_novos"]:
+        outputs_ok = outputs_ok and not any(
+            _resolver_arquivo(nome, cwd).is_symlink() for nome in spec["outputs"]
+        )
 
     if not spec_imutavel or not inputs_imutaveis:
         status = "STALE"
@@ -254,14 +344,13 @@ def run_spec(
         "inputs": input_hashes,
         "inputs_imutaveis": inputs_imutaveis,
         "outputs": outputs_hashes,
+        "outputs_novos_exigidos": spec["exigir_outputs_novos"],
         "stdout_sha256": stdout_sha,
         "stderr_sha256": stderr_sha,
         "timestamp_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
     }
-    if receipt_path is not None:
-        rp = pathlib.Path(receipt_path)
-        rp.parent.mkdir(parents=True, exist_ok=True)
-        rp.write_text(json.dumps(recibo, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if destino_recibo is not None and destino_resolvido is not None:
+        _gravar_recibo_atomico(destino_recibo, protegidos, destino_resolvido, recibo)
     return recibo
 
 
@@ -288,6 +377,8 @@ def verify_receipt(
     motivos: list[str] = []
     if recibo.get("spec_sha256") != spec_sha:
         motivos.append("spec alterada desde a execução")
+    if spec["exigir_outputs_novos"] and recibo.get("outputs_novos_exigidos") is not True:
+        motivos.append("recibo sem pre-condicao de outputs novos")
     if recibo.get("comando") != spec["comando"]:
         motivos.append("comando alterado")
 
@@ -297,6 +388,10 @@ def verify_receipt(
         if inputs_atuais.get(nome) != inputs_recibo.get(nome):
             motivos.append(f"input alterado ou ausente: {nome}")
 
+    if spec["exigir_outputs_novos"] and any(
+        _resolver_arquivo(nome, cwd).is_symlink() for nome in spec["outputs"]
+    ):
+        motivos.append("output novo deve ser arquivo regular, nao link simbolico")
     outputs_atuais = _hash_lista(spec["outputs"], cwd, exigir_existir=False)
     outputs_recibo = recibo.get("outputs") or {}
     for nome in sorted(set(outputs_atuais) | set(outputs_recibo)):

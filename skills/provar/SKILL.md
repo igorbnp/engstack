@@ -38,3 +38,13 @@ description: Separa check de proof, exige Errata executavel, provas positivas/ne
 - `check` executado e limpo.
 - `proof verify` (ou suite automatizada equivalente) executado com casos positivos e negativos.
 - Correcao de defeito acompanhada de Errata executavel reproduzivel.
+
+## Saidas novas e recibo
+
+- Para uma saida prometida como nova, declare `"exigir_outputs_novos": true` e
+  pelo menos um output. Inspect e run recusam preexistentes sem remove-los.
+- Use diretorio temporario exclusivo, teste os bytes e efeitos esperados.
+  Modo legado nao garante frescor; verify confere recibo e bytes, nao semantica.
+- Recibo nao pode coincidir com spec, input ou output. A identidade do destino
+  e conferida antes e depois do comando; a gravacao atomica troca o nome, sem
+  escrever pelo inode anterior. Nao e sandbox de filesystem hostil concorrente.
