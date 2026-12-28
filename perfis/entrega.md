@@ -2,7 +2,6 @@
 
 Contrato único para verificar e promover qualquer artefato antes de ativação ou uso real.
 Independente de ambiente, máquina ou plataforma.
-Para mudanças operacionais, veja [Operação](operacao.md): configuração efetiva, promoção, observabilidade e ensaio de recuperação.
 
 ## Estados universais
 
@@ -19,7 +18,8 @@ Nunca transforme `NAO_MEDIDO` em `PASSOU`.
 - Não ative versão com evidência ausente ou recibo de outra revisão.
 - Não publique, assine, apague dados ou altere permissões sem decisão explícita.
 - Não confunda teste do método/mock com prova do artefato construído e instalado.
-- Não descarte a versão anterior antes de validar abertura e rollback com os dados novos.
+- Não descarte a versão anterior antes de validar abertura e rollback sobre cópia de dados efetivamente escritos pela versão nova, quando houver persistência em escopo.
+- Quando recuperação e backup fizerem parte do contrato, prove restauração do backup em destino isolado com dados sintéticos e conferindo abertura, operações úteis e integridade; arquivo criado não prova restauração.
 
 ## Arquitetura e dados
 
