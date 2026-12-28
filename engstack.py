@@ -108,6 +108,18 @@ _PROVAS_POR_INTENCAO: dict[str, list[str]] = {
     "otimizar-ia": ["linha de base medida", "1 variavel por vez com controles intercalados", "teto de memoria"],
 }
 
+# Prova do efeito em Rapido, sem impor artefatos ou publicacao de Casa.
+_PROVAS_RAPIDO: dict[str, list[str]] = {
+    "pesquisar": ["fonte primaria e limite da evidencia"],
+    "planejar": ["resultado, limite e proximo passo verificaveis"],
+    "construir": ["check de seguranca sem falhas", "prova funcional positiva e negativa"],
+    "criar": ["inspecao real do resultado (teclado/contraste/pixels quando UI)"],
+    "revisar": ["achados reproduziveis e limite da revisao"],
+    "auditar": ["achado com contraprova e limite de escopo"],
+    "entregar": ["check limpo (--staged ou repo)", "prova do resultado entregue (reusar a existente)"],
+    "otimizar-ia": ["comparacao antes/depois com controle"],
+}
+
 _PROVAS_RISCO_ALTO = [
     "errata executavel para defeitos corrigidos",
     "revisao adversarial em contexto limpo",
@@ -220,7 +232,7 @@ def run_doctor(as_json: bool = False) -> int:
 
 def build_route(
     intencao: str,
-    risco: str = "medio",
+    risco: str | None = None,
     perfil: str | None = None,
     modo: str = "casa",
     impactos: list[str] | None = None,
@@ -243,6 +255,10 @@ def build_route(
         }
 
     modo_pedido, risco_informado = modo, risco
+    # Omissao nao equivale a risco medio explicitamente declarado.
+    if risco is None:
+        risco = "baixo" if modo == "rapido" else "medio"
+    risco_base = risco
     impactos = list(dict.fromkeys(impactos or []))
     for impacto in impactos:
         if impacto not in _PISOS_IMPACTO:
@@ -251,7 +267,7 @@ def build_route(
         if RISCOS.index(piso) > RISCOS.index(risco):
             risco = piso
     escalonamentos = []
-    if risco != risco_informado:
+    if risco != risco_base:
         escalonamentos.append("risco efetivo elevado pelos efeitos declarados")
     if modo == "rapido" and risco != "baixo":
         modo = "casa"
@@ -263,7 +279,7 @@ def build_route(
         # Reduzir leitura e cerimonia, nao a prova do efeito prometido.
         provas = [
             "verdade operacional (PASSOU/FALHOU/NAO_MEDIDO)",
-            *_PROVAS_POR_INTENCAO[intencao],
+            *_PROVAS_RAPIDO[intencao],
         ]
     else:
         skills = list(_SKILLS_POR_INTENCAO[intencao])
@@ -385,7 +401,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_route = sub.add_parser("route", help="Roteia intencao, risco, perfil e modo.")
     p_route.add_argument("--intencao", choices=INTENCOES, required=True)
-    p_route.add_argument("--risco", choices=RISCOS, default="medio")
+    p_route.add_argument(
+        "--risco", choices=RISCOS, default=None,
+        help="Risco declarado; omitido: baixo em Rapido, medio em Casa. Impactos elevam o piso.",
+    )
     p_route.add_argument("--perfil", choices=PERFIS, default=None)
     p_route.add_argument("--modo", choices=MODOS, default="casa")
     p_route.add_argument(

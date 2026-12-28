@@ -16,7 +16,7 @@ Para rotear uma tarefa antes de agir:
 
 ```bash
 python engstack.py route --intencao construir --risco medio --perfil cli
-python engstack.py route --intencao construir --risco baixo --modo rapido
+python engstack.py route --intencao construir --modo rapido
 python engstack.py route --intencao construir --risco baixo --modo rapido --impacto dados-duraveis
 python engstack.py route --intencao pesquisar --risco alto --modo livre
 ```
@@ -26,10 +26,10 @@ python engstack.py route --intencao pesquisar --risco alto --modo livre
 | Modo | Quando usar | Efeito |
 | --- | --- | --- |
 | **Casa** (`--modo casa`, padrao) | Trabalho normal ou importante | Ativa roteamento, skills aplicaveis, memoria e provas minimas. |
-| **Rapido** (`--modo rapido`) | Baixo risco e reversivel | Menos skills e registros; mantem provas da intencao e verdade operacional. Risco medio/alto recomenda Casa. |
+| **Rapido** (`--modo rapido`) | Baixo risco e reversivel | Menos skills e registros; mantem prova proporcional do efeito e verdade operacional. Risco medio/alto recomenda Casa. |
 | **Livre** (`--modo livre` / *"nao use a casa"*) | Quando quiser agir sem o metodo | Desativa metodo, memoria e orquestracao **naquela tarefa**, preservando restricoes fisicas e regras do servidor Git. |
 
-`--impacto` e repetivel: `incerteza` eleva ao menos a medio; `dados-duraveis`, `contrato-publico`, `permissoes`, `efeito-externo` e `irreversivel` elevam a alto. Declare apenas efeitos reais/materialmente relevantes. `modo` e `risco` no JSON sao efetivos; `modo_solicitado`, `risco_informado` e `escalonamentos` aparecem quando ha efeitos ou escalonamento, explicando a recomendacao. Livre permanece explicito e separado. A rota nao le o codigo nem concede autorizacao. [Criterios e evidencia](docs/pesquisas/2026-12-28-criterio-proporcional.md).
+`--risco` omitido significa baixo quando Rapido foi pedido, medio em Casa; risco medio/alto declarado ou piso material acima de baixo recomenda Casa. `--impacto` e repetivel: `incerteza` eleva ao menos a medio; `dados-duraveis`, `contrato-publico`, `permissoes`, `efeito-externo` e `irreversivel` elevam a alto. Declare apenas efeitos reais/materialmente relevantes. `modo` e `risco` no JSON sao efetivos; `modo_solicitado`, `risco_informado` e `escalonamentos` aparecem quando ha efeitos ou escalonamento, explicando a recomendacao (`risco_informado: null` quando omitido). Livre permanece explicito e separado. A rota nao le o codigo nem concede autorizacao. Em Rapido, use a prova de efeito ja disponivel; nao se exige novo recibo nem publicacao. Se o projeto ja exige `proof verify` ou outro gate, ele continua obrigatorio.
 
 ## Subcomandos da CLI (`engstack.py`)
 
@@ -64,6 +64,26 @@ A memoria informa e **nunca autoriza**. Fica separada fisicamente em 4 espacos:
 4. **Privado / Quarentena** — registros sensiveis ou retirados com tombstone; nunca entram em exportacoes publicas nem no contexto automatico.
 
 Orcamento padrao de contexto: cerca de 5 fichas (~1000 tokens) por tarefa.
+
+### Ficha duravel de tarefa
+
+Os comandos `memoria tarefa criar --arquivo CAMINHO ...`, `memoria tarefa ler
+--arquivo CAMINHO` e `memoria tarefa efeito --arquivo CAMINHO --chave CHAVE
+--descricao DESCRICAO` registram o progresso local. Criar em caminho ocupado
+falha sem sobrescrever a ficha. O registro de efeito le, altera e grava sob a
+mesma trava, preservando registros confirmados por outros processos.
+
+Na API Python, atualize usando `carregar_ficha_tarefa`, modifique a ficha e
+depois use `salvar_ficha_tarefa`. A gravacao compara a revisao observada com a
+atual sob trava. Em caso de conflito, releia e reaplique a alteracao; nao
+regrave a copia obsoleta. Uma versao de esquema desconhecida e recusada.
+
+A troca atomica protege o arquivo contra escrita parcial; apos interrupcao,
+releia a ficha antes de repetir um efeito e use a mesma chave idempotente.
+Isto protege o registro local, nao torna transacionais efeitos externos nem
+garante durabilidade contra falha fisica do disco. Escritores devem usar
+essa versao da API/CLI para respeitar a trava; nao misture escritores antigos
+ou alteracoes manuais concorrentes.
 
 ## Estrutura do repositorio
 
