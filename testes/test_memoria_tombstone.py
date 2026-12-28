@@ -189,6 +189,151 @@ class TestTombstoneIntegridade(unittest.TestCase):
         self.assertTrue(r["em_quarentena"])
         self.assertEqual(antes, self._snapshot())
 
+    def test_p0_ledger_valido_antigo_nao_restaura_nem_regride(self):
+        self._preparar()
+        antigo = self.tomb_valido
+        self.motor.esquecer("manter", agora=self.t0)
+        atual = self.tomb.read_bytes()
+        self.assertGreater(json.loads(atual)["geracao"], json.loads(antigo)["geracao"])
+        self.tomb.write_bytes(antigo)
+        antes = self._snapshot()
+        with self.assertRaises(ErroQuarentena):
+            self.motor.restaurar_privado(self.backup)
+        self.assertEqual(antes, self._snapshot())
+        for call in (
+            lambda: self.motor.obter("expiravel", "privado"),
+            lambda: self.motor.buscar("ensaio", "privado"),
+            lambda: self.motor.contexto("ensaio", "privado"),
+            lambda: self._guardar("nova"),
+            lambda: self.motor.esquecer("expiravel"),
+            lambda: self.motor.reindexar("privado"),
+        ):
+            with self.subTest(operacao=call):
+                with self.assertRaises(ErroQuarentena):
+                    call()
+                self.assertEqual(antes, self._snapshot())
+        with mock.patch.object(self.motor, "_listar_fichas_disco", side_effect=AssertionError("abriu fichas")):
+            rel = self.motor.verificar("privado")
+        self.assertTrue(rel["em_quarentena"])
+        self.assertIsNone(rel["total_fichas"])
+        self.assertEqual(antes, self._snapshot())
+        self.assertEqual(self.motor.obter("mesmo", "projeto").id, "mesmo")
+        # Controle positivo: operador recupera exatamente a guarda mais nova.
+        self.tomb.write_bytes(atual)
+        res = self.motor.restaurar_privado(self.backup)
+        self.assertTrue(res["ativada"])
+        self.assertEqual(res["suprimidas_por_tombstone"], 2)
+        with self.assertRaises(ErroNaoEncontrada):
+            self.motor.obter("manter", "privado")
+
+    def test_p0_restauracao_revalida_geracao_apos_adquirir_trava(self):
+        from contextlib import contextmanager
+        from ferramentas.memoria.modelo import trava_arquivo as trava_original
+
+        self._preparar()
+        antigo = self.tomb_valido
+        self.motor.esquecer("manter", agora=self.t0)
+        atual = self.tomb.read_bytes()
+        antes = self._snapshot()
+        alvo = self.motor._caminho_lock("privado")
+
+        @contextmanager
+        def trava_com_regressao(path, **kwargs):
+            with trava_original(path, **kwargs):
+                if path == alvo:
+                    self.tomb.write_bytes(antigo)
+                yield
+
+        with mock.patch("ferramentas.memoria.motor.trava_arquivo", trava_com_regressao):
+            with self.assertRaises(ErroQuarentena):
+                # Uma guarda externa recente nao autoriza substituir uma guarda
+                # local que contradiz o indice; interrompe antes da troca.
+                externa = self.root / "guarda-recente.json"
+                externa.write_bytes(atual)
+                self.motor.restaurar_privado(self.backup, tombstones_guarda=externa)
+        antes["tombstones.json"] = antigo
+        self.assertEqual(antes, self._snapshot())
+
+    def test_p2_verificar_privado_nao_cria_raiz_nem_trava(self):
+        self.assertFalse(self.priv.exists())
+        rel = self.motor.verificar("privado")
+        self.assertTrue(rel["ok"])
+        self.assertEqual(rel["total_fichas"], 0)
+        self.assertFalse(self.priv.exists())
+        self.priv.mkdir()
+        # Uma raiz existente sem lock nao pode ser lida sem coordenacao.
+        antes = self._snapshot()
+        with mock.patch.object(self.motor, "_listar_fichas_disco", side_effect=AssertionError("leu sem trava")):
+            rel = self.motor.verificar("privado")
+        self.assertFalse(rel["ok"])
+        self.assertIsNone(rel["total_fichas"])
+        self.assertEqual(antes, self._snapshot())
+
+    def test_p2_verificar_nao_inicializa_trava_vazia(self):
+        self.priv.mkdir()
+        lock = self.priv / ".lock"
+        lock.write_bytes(b"")
+        antes = self._snapshot()
+        with mock.patch.object(self.motor, "_listar_fichas_disco", side_effect=AssertionError("leu sem trava")):
+            rel = self.motor.verificar("privado")
+        self.assertFalse(rel["ok"])
+        self.assertIsNone(rel["total_fichas"])
+        self.assertEqual(antes, self._snapshot())
+
+    def test_p0_geracao_em_caminho_com_espaco_e_caracteres_uri(self):
+        self.priv = self.root / "privado espaço # 50%"
+        self.motor = MotorMemoria(self.proj, self.priv)
+        self.tomb = self.priv / "tombstones.json"
+        self._guardar("um")
+        self._guardar("dois")
+        self.motor.esquecer("um", agora=self.t0)
+        antigo = self.tomb.read_bytes()
+        self.motor.esquecer("dois", agora=self.t0)
+        self.assertTrue(self.motor.verificar("privado")["ok"])
+        self.tomb.write_bytes(antigo)
+        antes = self._snapshot()
+        with self.assertRaises(ErroQuarentena):
+            self.motor.reindexar("privado")
+        self.assertEqual(antes, self._snapshot())
+
+    def test_p0_diagnostico_de_cache_antigo_nao_consulta_linhas(self):
+        from ferramentas.memoria.indice import IndiceMemoria
+
+        self._preparar()
+        alvo = self.origin
+        unlink_original = Path.unlink
+
+        def interromper(path, *args, **kwargs):
+            if path == alvo:
+                raise OSError("fixture: limpeza interrompida")
+            return unlink_original(path, *args, **kwargs)
+
+        with mock.patch.object(Path, "unlink", interromper):
+            with self.assertRaises(OSError):
+                self.motor.esquecer("manter", agora=self.t0)
+        antes = self._snapshot()
+        with mock.patch.object(IndiceMemoria, "listar_hashes", side_effect=AssertionError("leu cache antigo")), \
+             mock.patch.object(IndiceMemoria, "buscar", side_effect=AssertionError("consultou cache antigo")):
+            rel = self.motor.verificar("privado")
+        self.assertFalse(rel["ok"])  # residuo em disco
+        self.assertTrue(any("geracao" in aviso for aviso in rel["avisos"]))
+        self.assertEqual(antes, self._snapshot())
+        self.motor.esquecer("manter", agora=self.t0)
+        self.assertTrue(self.motor.verificar("privado")["ok"])
+
+    def test_p0_cache_ilegivel_nao_substitui_guarda_nem_impede_reconstrucao(self):
+        self._preparar()
+        db = self.motor._caminho_db("privado")
+        guarda = self.tomb.read_bytes()
+        db.write_bytes(b"fixture de indice ilegivel")
+        # A prova da geracao se perdeu no cache. A guarda autentica ainda
+        # protege as exclusoes e o proprio cache continua reconstruivel.
+        self.motor.reindexar("privado")
+        self.assertEqual(guarda, self.tomb.read_bytes())
+        with self.assertRaises(ErroNaoEncontrada):
+            self.motor.obter("eliminar", "privado")
+        self.assertTrue(self.motor.verificar("privado")["ok"])
+
     def test_p0_ausencia_ledger_com_geracao_conhecida_nao_vira_zero(self):
         self._preparar()
         self.tomb.unlink()

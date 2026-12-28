@@ -143,7 +143,7 @@ class IndiceMemoria:
     def _conectar(self, caminho: Path | None = None, *, readonly: bool = False) -> sqlite3.Connection:
         alvo = caminho or self.caminho_db
         if readonly:
-            uri = f"file:{alvo.resolve().as_posix()}?mode=ro"
+            uri = f"{alvo.resolve().as_uri()}?mode=ro"
             conn = sqlite3.connect(uri, uri=True, timeout=10.0)
         else:
             alvo.parent.mkdir(parents=True, exist_ok=True)
