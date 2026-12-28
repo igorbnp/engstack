@@ -101,11 +101,13 @@ def estado(
     chromium_bin: str | Path | None = None,
     browsers_path: str | Path | None = None,
 ) -> dict[str, Any]:
-    """Relatorio honesto: retorna NAO_MEDIDO quando navegador nao esta disponivel."""
+    """Descobre caminhos; nunca executa binarios nem certifica sua capacidade."""
     nav = chromium(chromium_bin, browsers_path=browsers_path)
     return {
-        "status": "PASSOU" if nav else "NAO_MEDIDO",
-        "motivo": "" if nav else "Chromium/Playwright nao encontrado via argumento, env explicita ou PATH",
+        "status": "NAO_MEDIDO",
+        "descoberta_chromium": "PASSOU" if nav else "NAO_MEDIDO",
+        "motivo": ("Caminho localizado; execucao, render e jornada nao medidos" if nav
+                   else "Chromium nao localizado por argumento, ambiente explicito ou PATH"),
         "node": node(node_bin),
         "playwright_python": playwright_python(playwright_py),
         "chromium": nav,

@@ -41,6 +41,8 @@ Nunca transforme `NAO_MEDIDO` em `PASSOU`.
 
 ## Empacotamento e evidência
 
+Quando houver promessa de suporte a um destino, use a [matriz de portabilidade](portabilidade.md) para delimitar o que foi realmente exercitado.
+
 - Separe construir, verificar e autorizar publicação.
 - Registre: destino (SO/arquitetura), revisão exata, comando reduzido, código de saída (`0`/`1`/`2`), início/fim em UTC, SHA-256 dos bytes entregues, contagem de casos e evidência reduzida.
 - Nunca registre segredos, credenciais, tokens, chaves privadas ou caminhos privados do dono.
