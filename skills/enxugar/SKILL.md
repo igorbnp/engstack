@@ -15,23 +15,26 @@ description: Remove codigo orfao e testes redundantes com contraprova, mede cust
 - Para cumprir cota de linhas removidas, silenciar falhas, mudar contrato publico ou apagar dados.
 - Sem referencia reproduzivel, limite-se ao inventario e declare o que falta medir.
 
-## Camadas por papel
+## Calibracao por esforco
 
-Descubra as capacidades, custos e cotas disponiveis na sessao. Atribua cada papel ao recurso suficiente mais barato, sem exigir fornecedor ou modelo especifico.
+**Camada 0 (0 tokens)** — comece sempre por um script deterministico. Resuma AST, SQLite/logs, baseline e testes instaveis (flakes) em um digest enxuto.
 
-- **Camada 0** — script deterministico, 0 tokens. Enumere, conte, cronometre e agrupe duplicatas.
-- **Camada 1** — modelo rapido/economico disponivel (local, flash, mini ou luna, por exemplo). Classifique candidatos com arquivo e linha.
-- **Camada 2** — intermediario. Reproduza os achados e prepare a menor mudanca reversivel.
-- **Camada 3** — fronteira, advogado de defesa. Em contexto limpo, procure razoes para preservar cada item e tente refutar o ganho.
+Detecte modelos, niveis de esforco e cotas da sessao. Use o melhor modelo disponivel e adapte o esforco aos controles oferecidos pelo provedor.
 
-Se faltarem modelos, acumule triagem e implementacao. Sem revisor independente, registre a pendencia e nao promova o corte.
+- **Baixo (`low`)** — leitura do digest, triagem, patches triviais e codigo linear bem especificado.
+- **Medio (`medium`, padrao de melhor custo-beneficio)** — implementacao com multiplos requisitos, otimizacao de testes/CI e revisao cega adversarial.
+- **Alto (`high`)** — reserve para concorrencia, locks, I/O, seguranca, migracoes ou investigacao profunda de desempenho.
+
+Use modelos menores, gratuitos ou locais apenas para fan-out mecanico ou quando acabar a cota principal. Na duvida, valide por A/B cego. Com novas tentativas, um modelo menor pode consumir mais tokens e gerar mais bugs que o melhor modelo em `low` ou `medium`, sobretudo em casos de borda.
+
+Em contexto limpo, o revisor independente tenta refutar o ganho e defender cada item. Sem ele, registre a pendencia e nao promova o corte.
 
 ## Fase 0 e modos
 
 Fixe revisao, escopo permitido, exclusoes, metricas, contratos e orcamento cumulativo. Na Camada 0, liste arquivos rastreados elegiveis, referencias e resultados iniciais. Gere um digest por candidato com local, evidencia, risco e comando de reproducao. Exclua segredos e dados pessoais.
 
 - **Modo Economico** (padrao) — Fase 0 → digest → revisao cetica. Aprofunde apenas candidatos sustentados por evidencia, em ate 15 minutos e uma rodada.
-- **Modo Cota Abundante / Local** — com cota perto de resetar ou IA local/gratuita, distribua fatias disjuntas para varredura ampla. Agrupe duplicatas por causa, limite a 30 minutos ou 3 rodadas, o que vier primeiro.
+- **Modo Cota Abundante / Local** — com cota perto de resetar ou IA local/gratuita, distribua tarefas mecanicas em fatias disjuntas para varredura ampla. Agrupe duplicatas por causa, limite a 30 minutos ou 3 rodadas, o que vier primeiro.
 - Nos dois modos, pare se nao houver progresso. Aplique o filtro cetico antes de abrir PR. Descarte ruido de estilo, suspeitas sem prova e trocas de complexidade sem beneficio.
 
 ## Slop Audit 100% + advogado de defesa
