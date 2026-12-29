@@ -22,7 +22,9 @@ class TestTombstoneIntegridade(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="engstack_tombstone_p0_")
         self.addCleanup(self.tmp.cleanup)
-        self.root = Path(self.tmp.name)
+        # Canonicalize only the fixture root before creating paths. Production
+        # code uses realpath; short Windows temp aliases must not skip mocks.
+        self.root = Path(self.tmp.name).resolve()
         self.proj = self.root / "projeto"
         self.priv = self.root / "privado"
         self.motor = MotorMemoria(self.proj, self.priv)
