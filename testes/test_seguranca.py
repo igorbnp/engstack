@@ -66,6 +66,9 @@ def _cpf_valido_sintetico() -> str:
 
 class TestSafety(unittest.TestCase):
     def test_safe_text_rejeita_bidi_e_controles_e_bom(self) -> None:
+        for ch in safety.INVISIVEIS_CF:
+            with self.subTest(codigo=ord(ch)), self.assertRaises(safety.SafetyError):
+                safety.safe_text("abc" + ch + "def")
         self.assertEqual(safety.safe_text("ola mundo\nok\t1"), "ola mundo\nok\t1")
         with self.assertRaises(safety.SafetyError) as ctx:
             safety.safe_text("abc\u202edef")

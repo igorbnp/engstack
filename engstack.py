@@ -11,9 +11,6 @@ from __future__ import annotations
 import argparse
 import importlib
 import json
-import shutil
-import sqlite3
-import subprocess
 import sys
 from pathlib import Path
 from typing import Any, Callable
@@ -140,6 +137,9 @@ def _check_python() -> dict[str, str]:
 
 
 def _check_cli_tool(nome: str, cmd_args: list[str], obrigatorio: bool) -> dict[str, str]:
+    import shutil
+    import subprocess
+
     exe = shutil.which(nome)
     if not exe:
         return {
@@ -175,6 +175,8 @@ def _check_cli_tool(nome: str, cmd_args: list[str], obrigatorio: bool) -> dict[s
 
 
 def _check_sqlite_fts5() -> dict[str, str]:
+    import sqlite3
+
     versao = sqlite3.sqlite_version
     try:
         conn = sqlite3.connect(":memory:")

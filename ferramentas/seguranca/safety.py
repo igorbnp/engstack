@@ -136,6 +136,18 @@ def safe_text(
     if len(value) > max_len:
         raise SafetyError("TEXT_TOO_LONG", f"excede limite de {max_len} caracteres", field=field)
 
+    # isprintable exclui todas as categorias C (inclusive BOM, Cf, Cs e Cc).
+    # Preserve o diagnostico detalhado para controles e subclasses de str.
+    if type(value) is not str or not value.isprintable():
+        _validar_caracteres(value, field, allow_newlines, allow_tabs)
+
+    if check_secrets and contem_segredo(value):
+        raise SafetyError("SECRET_DETECTED", "possível segredo ou credencial detectada (valor omitido)", field=field)
+
+    return value
+
+
+def _validar_caracteres(value: str, field: str, allow_newlines: bool, allow_tabs: bool) -> None:
     for idx, ch in enumerate(value):
         if ch == "\ufeff":
             raise SafetyError("BOM_FORBIDDEN", f"BOM proibido na posição {idx}", field=field)
@@ -150,11 +162,6 @@ def safe_text(
             if allow_tabs and ch == "\t":
                 continue
             raise SafetyError("CONTROL_CHAR", f"caractere de controle Cc proibido (U+{ord(ch):04X})", field=field)
-
-    if check_secrets and contem_segredo(value):
-        raise SafetyError("SECRET_DETECTED", "possível segredo ou credencial detectada (valor omitido)", field=field)
-
-    return value
 
 
 def safe_id(value: Any, *, field: str = "id", max_len: int = 64) -> str:
