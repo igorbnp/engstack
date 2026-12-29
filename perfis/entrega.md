@@ -27,6 +27,7 @@ Para decisões relevantes de persistência, formato de troca, migração ou sinc
 
 - Separe regras de domínio, interface e adaptadores de sistema/plataforma.
 - Defina entradas, saídas, donos de escrita e estratégia de volta antes dos testes.
+- Se a origem deve permanecer intacta e o destino é gravável, avalie sua identidade efetiva, não só os nomes. Prove rejeição ou ausência do efeito proibido quando origem e destino são a mesma referência ou aliases pertinentes ao alvo; teste também caminhos realmente distintos. A comparação prévia de identidade não é proteção completa contra alterações concorrentes. [Exemplos](../docs/provas/origem-e-medicao.md).
 - Em estado persistente, distinga dados autoritativos de cache/derivados e declare quais ações podem escrever cada um. Prove que retirar/recriar cache ou consultar/selecionar sem confirmar não altera dados duráveis fora do efeito contratado. Se houver escritores ou revisões simultâneas, exercite comando sobre vista antiga: preserve alterações não relacionadas e recuse/reconcilie conflito, sem sobrescrever o estado inteiro por conveniência.
 - Escrita durável: valide tamanho, forma e versão antes de alocar; grave em arquivo temporário no mesmo volume, faça `fsync`, troque atomicamente e retenha a geração anterior.
 - Para SQLite: use API de backup (incluindo WAL confirmado), migre em transação explícita com versão e integridade referencial. Sem migração segura, abra em somente leitura.
