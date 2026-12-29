@@ -29,6 +29,7 @@ Leia apenas o perfil da plataforma alvo antes de editar:
 5. **Sem instalacao global oculta**: nao escreva no `HOME`, registro do sistema ou pastas globais sem solicitacao explicita.
 6. **Erros claros e contratos enxutos**: falhe com mensagem acionavel; nunca engula excecao silenciosamente para simular sucesso.
 7. **Verifique imediatamente**: rode os testes e o `check` pertinentes antes de devolver a fatia.
+8. **Git e versionamento de ponta a ponta**: todo manejo de Git (branch, commit limpo, PR, tag anotada SemVer por marco funcional e limpeza pos-merge) e obrigacao do agente, nunca tarefa manual deixada para o dono — sem force-push e respeitando a revisao independente.
 
 Opcional, quando a decisão envolver CI, repetição de jobs, empacotamento ou publicação: consulte o [repertório de automação e entrega](../../docs/repertorio/automacao-entrega/README.md) para comparar o mínimo local com alternativas; ele não exige instalar nada.
 

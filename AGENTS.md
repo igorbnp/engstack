@@ -40,3 +40,8 @@ Classifique pelos efeitos, nao por linhas de diff. `route --impacto` pode elevar
 - Nao instale hooks ou arquivos globais no `HOME` sem pedido explicito.
 - Antes de adotar qualquer skill externa, audite-a com `python engstack.py audit-skill <pasta>`.
 - Em caso de duvida entre rapidez e preservacao de dados, preserve os dados.
+
+## Git e versionamento
+
+- **Todo manejo de Git e versionamento e obrigacao do agente**: criar/atualizar branches, commitar fatias limpas, abrir e atualizar PRs, cortar tags anotadas SemVer (`vMAJOR.MINOR.PATCH`) por marco funcional na `main`, publicar tags e higienizar branches apos integracao — sem empurrar trabalho manual de Git para o dono.
+- **Travas preservadas**: nunca usar `push --force`, nunca commitar segredos/PII, sempre passar por revisao independente antes de integrar e respeitar a protecao de branch/governanca do repositorio.
