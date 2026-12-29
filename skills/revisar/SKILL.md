@@ -30,7 +30,7 @@ description: Revisao adversarial em contexto limpo, auditoria em fases com achad
 ## Revisao de PRs (2 camadas)
 
 - **Camada 1 (mecanica, antes de opinar)**: rode a suite de testes nos SOs suportados (ex.: Linux + Windows), `engstack check --repo .`, `git diff --check` e verifique higiene (sem pastas de diario/laboratorio com hashes ausentes no repositorio publico).
-- **Camada 2 (merito independente)**: revisor distinto do autor avalia fronteira de escopo, anti-bloat e reproduz bloqueadores com contraprova executavel.
+- **Camada 2 (merito independente)**: revisor distinto do autor avalia fronteira de escopo, anti-bloat e reproduz bloqueadores com contraprova executavel. Em PRs de skills ou metodo, verifique fronteira entre skills para nao duplicar nem absorver responsabilidade de outra skill.
 - **Ciclo assincrono**: comentarios de revisao ficam no fio do PR; apos ajustes ou discordancia tecnica fundamentada, o autor marca `PRONTO_PARA_REVISAO` com o novo SHA. Merge final e sempre decisao do mantenedor.
 
 **Selecao de evidencia conforme a alegacao do PR**

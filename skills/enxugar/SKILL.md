@@ -15,15 +15,11 @@ description: Remove codigo orfao e testes redundantes com contraprova, mede cust
 - Para cumprir cota de linhas removidas, silenciar falhas, mudar contrato publico ou apagar dados.
 - Sem referencia reproduzivel, limite-se ao inventario e declare o que falta medir.
 
-## Calibracao por esforco
+## Camada 0 e delegacao
 
-**Camada 0 (0 tokens)** — Prefira ferramentas deterministicas ja disponiveis no projeto (`ruff`, `vulture`, `knip`) antes de escrever um analisador AST proprio. Resuma AST, SQLite/logs, baseline e testes instaveis (flakes) em um digest enxuto.
+**Camada 0 (0 tokens)** — Prefira ferramentas deterministicas ja disponiveis no projeto (`ruff`, `vulture`, `knip`) antes de escrever um analisador AST proprio. Resuma achados estaticos, baseline de testes, flakes e tempos de CI/runtime em um digest enxuto.
 
-Detecte modelos, niveis de esforco e cotas da sessao. Escolha modelo e esforco por qualidade e custo total por entrega aceita, incluindo retries e falhas caras. Na duvida, valide por A/B cego.
-
-- **Baixo (`low`)** — leitura do digest, triagem, patches triviais e codigo linear bem especificado.
-- **Medio (`medium`, padrao de melhor custo-beneficio)** — implementacao com multiplos requisitos, otimizacao de testes/CI e revisao cega adversarial.
-- **Alto (`high`)** — reserve para concorrencia, locks, I/O, seguranca, migracoes ou investigacao profunda de desempenho.
+Para escolha de modelo, nivel de esforco e delegacao, siga [orquestrar](../orquestrar/SKILL.md).
 
 Em contexto limpo, o revisor independente tenta refutar o ganho e defender cada item. Sem ele, registre a pendencia e nao promova o corte.
 
