@@ -15,6 +15,12 @@ Este repositorio usa o Engstack como metodo opcional (consulte `engstack.lock`).
 - Regras especificas do produto:
   - Build / teste: `<comando real>`
   - Dados sensiveis / intocaveis: `<pastas ou tabelas>`
+- Principios e metas do produto (opcional, definidos com o dono):
+  - Decisao: em `<conflito>`, preferir `<A>` a `<B>`, salvo `<excecao verificavel>`.
+  - Produto: `<resultado>` | `<metrica e alvo>` | `<oraculo>`.
+  - Subsistema `<nome>`: `<metrica e alvo>` | `<limite que nao pode piorar>` | `<oraculo>`.
+  - Avaliacao: `<caso que deve aceitar>` e `<caso que deve rejeitar>`.
+  - Se ja documentados, referencie a fonte vigente sem duplicar.
 ```
 
 ## 2. `engstack.lock`

@@ -41,6 +41,7 @@ Para documentacao publica, verificacao do escopo de fontes e continuidade de pes
 - Fato confirmado com fonte e data/versao quando aplicavel.
 - Separacao explicita entre o que foi **verificado** (`PASSOU`/`FALHOU`) e o que ficou **`NAO_MEDIDO`**.
 - Decisao recomendada e o que invalidaria a conclusao.
+- Para propostas novas, confronte a recomendacao com os principios e metas aplicaveis do produto, identifique a evidencia que mudaria a escolha e marque efeitos nao observados como `NAO_MEDIDO`.
 
 ## Prova de pronto
 

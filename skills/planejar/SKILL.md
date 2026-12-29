@@ -21,7 +21,7 @@ description: Fecha contrato curto (resultado, autoridade, efeito proibido), ADRs
    - **Resultado esperado**: o que precisa existir ao final, mensuravel.
    - **Autoridade**: o que o agente pode decidir sozinho e o que exige aprovacao humana.
    - **Efeito proibido**: o que nao pode acontecer em hipotese alguma (perda de dados, exposicao de segredo, quebra de contrato publico).
-2. **ADR curta** (`templates/adr.md`): registre decisoes arquiteturais que mudam o futuro do projeto, incluindo alternativas descartadas e trade-offs. Considere manter a solucao atual como alternativa quando viavel.
+2. **ADR curta** (`templates/adr.md`): registre decisoes arquiteturais que mudam o futuro do projeto, incluindo alternativas descartadas e trade-offs. Considere manter a solucao atual como alternativa quando viavel. Quando houver principios e metas do produto, indique qual criterio distingue as alternativas (inclusive manter o estado atual) e explicite conflitos sem inventar prioridades.
    - Se duas solucoes disputam uma fronteira, contrato, tratamento de falha ou compra, consulte, **se util**, o [catalogo de arquitetura](../../docs/repertorio/arquitetura/catalogo.md) e prove o caso que as distingue. Nao cria gate adicional.
 3. **Fatias reversiveis**: quebre em passos pequenos que deixem o repositorio funcional e passivel de rollback limpo a cada fatia.
 4. **Ficha duravel de tarefa** (`templates/ficha-tarefa.yaml`): defina identificador estavel, **chave de idempotencia** (como detectar se a fatia ja foi aplicada), entradas, saidas, dono dos arquivos e criterios de prova.
