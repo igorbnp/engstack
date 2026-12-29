@@ -80,7 +80,9 @@ class TestFichaIntegridade(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory(prefix="ficha integridade ")
         self.addCleanup(self.tmp.cleanup)
-        self.root = Path(self.tmp.name)
+        # Canonicalize only the fixture root before creating paths. Production
+        # code uses realpath; short Windows temp aliases must not skip mocks.
+        self.root = Path(self.tmp.name).resolve()
         self.path = self.root / "tarefa.json"
         salvar_ficha_tarefa(self.path, _ficha())
 
