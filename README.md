@@ -103,7 +103,7 @@ engstack/
   engstack.py            # CLI unificada (stdlib + Git)
   skills/<nome>/SKILL.md # 10 skills enxutas por assunto
   templates/             # 6 templates prontos (contrato, ADR, tarefa, errata, revisao, prova)
-  integracoes/           # 6 guias de integracao (principios, entrada minima, Codex, Claude, OpenCode, testes)
+  integracoes/           # 7 guias de integracao (principios, entrada minima, Codex, Claude, OpenCode, T3 Code, testes)
   perfis/                # Guias dos 8 perfis de plataforma
   ferramentas/           # Implementacoes de seguranca, qualidade e memoria
   testes/                # Suite de testes unittest offline
@@ -162,7 +162,7 @@ de prova e a invalidação de recibo após alterar um input em copia descartavel
 
 Leia [integracoes/entrada-minima.md](integracoes/entrada-minima.md) para adicionar apenas um `AGENTS.md` curto e um `engstack.lock` no projeto alvo, sem poluir seu `HOME`.
 
-Guias especificos por cliente: [Codex](integracoes/codex.md), [Claude](integracoes/claude.md), [OpenCode](integracoes/opencode.md) e os [8 testes comportamentais](integracoes/testar.md).
+Guias especificos por cliente: [Codex](integracoes/codex.md), [Claude](integracoes/claude.md), [OpenCode](integracoes/opencode.md), [T3 Code](integracoes/t3-code.md) e os [8 testes comportamentais](integracoes/testar.md).
 
 ## Licenca
 

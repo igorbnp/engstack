@@ -31,7 +31,7 @@ Classifique pelos efeitos, nao por linhas de diff. `route --impacto` pode elevar
 - Skills por assunto: `skills/<nome>/SKILL.md`
 - Perfis de plataforma: `perfis/`
 - Templates reutilizaveis: `templates/`
-- Integracao por cliente (Codex, Claude, OpenCode): `integracoes/`
+- Integracao por cliente (Codex, Claude, OpenCode, T3 Code): `integracoes/`
 - Testes locais: `python -m unittest discover -s testes -v`
 
 ## Limite de escopo

@@ -47,6 +47,7 @@ EXPECTED_INTEGRACOES = [
     "codex.md",
     "claude.md",
     "opencode.md",
+    "t3-code.md",
     "testar.md",
 ]
 
@@ -347,7 +348,7 @@ class TestEngstackDocumentos(unittest.TestCase):
             self.assertEqual(dados_stale["status"], "STALE")
             self.assertIn("input alterado ou ausente: engstack.py", dados_stale["motivos"])
 
-    def test_6_integracoes_validas(self) -> None:
+    def test_7_integracoes_validas(self) -> None:
         int_dir = ROOT / "integracoes"
         encontradas = sorted(p.name for p in int_dir.iterdir() if p.is_file())
         self.assertEqual(encontradas, sorted(EXPECTED_INTEGRACOES))
