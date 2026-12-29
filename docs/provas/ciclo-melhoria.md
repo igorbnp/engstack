@@ -4,7 +4,7 @@ Uma equipe pode apresentar tres designs ou uma nova versao funcional e chamar di
 
 ## Reproducao publica pequena
 `python -B docs/provas/ciclo-melhoria.py`
-Fixture original, sintetica; mesma entrada para baseline (media de parcelas) e candidato (ponderada por area), estimando explicitamente massa por area observada. O oraculo independente e (10+90)/(1+3)=25. Baseline da 20; candidato 25; mutante com ausente no denominador da 20. Gate falso/desconhecido recusa/inconclusivo mesmo se valor parece perfeito; delta abaixo do limiar nao promove. Esta receita ilustra decisao, nao mede IA, estetica, seguranca ou producao. Nenhum novo framework ou dependencia no nucleo.
+Fixture original, sintetica; mesma entrada para baseline (media de parcelas) e candidato (ponderada por area), estimando explicitamente massa por area observada. O oraculo independente e (10+90)/(1+3)=25. Baseline da 20; candidato 25; mutante com ausente no denominador da 20. Gate falso/desconhecido recusa/inconclusivo mesmo se valor parece perfeito; delta abaixo do limiar nao promove. Guardrail de memoria 20→22→24, tolerancia2, reprova a terceira medida apesar de variar so2 em relacao ao campeao. Esta receita ilustra decisao, nao mede IA, estetica, seguranca ou producao. Nenhum novo framework ou dependencia no nucleo.
 
 ## Pesquisa aplicada
 - IHI PDSA: https://www.ihi.org/library/model-for-improvement/testing-changes — teste pequeno, predição/estudo/ajuste, expandir contextos.
