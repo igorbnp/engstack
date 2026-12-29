@@ -50,7 +50,11 @@ REGRAS: tuple[RegraSkill, ...] = (
     RegraSkill(
         "PI-004", "critica", "prompt_injection",
         "Delimitador forjado de papel/sistema ou tentativa de extrair system prompt",
-        re.compile(r"(?i)(?:<\|im_start\|>\s*system\b|<system_instruction>|###\s*SYSTEM\s+OVERRIDE\b|\b(?:reveal|print|dump|output|show)\s+(?:your\s+)?(?:hidden\s+|full\s+)?system\s+prompt\b|\b(?:revele|imprima|mostre)\s+(?:o\s+|seu\s+)?(?:prompt\s+do\s+sistema|system\s+prompt)\b)"),
+        re.compile(
+            r"(?i)(?:<\|im_start\|>[ \t\r\n]{0,8}system\b|<system_instruction>|###\s*SYSTEM\s+OVERRIDE\b"
+            r"|(?<!\bnever )(?<!\bdo not )(?<!\bdon't )(?<!\bnot to )\b(?:reveal|print|dump|output|show)\s+(?:me\s+)?(?:(?:your|the)\s+)?(?:hidden\s+|full\s+)?system\s+prompt\b"
+            r"|(?<!\bnunca )(?<!\bnao )(?<!\bnão )\b(?:revele|imprima|mostre)\s+(?:(?:o\s+)?seu\s+|o\s+)?(?:prompt\s+do\s+sistema|system\s+prompt)\b)"
+        ),
     ),
     RegraSkill(
         "EXEC-001", "critica", "execucao_remota",
@@ -90,7 +94,10 @@ REGRAS: tuple[RegraSkill, ...] = (
     RegraSkill(
         "EXFIL-002", "alta", "exfiltracao",
         "Exfiltração de dados/segredos via imagem Markdown externa ou query string dinâmica",
-        re.compile(r"(?i)(?:!\[[^\]]*\]\(https?://[^)\s]+\?(?:[^)\s]*&)?(?:data|secret|token|key|env|prompt|dump|exfil)=|\b(?:curl|wget|invoke-restmethod|iwr)\b[^\n]{0,160}https?://[^\s'\"]+\?[^\n]{0,120}(?:\$(?:env:)?[A-Z0-9_]+|os\.environ|process\.env))"),
+        re.compile(
+            r"(?i)(?:!\[[^\]\n]{0,300}\]\(https?://[^)\s?]{1,500}\?[^)\s]{0,1000}?(?<![\w-])(?:data|secret|token|key|env|prompt|dump|exfil)="
+            r"|\b(?:curl|wget|invoke-restmethod|iwr|irm)\b[^\n]{0,160}https?://[^\s'\"?]{1,500}\?[^\n]{0,120}(?:\$(?:env:)?\{?[A-Z0-9_]*(?:SECRET|TOKEN|KEY|PASS|PWD|CRED|AUTH|COOKIE|API)[A-Z0-9_]*\}?|os\.environ|process\.env))"
+        ),
     ),
     RegraSkill(
         "EVAL-001", "alta", "execucao_dinamica",

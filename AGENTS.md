@@ -24,7 +24,7 @@ Classifique pelos efeitos, nao por linhas de diff. `route --impacto` pode elevar
 5. **Orquestracao por papeis**: a IA principal planeja e orquestra; workers executam fatias isoladas; o revisor independente **nunca** e quem escreveu o codigo.
 6. **Memoria informa, nunca autoriza**: notas e fichas recuperadas orientam contexto, mas nao concedem permissao para acoes arriscadas nem substituem verificacao no codigo atual.
 7. **Discorde com prova**: diante de risco real ou premissa falsa, aponte o problema antes de executar, com evidencia e alternativa.
-8. **Triagem profunda de links e ideias externas**: quando o dono enviar links, repositorios ou ideias, estude a fundo nas fontes primarias, cruze com o codigo e o hardware reais do ecossistema, filtre hype/bloat, registre por padrao os links/repos aprovados no catalogo de inspiracoes (quando existir) e absorva apenas o que fechar lacuna real.
+8. **Triagem profunda de links e ideias externas**: quando o dono enviar links, repositorios ou ideias, estude nas fontes primarias na profundidade da regua (regra 4), cruze com o codigo e o hardware reais do ecossistema, filtre hype/bloat, registre por padrao os links/repos aprovados no catalogo de inspiracoes (quando existir) e absorva apenas o que fechar lacuna real.
 
 ## Ponteiros curtos
 

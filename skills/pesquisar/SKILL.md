@@ -41,6 +41,7 @@ Para documentacao publica, verificacao do escopo de fontes e continuidade de pes
 - Fato confirmado com fonte e data/versao quando aplicavel.
 - Separacao explicita entre o que foi **verificado** (`PASSOU`/`FALHOU`) e o que ficou **`NAO_MEDIDO`**.
 - Decisao recomendada e o que invalidaria a conclusao.
+- Para propostas novas, confronte a recomendacao com os principios e metas aplicaveis do produto, identifique a evidencia que mudaria a escolha e marque efeitos nao observados como `NAO_MEDIDO`.
 
 ## Triagem de links, repositorios e ideias
 
@@ -51,7 +52,6 @@ Quando o usuario enviar links, listas de repositorios ou ideias externas:
 3. **Separar em 4 baldes**: ja existe na casa; ferramenta externa que fecha lacuna real; padrao/ideia para absorver sem importar o repo inteiro; descarte fundamentado.
 4. **Catalogar links aprovados por padrao**: quando houver catalogo de inspiracoes no ecossistema, registrar automaticamente os repositorios/padroes aproveitados com link da fonte (`fonte_url`) e classificacao (`adotado_padrao`, `ferramenta_externa` ou `radar`) — sem esperar pedido separado.
 5. **Veredito enxuto**: descartar hype ou dependencia pesada com motivo documentado e resultado util.
-- Para propostas novas, confronte a recomendacao com os principios e metas aplicaveis do produto, identifique a evidencia que mudaria a escolha e marque efeitos nao observados como `NAO_MEDIDO`.
 
 ## Prova de pronto
 
