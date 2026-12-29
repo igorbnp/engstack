@@ -7,7 +7,6 @@ import unittest
 DATA = "area,massa\n1,10\n3,90\n1,\n"
 D = decimal.Decimal
 TARGET = D("25")
-GUARDRAIL = "preservar ausente distinto de zero"
 
 
 def calcular(text, method):
@@ -47,6 +46,15 @@ class Prova(unittest.TestCase):
     def test_ganho_aparente_sem_gate(self):
         self.assertEqual(decisao(D("20"),TARGET,alvo=TARGET,delta=D("1"),guardrail=False),"REJEITAR")
         self.assertEqual(decisao(D("20"),TARGET,alvo=TARGET,delta=D("1"),guardrail=None),"INCONCLUSIVO")
+
+    def test_regressao_acumulada(self):
+        inicial, campeao, candidato, tolerancia = 20, 22, 24, 2
+        # Nova rodada melhora uma métrica primária, mas um guardrail de memória
+        # não pode perder cumulativamente mais que o contrato original.
+        self.assertLessEqual(candidato-campeao, tolerancia)
+        self.assertGreater(candidato-inicial, tolerancia)
+        valido = candidato-campeao <= tolerancia and candidato-inicial <= tolerancia
+        self.assertEqual(decisao(D("23"),TARGET,alvo=TARGET,delta=D("1"),guardrail=valido),"REJEITAR")
 
     def test_delta_insuficiente(self):
         self.assertEqual(decisao(D("24.99"),TARGET,alvo=TARGET,delta=D("1"),guardrail=True),"INCONCLUSIVO")

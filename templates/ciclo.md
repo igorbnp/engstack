@@ -13,7 +13,7 @@ Nao e exigencia para correcao trivial. Aplique skills/perfis pertinentes; nao cr
 2. Produza candidato isolado. Modifique somente as variaveis da hipotese ou declare fatores confundidores.
 3. Execute prova real mesma tarefa/casos/ambiente, inclua contraprova discriminante. Registre fonte, comando, saida, valores brutos, artefato/hash, limites; prova nova por tentativa (artefato comum pode ser compartilhado).
 4. Compare: gate obrigatorio vermelho/regressao acima do limite → rejeitar. Ausencia, incompatibilidade, ganho abaixo do delta ou discordancia relevante → inconclusivo. Ganho demonstrado sem perda proibida → candidato tecnicamente elegivel, nao aprovado automaticamente.
-5. Preserve o melhor conhecido; registre rejeitados e inconclusivos. Meta, plato, orcamento, bloqueio ou cancelamento encerram. Retry transitório conta no orçamento. Não leia/execute nova rodada já após parada.
+5. Preserve o melhor conhecido; registre rejeitados e inconclusivos. Meta, plato, orcamento, bloqueio ou cancelamento encerram. Retry transitório conta no orçamento. Não avalie/execute nova rodada após parada; auditoria retrospectiva pode ler registros existentes.
 6. Se sobrar incerteza, registre limitacoes e proxima hipotese; nao altere a regua depois de observar os resultados. Mudanca da regua inicia nova serie.
 
 ## Evidencia de aprendizado
