@@ -39,7 +39,7 @@ description: Revisao adversarial em contexto limpo, auditoria em fases com achad
 - Faça rodadas curtas: procurar, reproduzir, corrigir, retestar com revisor distinto. Para carga, declare cenário, limites e baseline.
 - Classifique severidade e bloqueio; achado confirmado bloqueante impede promoção até correção/reteste no SHA novo ou decisão explícita de escopo/risco pelo mantenedor. Omitir achado nunca o resolve.
 - Pare por meta atingida, orçamento ou ausência de progresso; reporte riscos residuais e `NAO_MEDIDO`. Não simule aprovação por preencher um formulário.
-- Quando houver comparação de alternativas/versões, use [contrato de ciclo](../../templates/ciclo.md): preserve a melhor referência, gates não compensáveis, comparação sob os mesmos casos/alvo, deltas materiais e limites cumulativos; uma nova tentativa não substitui o campeão sem benefício demonstrado.
+- Quando houver comparação de alternativas/versões, use [contrato de ciclo](../../docs/provas/ciclo-contrato.md): preserve a melhor referência, gates não compensáveis, comparação sob os mesmos casos/alvo, deltas materiais e limites cumulativos; uma nova tentativa não substitui o campeão sem benefício demonstrado.
 
 ## Prova de pronto
 

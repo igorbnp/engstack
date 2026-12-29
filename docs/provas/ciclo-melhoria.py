@@ -28,7 +28,8 @@ def decisao(base, novo, *, alvo, delta, guardrail):
         return "INCONCLUSIVO"
     if not guardrail:
         return "REJEITAR"
-    return "ELEGIVEL" if abs(base-alvo)-abs(novo-alvo) >= delta else "INCONCLUSIVO"
+    ganho = abs(base - alvo) - abs(novo - alvo)
+    return "ELEGIVEL" if (ganho > 0 and ganho >= delta) else "INCONCLUSIVO"
 
 
 class Prova(unittest.TestCase):
@@ -58,6 +59,9 @@ class Prova(unittest.TestCase):
 
     def test_delta_insuficiente(self):
         self.assertEqual(decisao(D("24.99"),TARGET,alvo=TARGET,delta=D("1"),guardrail=True),"INCONCLUSIVO")
+
+    def test_empate_com_delta_zero_nao_e_elegivel(self):
+        self.assertEqual(decisao(D("20"), D("20"), alvo=TARGET, delta=D("0"), guardrail=True), "INCONCLUSIVO")
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

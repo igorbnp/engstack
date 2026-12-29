@@ -17,4 +17,4 @@ Nao e exigencia para correcao trivial. Aplique skills/perfis pertinentes; nao cr
 6. Se sobrar incerteza, registre limitacoes e proxima hipotese; nao altere a regua depois de observar os resultados. Mudanca da regua inicia nova serie.
 
 ## Evidencia de aprendizado
-- Problema real, RED/GREEN, contraprova, delta, novo contexto independente quando generalizar, custo/overhead, limites e revisao. Se o resultado ja era coberto por regra ignorada, melhore o uso/prova em vez de duplicar a regra. Ver [ensaio sintetico](../docs/provas/ciclo-melhoria.md).
+- Problema real, RED/GREEN, contraprova, delta, novo contexto independente quando generalizar, custo/overhead, limites e revisao. Se o resultado ja era coberto por regra ignorada, melhore o uso/prova em vez de duplicar a regra. Ver [ensaio sintetico](ciclo-melhoria.md).
