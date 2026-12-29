@@ -110,7 +110,7 @@ class TestModeloEYaml(unittest.TestCase):
 
 class TestCicloDefinitivoMemoria(unittest.TestCase):
     def setUp(self) -> None:
-        self.tmp = Path(tempfile.mkdtemp(prefix="engstack_mem_"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="engstack_mem_")).resolve()
         self.raiz_proj = self.tmp / "projeto"
         self.raiz_priv = self.tmp / "privado"
         self.t0 = datetime(2026, 5, 1, 12, 0, 0, tzinfo=timezone.utc)
@@ -504,7 +504,7 @@ class TestCicloDefinitivoMemoria(unittest.TestCase):
 
 class TestRegressoesAuditoriaMemoria(unittest.TestCase):
     def setUp(self) -> None:
-        self.tmp = Path(tempfile.mkdtemp(prefix="engstack_mem_reg_"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="engstack_mem_reg_")).resolve()
         self.raiz_proj = self.tmp / "projeto"
         self.raiz_priv = self.tmp / "privado"
         self.t0 = datetime(2026, 6, 1, 12, 0, 0, tzinfo=timezone.utc)
@@ -868,6 +868,11 @@ class TestRegressoesAuditoriaMemoria(unittest.TestCase):
                 pasta_quarentena.mkdir(parents=True, exist_ok=True)
 
         if usou_junction_real:
+            # A contraprova precisa de um link/reparse real, não só rc do mklink.
+            st_link = os.lstat(pasta_quarentena)
+            self.assertTrue(pasta_quarentena.is_symlink() or
+                            bool(getattr(st_link, "st_file_attributes", 0) & 0x400))
+            self.assertEqual(pasta_quarentena.resolve(), alvo_proj.resolve())
             try:
                 with self.assertRaises(ErroValidacao):
                     self.motor.restaurar_privado(backup, agora=self.t0)
