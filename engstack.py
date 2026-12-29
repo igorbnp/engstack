@@ -211,22 +211,37 @@ def run_doctor(as_json: bool = False) -> int:
         _check_cli_tool("godot", ["--version"], obrigatorio=False),
         _check_cli_tool("playwright", ["--version"], obrigatorio=False),
     ]
+    # A CLI que informa versao nao comprova a operacao do produto: um
+    # Playwright instalado pode nao ter browser, um SDK pode nao ter runtime.
+    # Preserve o status de cada sonda e explicite o escopo, sem baixar ou
+    # iniciar ferramentas opcionais em um doctor deliberadamente barato.
+    for item in itens:
+        if item["item"] == "python":
+            item["escopo"] = "versao_runtime"
+        elif item["item"] == "sqlite-fts5":
+            item["escopo"] = "consulta_fts5"
+        else:
+            item["escopo"] = "versao_cli"
+            item["uso_funcional"] = "NAO_MEDIDO"
     obrigatorios_falharam = any(
         i["obrigatorio"] == "sim" and i["status"] != "PASSOU" for i in itens
     )
     resumo = "FALHOU" if obrigatorios_falharam else "PASSOU"
     payload = {
         "status": resumo,
+        "escopo": "preflight_minimo",
         "raiz": str(ROOT.name),
         "itens": itens,
     }
     if as_json:
         print(json.dumps(payload, ensure_ascii=False, indent=2))
     else:
-        print(f"engstack doctor: {resumo}")
+        print(f"engstack doctor: {resumo} (preflight minimo; nao valida a tarefa)")
         for item in itens:
             req = "obrigatorio" if item["obrigatorio"] == "sim" else "opcional"
-            print(f"- [{item['status']}] {item['item']} ({req}): {item['detalhe']}")
+            escopo = item["escopo"]
+            limite = "; uso funcional: NAO_MEDIDO" if item.get("uso_funcional") == "NAO_MEDIDO" else ""
+            print(f"- [{item['status']}] {item['item']} ({req}, {escopo}): {item['detalhe']}{limite}")
     return 1 if obrigatorios_falharam else 0
 
 
