@@ -25,6 +25,7 @@ description: Separa check de proof, exige Errata executavel, provas positivas/ne
    - caso **positivo** (o uso valido funciona como esperado);
    - caso **negativo** (entrada invalida, erro ou violacao e rejeitada — evita falso `PASS`).
    - em limiares quantitativos, compare o valor medido sem arredondar; preserve esse valor como evidencia e formate so para apresentacao. Exercite casos abaixo, no limite e acima.
+   - Se uma decisao depende de um resumo calculado ou da completude de casos, fixe os requisitos/oraculo antes da execucao, fora do item avaliado. Recalcule a conclusao dos registros primarios pertinentes; conferir outro agregado consistente entre si nao basta. Inclua contraprova de resumo falso, requisito omitido ou medida ausente, conforme o risco. Ausencia de medida nao vira sucesso. [Exemplos](../../docs/provas/origem-e-medicao.md).
 2. **Saude funcional real**: nao aceite "HTTP 200" ou "arquivo existe". Exercite o fluxo real (consulta, persistencia, resposta semantica, saida de CLI, codigo de erro).
    - Liste pontos de entrada, superficies e clientes relevantes; a prova CLI nao cobre automaticamente teclado, GUI, API ou dispositivo. Verifique acao pela entrada publica e efeito observavel.
    - Se não estiver claro o que ainda passaria com o comportamento errado, escolha pelo risco no [repertório de testes](../../docs/repertorio/qualidade/catalogo.md) e registre qual controle separa o correto do defeituoso. Consulta opcional, sem ferramentas obrigatórias.
