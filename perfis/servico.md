@@ -13,15 +13,20 @@ APIs HTTP/gRPC, workers, daemons e serviços locais ou em rede com estado persis
 
 ## Prova mínima
 - Subir o serviço em ambiente isolado com dados sintéticos: startup confirma inicialização; liveness detecta um processo incapaz de recuperar, sem reiniciar por falha temporária de dependência; readiness recusa tráfego quando a operação útil não é possível. Prove saúde funcional com consulta real, não apenas HTTP 200.
-- Exercitar operação principal ponta a ponta (criar, consultar, atualizar, erro de validação e idempotência), timeouts, limite de payload e logs estruturados sem segredos.
+- Exercitar operação principal ponta a ponta (criar, consultar, atualizar, erro de validação e idempotência), timeouts, retry com backoff+jitter/circuit breaker, rate limit, limite de payload por camada e logs estruturados assíncronos sem segredos/PII.
+- Conferir fronteira AppSec aplicável ([prontidao.md](../skills/seguranca/prontidao.md)): security headers/CORS/SSRF, Auth/MFA/IDOR por recurso e tenant, assinatura + anti-replay em webhooks, anti-SQLi e validação de uploads.
+- Conferir desempenho e dados: ausência de queries N+1, índices adequados, paginação/limite obrigatório, streams com backpressure (sem carregar arquivos grandes inteiros em RAM), isolamento de tarefas CPU-bound vs I/O-bound e ausência de memory leak sob carga repetida.
+- Conferir observabilidade, custo e LGPD: 4 Golden Signals (latência por histograma sem média de percentis, tráfego, erros, saturação), SLO burn com distinção `BREACH`/`UNKNOWN`/`OK`, revisão contra alertas trash (sem runbook/flapping), budgets de cloud/banco/tokens de IA e controles de LGPD quando houver dados pessoais.
 - Testar shutdown gracioso (`SIGTERM`) drenando requisições em andamento sem corromper escrita.
 - Testar migração de banco sobre cópia com dados da versão anterior e confirmar funcionamento da versão nova e da volta.
 
 ## Casos que reprovam
 - Readiness que aprova tráfego sem dependência crítica, ou liveness que reinicia um processo saudável por falha transitória de dependência.
 - Migração destrutiva sem backup/expansão-contração compatível com a versão anterior.
-- Segredo em código, log, erro HTTP ou linha de comando; serviço rodando como `root` sem necessidade.
-- Ausência de timeout em chamadas externas ou perda silenciosa de mensagens/transações em queda.
+- Segredo ou PII em código, log, erro HTTP ou linha de comando; serviço rodando como `root` sem necessidade.
+- Ausência de timeout/circuit breaker em chamadas externas, endpoint exposto sem rate limit/autorização por recurso (IDOR), query N+1 ou consulta sem `LIMIT`/paginação.
+- Perda silenciosa de mensagens/transações em queda, alerta sem runbook ou tratamento de dado ausente (`UNKNOWN`) como saudável/zero.
+- Recurso com API externa/LLM ou banco sem teto de custo/tokens ou tratamento de dados pessoais sem base legal/retenção/exclusão (LGPD).
 
 ## Rollback
 - Manter imagem/binário anterior pronto para reversão imediata e esquema de banco compatível com ambas as versões durante a janela de deploy.

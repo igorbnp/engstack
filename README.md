@@ -114,6 +114,10 @@ engstack/
 
 Para escolhas estéticas e de interação, a skill `criar` aponta para o [repertório visual](skills/criar/repertorio/README.md): referências por finalidade, catálogo técnico, exercícios e protocolo de comparação. É consulta sob demanda, não dependência obrigatória nem tema do Engstack.
 
+Guias modulares sob demanda (carregados apenas quando a superficie ou o risco exige):
+- [skills/seguranca/prontidao.md](skills/seguranca/prontidao.md) — checklist modular por superficie (AppSec/headers/CORS/SSRF, Auth/MFA/IDOR, webhooks, rate limit, SQLi/XSS/uploads, supply chain, dados, resiliencia/circuit breaker, memoria/streams, N+1/indices, CPU vs I/O, logs assincronos, APM/Golden Signals/alertas trash, budgets cloud/DB/IA, arquitetura e LGPD).
+- [skills/provar/chaos.md](skills/provar/chaos.md) — protocolo de Chaos Engineering local (vetores adversariais, `KILLED`/`SURVIVED`/`INCONCLUSIVE`, teste defense-lawyer e promocao de regressoes).
+
 ## Templates (`templates/`)
 
 `contrato.md`, `adr.md`, `ficha-tarefa.yaml`, `errata.md`, `revisao.md`, `prova.json`.

@@ -33,7 +33,9 @@ description: Separa check de proof, exige Errata executavel, provas positivas/ne
 3. **Errata executavel (`templates/errata.md`)**: ao corrigir um bug real, escreva uma contraprova que:
    - **reprova** no commit/estado defeituoso exato;
    - **passa** no commit corrigido.
-4. **Honestidade operacional**:
+4. **Chaos local em pontos criticos ([chaos.md](chaos.md))**: em mudancas de risco alto ou dominio critico, ataque o diff localmente com mocks e dados 100% sinteticos (producao somente-leitura), classifique `KILLED` / `SURVIVED` / `INCONCLUSIVE` e promova ataques uteis a regressoes permanentes.
+5. **Telemetria e saude sem ilusao**: em checagens de servico/release (Golden Signals e SLO burn), nunca faca media de percentis, exija janela completa/fresca e volume minimo; dado ausente ou atrasado e `UNKNOWN` (`NAO_MEDIDO`), nunca zero e nunca limpa incidente aberto.
+6. **Honestidade operacional**:
    - `PASSOU`: comando executado agora, retorno valido e evidencia conferida.
    - `FALHOU`: comando executado e falhou (nao esconda).
    - `NAO_MEDIDO`: nao foi possivel executar (ferramenta ausente, sem ambiente alvo). Nunca promova `NAO_MEDIDO` a `PASSOU`.

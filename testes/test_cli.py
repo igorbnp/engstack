@@ -72,6 +72,11 @@ def _owned_files() -> list[Path]:
         ROOT / "testes" / "test_cli.py",
     ]
     files.extend(ROOT / "skills" / name / "SKILL.md" for name in EXPECTED_SKILLS)
+    files.extend([
+        ROOT / "skills" / "seguranca" / "prontidao.md",
+        ROOT / "skills" / "provar" / "chaos.md",
+    ])
+    files.extend(sorted((ROOT / "perfis").glob("*.md")))
     files.extend(ROOT / "templates" / name for name in EXPECTED_TEMPLATES)
     files.extend(ROOT / "integracoes" / name for name in EXPECTED_INTEGRACOES)
     return files
@@ -345,6 +350,24 @@ class TestEngstackDocumentos(unittest.TestCase):
         self.assertIn("8 Testes", testar)
         for n in range(1, 9):
             self.assertIn(f"| {n} |", testar)
+        for g in range(1, 6):
+            self.assertIn(f"| G{g} |", testar)
+
+    def test_guias_modulares_sob_demanda_e_audit_skill_limpo(self) -> None:
+        prontidao = (ROOT / "skills" / "seguranca" / "prontidao.md").read_text(encoding="utf-8")
+        for bloco in ("Bloco A", "Bloco B", "Bloco C", "Bloco D", "Bloco E", "Bloco F"):
+            self.assertIn(bloco, prontidao)
+        for termo in ("SSRF", "IDOR", "anti-replay", "Rate limit", "circuit breaker", "N+1", "streams", "Golden Signals", "alertas trash", "tokens de IA", "LGPD"):
+            self.assertIn(termo, prontidao)
+
+        chaos = (ROOT / "skills" / "provar" / "chaos.md").read_text(encoding="utf-8")
+        for termo in ("KILLED", "SURVIVED", "INCONCLUSIVE", "defense-lawyer", "100% sintéticos"):
+            self.assertIn(termo, chaos)
+
+        for nome in EXPECTED_SKILLS:
+            proc = _run_cli("audit-skill", str(ROOT / "skills" / nome))
+            self.assertEqual(proc.returncode, 0, msg=f"audit-skill falhou em {nome}:\n{proc.stdout}\n{proc.stderr}")
+            self.assertIn("veredito: LIMPO", proc.stdout)
 
     def test_zero_caminhos_hardcoded_ou_referencias_proibidas(self) -> None:
         win_drive = re.compile(r"[A-Za-z]:" + chr(92) * 2)

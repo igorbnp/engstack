@@ -17,6 +17,7 @@ Aplicações web estáticas, SPAs, painéis locais e experiências interativas e
 - Servir `dist/` localmente sem rede externa e abrir em perfil limpo (`100%` e `150%`).
 - Exercitar ação principal, estados vazio/carregando/erro/recuperação e ausência de erros no console.
 - **Navegação por setas e foco (teclado):** percorrer listas, grades, menus e abas com `ArrowUp`/`ArrowDown`/`ArrowLeft`/`ArrowRight` (roving tabindex), confirmar com `Enter`/`Space`, fechar modais com `Escape` e comprovar retorno do foco ao gatilho original sem armadilha de foco.
+- **Segurança de fronteira web ([prontidao.md](../skills/seguranca/prontidao.md)):** confirmar ausência de segredos/tokens de backend no bundle `dist/`, variáveis públicas ou sourcemaps; validar CSP/security headers/CORS, proteção anti-XSS em entradas renderizadas e validação de uploads (tamanho e tipo no cliente e no servidor).
 - Confirmar ausência de requisições a domínios externos e integridade visual em desktop e viewport estreita.
 
 ## Seção dedicada: `web-3d` (Three.js)

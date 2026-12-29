@@ -9,6 +9,7 @@
 ## Escopo e metodo
 
 - Fases cobertas: superficie/fronteiras, logica/bordas, reproducao de achados, contraprovas negativas.
+- Blocos de `skills/seguranca/prontidao.md` aplicaveis: `<listar blocos avaliados e o que ficou N/A>`
 - O que ficou **`NAO_MEDIDO`**: `<listar honestamente>`
 - Auditoria material (opcional): universo/denominador, examinados, excluidos e risco residual. Para refatoracao, oraculo antes/depois e alteracoes funcionais separadas.
 
@@ -20,9 +21,10 @@
 - **Impacto real**: `<o que quebra ou vaza>`
 - **Alternativa recomendada**: `<correcao minima>`
 
-## Achados nao bloqueadores / observacoes
+## Achados nao bloqueadores / observacoes / contestaveis
 
 - **[O1]** `<arquivo:linha>` — `<sugestao objetiva e por que e opcional>`
+- **[C1 — contestavel]** `<arquivo:linha>` — `<duvida fundada sobre intencionalidade vs contrato/ADR>`
 
 ## Contraprovas conferidas
 

@@ -36,10 +36,12 @@ Papeis sao responsabilidades, nao quantidade minima de agentes. Em mudanca simpl
 3. Passe apenas o contexto necessario: resultado, limite/efeito proibido, arquivos alvo, provas e revisao. Referencie o mesmo registro existente; ficha/ADR/recibo separado so quando resolve continuidade, decisao ou verificacao adicional.
 4. Exija retorno objetivo com o que mudou e saidas reais (`PASSOU` / `FALHOU` / `NAO_MEDIDO`).
 5. Para risco medio ou alto, acione o **Revisor Independente** em contexto limpo antes de integrar.
-6. Nunca aceite "feito" sem verificacao reproduzivel pelo Integrador.
+6. **Protocolo de Park (pausa limpa em execucao autonoma)**: se um worker encontrar conflito de seguranca, arquivo protegido, dependencia nova nao aprovada, bloqueio aberto ou ambiguidade critica, **nao chute nem aguarde indefinidamente** — persista um checkpoint sanitizado (progresso verificado, motivo do bloqueio, opcoes concretas e comando exato de retomada) e encerre limpo; estacionar e um desfecho valido e retomavel por idempotencia.
+7. Nunca aceite "feito" sem verificacao reproduzivel pelo Integrador.
 
 ## Prova de pronto
 
 - Cada fatia tem dono unico de arquivo e criterio objetivo de aceite.
 - Autor e revisor sao agentes/sessoes distintos quando o risco exige revisao.
+- Bloqueios em execucao autonoma seguem o protocolo de Park com checkpoint sanitizado e retomada explicita.
 - Integracao final passa pelos comandos de prova definidos no roteamento.
