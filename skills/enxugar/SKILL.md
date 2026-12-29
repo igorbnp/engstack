@@ -17,15 +17,13 @@ description: Remove codigo orfao e testes redundantes com contraprova, mede cust
 
 ## Calibracao por esforco
 
-**Camada 0 (0 tokens)** — comece sempre por um script deterministico. Resuma AST, SQLite/logs, baseline e testes instaveis (flakes) em um digest enxuto.
+**Camada 0 (0 tokens)** — Prefira ferramentas deterministicas ja disponiveis no projeto (`ruff`, `vulture`, `knip`) antes de escrever um analisador AST proprio. Resuma AST, SQLite/logs, baseline e testes instaveis (flakes) em um digest enxuto.
 
-Detecte modelos, niveis de esforco e cotas da sessao. Use o melhor modelo disponivel e adapte o esforco aos controles oferecidos pelo provedor.
+Detecte modelos, niveis de esforco e cotas da sessao. Escolha modelo e esforco por qualidade e custo total por entrega aceita, incluindo retries e falhas caras. Na duvida, valide por A/B cego.
 
 - **Baixo (`low`)** — leitura do digest, triagem, patches triviais e codigo linear bem especificado.
 - **Medio (`medium`, padrao de melhor custo-beneficio)** — implementacao com multiplos requisitos, otimizacao de testes/CI e revisao cega adversarial.
 - **Alto (`high`)** — reserve para concorrencia, locks, I/O, seguranca, migracoes ou investigacao profunda de desempenho.
-
-Use modelos menores, gratuitos ou locais apenas para fan-out mecanico ou quando acabar a cota principal. Na duvida, valide por A/B cego. Com novas tentativas, um modelo menor pode consumir mais tokens e gerar mais bugs que o melhor modelo em `low` ou `medium`, sobretudo em casos de borda.
 
 Em contexto limpo, o revisor independente tenta refutar o ganho e defender cada item. Sem ele, registre a pendencia e nao promova o corte.
 
@@ -48,6 +46,7 @@ Fixe revisao, escopo permitido, exclusoes, metricas, contratos e orcamento cumul
 
 1. Rode a mesma suite pelo menos 3 vezes antes e depois, no mesmo ambiente. Compare mediana, pior tempo, falhas, pulos e testes efetivos. Isole instabilidade antes de concluir.
 2. Proteja os bons testes (good tests) de contrato, regressao, integracao, bordas e erros. Mapeie cada assercao candidata a outra que cubra o mesmo comportamento.
+   Se a expectativa vier da propria implementacao ou mock, exija oraculo independente ou perturbacao localizada de predicado em copia isolada, sem tocar em producao.
 3. Reintroduza o defeito em copia isolada. O substituto deve falhar sozinho e passar com a correcao. Sem essa contraprova, mantenha o teste mesmo com cobertura de linhas identica.
 
 ## CI Win
@@ -59,6 +58,7 @@ Fixe revisao, escopo permitido, exclusoes, metricas, contratos e orcamento cumul
 
 - Meca o gargalo dominante e fixe carga, resultado esperado e limites de memoria e qualidade. Teste uma hipotese por rodada, alternando referencia e variante ao menos 3 vezes cada.
 - Calcule a razao entre medianas (tempo anterior / novo ou vazao nova / anterior). So declare 10x se medido acima do ruido, com resultado equivalente e limites respeitados.
+- Se o ganho estiver perto do ruido ou exigir complexidade permanente, aplique o delta minimo material e os limites cumulativos do [contrato de ciclo](../../docs/provas/ciclo-contrato.md).
 - Pare ao atingir a meta, na primeira rodada sem melhora ou no teto do modo. Preserve a melhor versao comprovada, inclusive quando for a original.
 
 ## Prova de pronto
