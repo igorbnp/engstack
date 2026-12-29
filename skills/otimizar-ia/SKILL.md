@@ -30,6 +30,12 @@ description: Hill-climbing cientifico de IA local (1 variavel, controles interca
 3. Extraia apenas: pre-condicoes, sequencia minima de decisoes, padroes reutilizaveis e criterios de parada.
 4. Teste a receita compacta no **modelo local/barato** em casos novos (fora da sessao original) e compare taxa de sucesso.
 
+## Fluxo 3 — Higiene de contexto, regras e execucoes longas
+
+1. **Poda de regras obsoletas**: ao trocar de geracao de modelo, revise instrucoes defensivas antigas em `AGENTS.md`/prompts removendo uma de cada vez em casos pareados — regras criadas para contornar limites antigos frequentemente degradam modelos novos.
+2. **Teto de contexto e degrau de custo**: conte tokens antes de despejar repositorios ou logs grandes (ex.: degrau de preco em janelas longas); exclua primeiro lockfiles, codigo gerado, fixtures de teste, builds e minificados.
+3. **Execucoes longas/persistentes**: rode apenas em branch ou clone isolado, com teto de custo/tempo e **linha de chegada verificavel por teste** (nunca instrucao aberta sem oraculo). Exija registro das tentativas para aproveitar a evidencia em caso de falha.
+
 ## Prova de pronto
 
 - Tabela com baseline, variavel alterada, controles intercalados, pico de memoria e resultado no gate de contexto longo.

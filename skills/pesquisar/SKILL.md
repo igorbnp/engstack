@@ -43,6 +43,16 @@ Para documentacao publica, verificacao do escopo de fontes e continuidade de pes
 - Decisao recomendada e o que invalidaria a conclusao.
 - Para propostas novas, confronte a recomendacao com os principios e metas aplicaveis do produto, identifique a evidencia que mudaria a escolha e marque efeitos nao observados como `NAO_MEDIDO`.
 
+## Triagem de links, repositorios e ideias
+
+Quando o usuario enviar links, listas de repositorios ou ideias externas:
+
+1. **Cruzar com a casa primeiro**: conferir o que ja foi adotado, o que ja existe no catalogo/radar e os limites reais de hardware/licenca/offline do ecossistema.
+2. **Ir a fonte primaria**: ler README, licenca real (nao so badge), requisitos de VRAM/SO/rede e dependencias de nuvem antes de recomendar qualquer item.
+3. **Separar em 4 baldes**: ja existe na casa; ferramenta externa que fecha lacuna real; padrao/ideia para absorver sem importar o repo inteiro; descarte fundamentado.
+4. **Catalogar links aprovados por padrao**: quando houver catalogo de inspiracoes no ecossistema, registrar automaticamente os repositorios/padroes aproveitados com link da fonte (`fonte_url`) e classificacao (`adotado_padrao`, `ferramenta_externa` ou `radar`) — sem esperar pedido separado.
+5. **Veredito enxuto**: descartar hype ou dependencia pesada com motivo documentado e resultado util.
+
 ## Prova de pronto
 
 - Nivel aplicado corresponde ao risco da tarefa.

@@ -18,6 +18,9 @@ Jogos 2D/3D, simulações interativas ou aplicações gráficas em tempo real fe
 - Testar **input real** (teclado, mouse/toque ou controle), transições de cena, pausa/retomada e resposta a redimensionamento.
 - Testar **save/load**: criar progresso sintético, salvar, fechar, reabrir o binário e confirmar restauração exata dos campos e tratamento de save corrompido/ausente.
 - Conferir logs sem erros de script, nós nulos, recursos faltantes ou queda severa de quadros.
+- **Replay determinístico por semente (*seeded replay*)**: após mudanças de regra ou lógica, reexecutar a mesma rodada com semente fixa e inspecionar qualquer divergência de estado/saída.
+- **Playtest automatizado local em 4 modos** (sem nuvem obrigatória): separar harnesses headless em `Exploração` (descobrir estados/bordas), `Teste` (varrer regressões), `Verificação` (checar invariante específica) e `Objetivo` (alcançar condição de vitória/derrota).
+- **Cartão honesto de entrega**: toda rodada exclusivamente automatizada/headless sem sessão humana real deve registrar explicitamente `"Ainda não jogado por humano"`, sem confundir prova mecânica com aprovação jogável.
 
 ## Casos que reprovam
 - Testar apenas no editor ou em cena de teste isolada em vez da build exportada.
