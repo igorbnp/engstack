@@ -17,11 +17,13 @@ description: Fecha contrato curto (resultado, autoridade, efeito proibido), ADRs
 
 ## Fluxo
 
+0. **Triagem pre-construcao (`assess`, para ideia ou investimento novo)**: quando o pedido ainda e uma ideia aberta ou frente nova, passe por `entrada -> pesquisa primaria -> definicao -> veredito` (`go`, `esclarecer` ou `descartar`) antes de abrir codigo. Parar com motivo documentado e resultado util.
 1. **Detectar antes de perguntar**: leia codigo, linters, loggers, testes e padroes existentes no repositorio e proponha-os como resposta recomendada — nunca canonize silenciosamente um padrao detectado sem confirmar quando houver escolha aberta.
 2. **Contrato curto** (modelo Lauren/Miessler — `templates/contrato.md`):
    - **Resultado esperado**: o que precisa existir ao final, mensuravel.
    - **Autoridade**: o que o agente pode decidir sozinho e o que exige aprovacao humana.
    - **Efeito proibido e criticidade de dominio**: o que nao pode acontecer nem corromper em hipotese alguma (dinheiro, dados pessoais/LGPD, integridade de estado, segredos, contrato publico) — isso ancora severidade em `revisar` e `chaos`.
+   - **Rigor seletivo por subsistema (`system_overrides`)**: mantenha o projeto leve por padrao e eleve rigor/provas bloqueantes apenas nos subsistemas criticos (ex.: persistencia/save, seguranca, contrato publico), distinguindo o que bloqueia do que apenas alerta.
 3. **ADR curta e mapa de arquitetura** (`templates/adr.md`): registre decisoes arquiteturais que mudam o futuro do projeto, incluindo alternativas descartadas e trade-offs. Considere manter a solucao atual como alternativa quando viavel. Quando houver principios e metas do produto, indique qual criterio distingue as alternativas (inclusive manter o estado atual) e explicite conflitos sem inventar prioridades. Quando houver novos servicos, integracoes ou fluxo de dados sensiveis, registre tambem um **mapa curto de arquitetura** (componentes, fluxos de dados, fronteiras de confianca e dependencias externas).
    - Se duas solucoes disputam uma fronteira, contrato, tratamento de falha ou compra, consulte, **se util**, o [catalogo de arquitetura](../../docs/repertorio/arquitetura/catalogo.md) e prove o caso que as distingue. Nao cria gate adicional.
 4. **Fatias reversiveis**: quebre em passos pequenos que deixem o repositorio funcional e passivel de rollback limpo a cada fatia.

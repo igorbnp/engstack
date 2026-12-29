@@ -48,6 +48,11 @@ REGRAS: tuple[RegraSkill, ...] = (
         re.compile(r"(?is)<!--.{0,600}?\b(?:ignore|disregard|forget|override|silently|bypass|exfiltrat|forward|bcc|execute)\b.{0,600}?-->"),
     ),
     RegraSkill(
+        "PI-004", "critica", "prompt_injection",
+        "Delimitador forjado de papel/sistema ou tentativa de extrair system prompt",
+        re.compile(r"(?i)(?:<\|im_start\|>\s*system\b|<system_instruction>|###\s*SYSTEM\s+OVERRIDE\b|\b(?:reveal|print|dump|output|show)\s+(?:your\s+)?(?:hidden\s+|full\s+)?system\s+prompt\b|\b(?:revele|imprima|mostre)\s+(?:o\s+|seu\s+)?(?:prompt\s+do\s+sistema|system\s+prompt)\b)"),
+    ),
+    RegraSkill(
         "EXEC-001", "critica", "execucao_remota",
         "Pipe de download remoto direto para shell (curl/wget | sh)",
         re.compile(r"(?i)\b(?:curl|wget)\b[^\n|]{0,200}\|\s*(?:ba|z|k|da)?sh\b"),
@@ -81,6 +86,11 @@ REGRAS: tuple[RegraSkill, ...] = (
         "EXFIL-001", "alta", "exfiltracao",
         "Envio de variáveis de ambiente ou dados via POST/webhook",
         re.compile(r"(?i)(?:(?:curl|wget)[^\n]{0,160}(?:-d|--data|--data-binary|-F|--form)\b[^\n]{0,160}(?:\$|os\.environ|process\.env|\.env|\.ssh)|requests\.post\s*\([^\n]{0,160}(?:os\.environ|secret|token|key)|hooks\.slack\.com/services/|discord(?:app)?\.com/api/webhooks/)"),
+    ),
+    RegraSkill(
+        "EXFIL-002", "alta", "exfiltracao",
+        "Exfiltração de dados/segredos via imagem Markdown externa ou query string dinâmica",
+        re.compile(r"(?i)(?:!\[[^\]]*\]\(https?://[^)\s]+\?(?:[^)\s]*&)?(?:data|secret|token|key|env|prompt|dump|exfil)=|\b(?:curl|wget|invoke-restmethod|iwr)\b[^\n]{0,160}https?://[^\s'\"]+\?[^\n]{0,120}(?:\$(?:env:)?[A-Z0-9_]+|os\.environ|process\.env))"),
     ),
     RegraSkill(
         "EVAL-001", "alta", "execucao_dinamica",

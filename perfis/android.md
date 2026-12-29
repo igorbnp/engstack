@@ -15,6 +15,7 @@ Aplicativos móveis Android baseados em web empacotada com Capacitor (ou shell n
 
 ## Prova mínima
 - Instalar o APK de teste em perfil limpo (sem dados prévios) e verificar abertura fria, ação principal, suspensão/retomada, fechamento e reabertura.
+- Em automação local via `adb` (emulador ou dispositivo USB, sem nuvem obrigatória), priorizar inspeção pela **árvore de acessibilidade** (determinística e barata) antes de depender apenas de coordenadas/screenshots, coletando `logcat` e relatórios de crash na mesma rodada.
 - Validar **limites nativos do Capacitor**: permissões solicitadas em runtime apenas quando necessárias, comportamento de botão voltar físico/gesto, safe areas (notch/barra), armazenamento local persistente e funcionamento sem rede.
 - Testar **upgrade preservando dados**: instalar versão anterior, criar registros sintéticos, atualizar para a nova versão e confirmar integridade de dados e chaves.
 
