@@ -17,7 +17,7 @@ Jogos 2D/3D, simulações interativas ou aplicações gráficas em tempo real fe
 - Executar o pacote exportado (não apenas o editor) em diretório limpo e instanciar a **cena real**.
 - Testar **input real** (teclado, mouse/toque ou controle), transições de cena, pausa/retomada e resposta a redimensionamento.
 - Testar **save/load**: criar progresso sintético, salvar, fechar, reabrir o binário e confirmar restauração exata dos campos e tratamento de save corrompido/ausente.
-- Conferir logs sem erros de script, nós nulos, recursos faltantes ou queda severa de quadros.
+- Conferir logs sem erros de script, nós nulos, recursos faltantes ou queda severa de quadros. Veja a [contraprova de runtime](../docs/provas/runtime-godot.md) quando exit e contador não distinguem conclusão limpa de erro no script ou encerramento.
 
 ## Casos que reprovam
 - Testar apenas no editor ou em cena de teste isolada em vez da build exportada.
