@@ -35,6 +35,7 @@ EXPECTED_SKILLS = [
 EXPECTED_TEMPLATES = [
     "contrato.md",
     "adr.md",
+    "ciclo.md",
     "ficha-tarefa.yaml",
     "errata.md",
     "revisao.md",
@@ -266,6 +267,14 @@ class TestEngstackDocumentos(unittest.TestCase):
         tpl_dir = ROOT / "templates"
         encontrados = sorted(p.name for p in tpl_dir.iterdir() if p.is_file())
         self.assertEqual(encontrados, sorted(EXPECTED_TEMPLATES))
+
+    def test_ciclo_template_e_contraprova(self) -> None:
+        ciclo = (ROOT / "templates/ciclo.md").read_text(encoding="utf-8")
+        for termo in ("Baseline fixada", "Gates obrigatorios", "cumulativa", "inconclusiva", "preserve"):
+            self.assertIn(termo.lower(), ciclo.lower())
+        proc = subprocess.run([sys.executable, "-B", str(ROOT / "docs/provas/ciclo-melhoria.py")],
+                              cwd=ROOT, capture_output=True, text=True, timeout=10)
+        self.assertEqual(proc.returncode, 0, msg=proc.stderr or proc.stdout)
 
     def test_template_prova_fluxo_e_stale(self) -> None:
         # Exercita o template real pela CLI, inclusive a resolucao de cwd
