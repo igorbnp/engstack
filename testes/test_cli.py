@@ -257,6 +257,12 @@ class TestEngstackDocumentos(unittest.TestCase):
         for termo in ("Modo Casa", "Modo Rapido", "Modo Livre", "opcional", "nao use a casa"):
             self.assertIn(termo, texto)
 
+    def test_agents_md_declara_git_e_versionamento_pelo_agente(self) -> None:
+        texto = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn("## Git e versionamento", texto)
+        self.assertIn("obrigacao do agente", texto)
+        self.assertIn("SemVer", texto)
+
     def test_license_mit_sem_nome_pessoal(self) -> None:
         texto = (ROOT / "LICENSE").read_text(encoding="utf-8")
         self.assertIn("MIT License", texto)
