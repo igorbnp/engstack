@@ -25,4 +25,6 @@ Um projeto não precisa de 18 suítes. Comece pela pergunta: **o que poderia est
 
 **Quem guarda o quê?** EngStack guarda decisões, fontes, limitações e exemplos neutros. RunStack informa se o executor dispõe do browser/driver/runtime e sua versão; disponibilidade não significa adoção. O projeto consumidor fixa apenas suas dependências escolhidas no lockfile/toolchain que ele já usa, mantém fixtures e baseline, conserva as evidências da execução e define o alvo. Nunca transformar esta tabela em instalador ou lista obrigatória.
 
+Para os casos 12 e 13, veja [duas transições após reabrir](../../provas/transicoes-duraveis.md): a mesma chave com uma regra nova e a próxima ação depois de encher o histórico.
+
 Consulte [fontes e contraprovas](pesquisa.md).
