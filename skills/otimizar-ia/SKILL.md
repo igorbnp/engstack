@@ -1,6 +1,6 @@
 ---
 name: otimizar-ia
-description: Hill-climbing cientifico de IA local (1 variavel, controles intercalados, teto de memoria, gate de contexto longo) e destilacao de sessao.
+description: Hill-climbing cientifico de IA local (1 variavel, controles intercalados, teto de memoria, gate de contexto longo) e destilacao de sessao, auditoria de custos e eval de falhas de agentes.
 ---
 
 # Otimizar IA
@@ -8,6 +8,7 @@ description: Hill-climbing cientifico de IA local (1 variavel, controles interca
 ## Quando usar
 
 - Ajuste de modelos locais, quantizacao, parametros de inferencia, prompts ou destilacao de fluxos bem-sucedidos para modelo menor/local.
+- Auditoria de compute, chamadas de ferramentas e falhas recorrentes de agentes.
 
 ## Quando NAO usar
 
@@ -36,8 +37,20 @@ description: Hill-climbing cientifico de IA local (1 variavel, controles interca
 2. **Teto de contexto e degrau de custo**: conte tokens antes de despejar repositorios ou logs grandes (ex.: degrau de preco em janelas longas); exclua primeiro lockfiles, codigo gerado, fixtures de teste, builds e minificados.
 3. **Execucoes longas/persistentes**: rode apenas em branch ou clone isolado, com teto de custo/tempo e **linha de chegada verificavel por teste** (nunca instrucao aberta sem oraculo). Exija registro das tentativas para aproveitar a evidencia em caso de falha.
 
+## Fluxo 4 — Auditoria de Compute, Tool Calls e Eval de Falhas (Agentes e IAs Locais)
+
+1. **Extracao deterministica (0 tokens)**. Use script local somente leitura em metadados autorizados de `statev2.sqlite` ou equivalente. Inspecione o esquema e selecione apenas campos permitidos (categoria de ferramenta, duracao, contagens de tokens, cache, codigo de saida e tentativas). Nunca leia mensagens, argumentos, saidas brutas, segredos ou PII. Sem campos seguros, marque NAO_MEDIDO.
+2. Fixe janela, versao e classe de tarefa. Agrupe eventos por tarefa e etapa, descarte duplicatas e exporte apenas agregados. Separe erro recuperado de abandono. Compare custo por tarefa aceita e taxa de sucesso, incluindo o custo das falhas.
+3. **[COMPUTE WINS]**. Ordene por tempo de prefill e tokens de entrada nao reutilizados. Em **IAs locais**, cada retry, shell picado ou erro de quoting/encoding pode exigir novo prefill completo se o cache nao for reaproveitado. Meca acertos de cache e latencia antes de atribuir economia a um contexto menor.
+4. **[TOOL CALL WINS]**. Conte chamadas, retries e falhas por categoria. Teste agrupar leituras independentes, passar argumentos estruturados e fixar UTF-8. Preserve codigos de erro por etapa e confirmacoes de escrita. Compare chamadas e tempo total sob os mesmos casos.
+5. **Antes de editar `AGENTS.md`, skills ou tools**, converta uma falha real em fixture sintetica minima com entrada, ambiente, comando, limite e resultado esperado. Exemplo: caminho com espaco e acento deve chegar como um argumento intacto. Um verificador deterministico compara os argumentos recebidos, efeito e codigo de saida. Confirme que rejeita a falha original e aceita o controle.
+6. Repita o mesmo eval em qualquer agente disponivel (Codex, Claude ou IA local), com ferramentas e orcamento equivalentes. Altere uma variavel, repita em casos reservados e registre acertos/total, custo e regressoes por agente. O verificador e reproduzivel mesmo quando as respostas variam. Descarte ganhos que reduzam qualidade.
+
 ## Prova de pronto
 
+Para cada fluxo aplicado, apresente a evidencia correspondente.
+
+- Auditoria com agregados sanitizados, eval antes/depois e taxa de sucesso por agente.
 - Tabela com baseline, variavel alterada, controles intercalados, pico de memoria e resultado no gate de contexto longo.
 - Cobertura documental nao demonstra competencia. Ganho causal de metodo/modelo exige comparacao controlada em tarefas ineditas, mesmo criterio de aceite e avaliacao independente.
 - Qualquer ganho reportado sem execucao comparavel fica marcado como `NAO_MEDIDO`.

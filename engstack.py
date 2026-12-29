@@ -25,6 +25,7 @@ INTENCOES = (
     "revisar",
     "auditar",
     "entregar",
+    "enxugar",
     "otimizar-ia",
 )
 
@@ -63,6 +64,7 @@ _NIVEL_PESQUISA: dict[str, dict[str, int]] = {
     "revisar": {"baixo": 0, "medio": 1, "alto": 2},
     "auditar": {"baixo": 1, "medio": 2, "alto": 2},
     "entregar": {"baixo": 0, "medio": 1, "alto": 2},
+    "enxugar": {"baixo": 0, "medio": 1, "alto": 2},
     "otimizar-ia": {"baixo": 1, "medio": 2, "alto": 2},
 }
 
@@ -80,6 +82,7 @@ _SKILLS_POR_INTENCAO: dict[str, list[str]] = {
     "revisar": ["revisar", "seguranca", "provar"],
     "auditar": ["revisar", "seguranca", "pesquisar", "provar"],
     "entregar": ["provar", "seguranca", "revisar"],
+    "enxugar": ["enxugar", "revisar", "provar"],
     "otimizar-ia": ["otimizar-ia", "pesquisar", "provar"],
 }
 
@@ -91,6 +94,7 @@ _SKILLS_RAPIDO: dict[str, list[str]] = {
     "revisar": ["revisar"],
     "auditar": ["revisar", "seguranca"],
     "entregar": ["provar"],
+    "enxugar": ["enxugar"],
     "otimizar-ia": ["otimizar-ia"],
 }
 
@@ -102,6 +106,7 @@ _PROVAS_POR_INTENCAO: dict[str, list[str]] = {
     "revisar": ["achados reproduziveis", "revisor independente diferente do autor"],
     "auditar": ["auditoria em fases com contraprova", "relatorio de risco e severidade"],
     "entregar": ["check limpo (--staged ou repo)", "proof verify aprovado", "publicacao sem force-push"],
+    "enxugar": ["comparacao antes/depois", "contraprova de comportamento preservado", "revisao cetica"],
     "otimizar-ia": ["linha de base medida", "1 variavel por vez com controles intercalados", "teto de memoria"],
 }
 
@@ -114,6 +119,7 @@ _PROVAS_RAPIDO: dict[str, list[str]] = {
     "revisar": ["achados reproduziveis e limite da revisao"],
     "auditar": ["achado com contraprova e limite de escopo"],
     "entregar": ["check limpo (--staged ou repo)", "prova do resultado entregue (reusar a existente)"],
+    "enxugar": ["comparacao antes/depois com contraprova de comportamento preservado"],
     "otimizar-ia": ["comparacao antes/depois com controle"],
 }
 
@@ -305,7 +311,7 @@ def build_route(
         if risco == "alto" and "orquestrar" not in skills:
             skills.append("orquestrar")
         provas = list(_PROVAS_POR_INTENCAO[intencao])
-        if risco == "medio" and intencao in {"construir", "criar", "entregar", "otimizar-ia"}:
+        if risco == "medio" and intencao in {"construir", "criar", "entregar", "enxugar", "otimizar-ia"}:
             provas.append("revisao independente da mudanca material")
         if risco == "alto":
             for extra in _PROVAS_RISCO_ALTO:

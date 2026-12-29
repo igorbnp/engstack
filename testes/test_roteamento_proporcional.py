@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-INTENCOES = ("pesquisar", "planejar", "construir", "criar", "revisar", "auditar", "entregar", "otimizar-ia")
+INTENCOES = ("pesquisar", "planejar", "construir", "criar", "revisar", "auditar", "entregar", "enxugar", "otimizar-ia")
 
 
 def rota(*args: str, intencao: str = "construir") -> dict:

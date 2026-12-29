@@ -100,7 +100,7 @@ engstack/
   README.md              # Este guia
   LICENSE                # MIT (Engstack Contributors)
   engstack.py            # CLI unificada (stdlib + Git)
-  skills/<nome>/SKILL.md # 10 skills enxutas por assunto
+  skills/<nome>/SKILL.md # skills enxutas por assunto
   templates/             # 6 templates prontos (contrato, ADR, tarefa, errata, revisao, prova)
   integracoes/           # 6 guias de integracao (principios, entrada minima, Codex, Claude, OpenCode, testes)
   perfis/                # Guias dos 8 perfis de plataforma
@@ -110,7 +110,7 @@ engstack/
 
 ## Skills disponiveis (`skills/`)
 
-`orquestrar`, `pesquisar`, `planejar`, `construir`, `criar`, `revisar`, `provar`, `memoria`, `seguranca`, `otimizar-ia`.
+`orquestrar`, `pesquisar`, `planejar`, `construir`, `criar`, `revisar`, `provar`, `memoria`, `seguranca`, `otimizar-ia`, [`enxugar`](skills/enxugar/SKILL.md).
 
 Para escolhas estéticas e de interação, a skill `criar` aponta para o [repertório visual](skills/criar/repertorio/README.md): referências por finalidade, catálogo técnico, exercícios e protocolo de comparação. É consulta sob demanda, não dependência obrigatória nem tema do Engstack.
 
