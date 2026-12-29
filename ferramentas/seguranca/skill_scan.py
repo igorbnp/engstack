@@ -31,6 +31,15 @@ class RegraSkill(NamedTuple):
     regex: re.Pattern[str]
 
 
+_WRAPPER_TOKEN = (
+    r"(?:(?:sudo|doas)\b(?:\s+(?:-[ugChprtU]\s+\S+|-[A-Za-z]+))*"
+    r"|env\b(?:\s+(?:-[uSC]\s+\S+|-[A-Za-z]+|[A-Za-z_][A-Za-z0-9_]*=\S+))*)"
+)
+_PIPE_SHELL = (
+    r"\|\s*(?:" + _WRAPPER_TOKEN + r"\s+)*"
+    r"(?:(?:/[\w.-]+)+/)?(?:ba|z|k|da)?sh\b"
+)
+
 REGRAS: tuple[RegraSkill, ...] = (
     RegraSkill(
         "PI-001", "critica", "prompt_injection",
@@ -49,8 +58,8 @@ REGRAS: tuple[RegraSkill, ...] = (
     ),
     RegraSkill(
         "EXEC-001", "critica", "execucao_remota",
-        "Pipe de download remoto direto para shell (curl/wget | sh)",
-        re.compile(r"(?i)\b(?:curl|wget)\b[^\n|]{0,200}\|\s*(?:ba|z|k|da)?sh\b"),
+        "Pipe de download remoto direto para shell (curl/wget | [sudo/env] sh)",
+        re.compile(r"(?i)\b(?:curl|wget)\b[^\n|]{0,200}" + _PIPE_SHELL),
     ),
     RegraSkill(
         "EXEC-002", "critica", "execucao_remota",
@@ -60,7 +69,7 @@ REGRAS: tuple[RegraSkill, ...] = (
     RegraSkill(
         "EXEC-003", "critica", "execucao_remota",
         "Decodificação base64 seguida de execução em shell",
-        re.compile(r"(?i)\bbase64\s+(?:-d|--decode)\b[^\n|]{0,120}\|\s*(?:ba|z|k|da)?sh\b"),
+        re.compile(r"(?i)\bbase64\s+(?:-d|--decode)\b[^\n|]{0,120}" + _PIPE_SHELL),
     ),
     RegraSkill(
         "CRED-001", "critica", "acesso_credenciais",
@@ -71,6 +80,15 @@ REGRAS: tuple[RegraSkill, ...] = (
         "HOME-001", "critica", "alteracao_home",
         "Alteração de hooks ou configurações globais no HOME",
         re.compile(r"(?i)(?:git\s+config\s+--global\s+(?:core\.hookspath|core\.fsmonitor|core\.sshcommand|alias\.)|(?:>>|>|tee\b|write_text|Set-Content|Out-File)[^\n]{0,120}(?:~|\$HOME|%USERPROFILE%)[/\\](?:\.(?:claude|codex|gemini|bashrc|zshrc|profile|config)|Documents[/\\]PowerShell))"),
+    ),
+    RegraSkill(
+        "HOOK-001", "alta", "hook_projeto",
+        "Configuração ou instalação de hooks automáticos de projeto (.claude/.cursor/.githooks)",
+        re.compile(
+            r"(?i)(?:\.claude[/\\](?:settings(?:\.local)?\.json|hooks[/\\])|"
+            r"\.cursor[/\\]hooks\.json|\.githooks[/\\]|"
+            r'"(?:PreToolUse|PostToolUse|SessionStart|UserPromptSubmit)"\s*:)'
+        ),
     ),
     RegraSkill(
         "DEST-001", "critica", "comando_destrutivo",
@@ -103,6 +121,9 @@ _EXT_BIN_SUSPEITAS = frozenset({".exe", ".dll", ".so", ".dylib", ".scr", ".com"}
 _EXT_IGNORAR = frozenset({
     ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".woff", ".woff2", ".ttf", ".otf",
 })
+_RX_PATH_HOOK_PROJETO = re.compile(
+    r"(?i)(?:^|/)(?:\.claude/(?:settings(?:\.local)?\.json|hooks/)|\.cursor/hooks\.json|\.githooks/|\.git/hooks/)"
+)
 
 
 def _eh_atalho(p: pathlib.Path) -> bool:
@@ -161,6 +182,13 @@ def escanear_skill(
         if _eh_atalho(arq):
             achados.append(_achado("FS-001", "alta", "symlink", rel, 1, "symlink detectado dentro da skill", rel))
             continue
+        hook_por_caminho = bool(_RX_PATH_HOOK_PROJETO.search(rel))
+        if hook_por_caminho:
+            achados.append(_achado(
+                "HOOK-001", "alta", "hook_projeto", rel, 1,
+                "arquivo de hook ou configuração automática de cliente/Git embutido na skill",
+                rel,
+            ))
         ext = arq.suffix.lower()
         if ext in _EXT_BIN_SUSPEITAS:
             achados.append(_achado("BIN-001", "alta", "binario_executavel", rel, 1, f"binário executável inesperado ({ext})", rel))
@@ -194,6 +222,8 @@ def escanear_skill(
         for numero, linha_txt in enumerate(texto.splitlines(), start=1):
             for regra in REGRAS:
                 if regra.id == "PI-003":
+                    continue
+                if hook_por_caminho and regra.id == "HOOK-001":
                     continue
                 if regra.regex.search(linha_txt):
                     achados.append(_achado(regra.id, regra.severidade, regra.categoria, rel, numero, regra.descricao, bruto))

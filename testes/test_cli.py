@@ -229,6 +229,12 @@ class TestEngstackCLI(unittest.TestCase):
             self.assertEqual(code, 0)
             fake_mod.cli_proof.assert_called_once_with(["verify", "--arquivo", "prova.json"])
 
+        fake_err = types.SimpleNamespace(cli_errata=mock.Mock(return_value=0))
+        with mock.patch("importlib.import_module", return_value=fake_err):
+            code = engstack.main(["errata", "verificar", "--registro", "errata.json"])
+            self.assertEqual(code, 0)
+            fake_err.cli_errata.assert_called_once_with(["verificar", "--registro", "errata.json"])
+
         fake_mem = types.SimpleNamespace(cli_memoria=mock.Mock(return_value=0))
         with mock.patch("importlib.import_module", return_value=fake_mem):
             code = engstack.main(["memoria", "buscar", "termo"])
