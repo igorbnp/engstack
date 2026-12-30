@@ -41,7 +41,7 @@ Os casos ilustram a forma do achado, nao o que procurar.
 
 - **Camada 1 (mecanica, antes de opinar)**: rode a suite de testes nos SOs suportados (ex.: Linux + Windows), `engstack check --repo .`, `git diff --check` e verifique higiene (sem pastas de diario/laboratorio com hashes ausentes no repositorio publico).
 - **Camada 2 (merito independente)**: revisor distinto do autor avalia fronteira de escopo, anti-bloat e reproduz bloqueadores com contraprova executavel. Em PRs de skills ou metodo, verifique fronteira entre skills para nao duplicar nem absorver responsabilidade de outra skill.
-- **Ciclo assincrono**: comentarios de revisao ficam no fio do PR; apos ajustes ou discordancia tecnica fundamentada, o autor marca `PRONTO_PARA_REVISAO` com o novo SHA. Merge final e sempre decisao do mantenedor.
+- **Ciclo assincrono**: comentarios de revisao ficam no fio do PR; apos ajustes ou discordancia tecnica fundamentada, o autor marca `PRONTO_PARA_REVISAO` com o novo SHA. Merge final segue a autonomia definida pelo projeto; sem definicao, e do mantenedor.
 
 **Selecao de evidencia conforme a alegacao do PR**
 
