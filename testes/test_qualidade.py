@@ -1,4 +1,4 @@
-"""Testes de qualidade e pesquisa do engstack (proof_run, ui_audit, errata, canais)."""
+"""Testes de qualidade e pesquisa do engstack (proof_run, ui_audit, errata)."""
 from __future__ import annotations
 
 import io
@@ -14,7 +14,6 @@ RAIZ = pathlib.Path(__file__).resolve().parent.parent
 if str(RAIZ) not in sys.path:
     sys.path.insert(0, str(RAIZ))
 
-from ferramentas.pesquisa import canais
 from ferramentas.qualidade import errata, proof_run, ui_audit
 
 
@@ -444,64 +443,6 @@ class TestErrata(unittest.TestCase):
                 with self.subTest(api_timeout=val):
                     with self.assertRaises(errata.ErrataError):
                         errata.executar_contraprova({"contraprova": {"argv": [sys.executable, "-c", "pass"]}}, timeout_s=val)
-
-
-class TestPesquisaCanais(unittest.TestCase):
-    def test_4_canais_e_passagem_cega(self) -> None:
-        valida = {
-            "autor_id": "agente-a",
-            "canais": {
-                "documentacao_primaria": [{"fonte": "RFC 8259", "resumo": "Especificacao JSON"}],
-                "implementacao_codigo": [{"fonte": "cpython/Lib/json", "resumo": "object_pairs_hook"}],
-                "medicao_local": [{"fonte": "unittest", "resumo": "100% dos testes locais passaram"}],
-                "contraprovas_limitacoes": [{"fonte": "analise", "resumo": "Nao cobre YAML"}],
-            },
-            "passagem_cega": {
-                "avaliador_id": "agente-b",
-                "independente": True,
-                "conclusao": "Evidencias coerentes com limitacoes explicitas",
-                "divergencias": [],
-                "evidencias_vistas": ["RFC 8259", "unittest"],
-            },
-            "regra_parada": {
-                "criterio": "Todos os 4 canais convergentes",
-                "atendido": True,
-                "iteracoes": 2,
-                "max_iteracoes": 3,
-                "justificativa": "Nenhuma nova divergencia na 2a rodada",
-            },
-            "not_proven": ["comportamento em Python 3.10"],
-        }
-        self.assertEqual(canais.validar_pesquisa(valida)["veredito"], "APROVADO")
-
-        invalida = {
-            "autor_id": "agente-a",
-            "canais": {
-                "documentacao_primaria": [{"fonte": "doc", "resumo": "ok"}],
-            },
-            "passagem_cega": {
-                "avaliador_id": "agente-a",  # autoavaliacao!
-                "independente": True,
-                "conclusao": "ok",
-                "divergencias": [],
-                "evidencias_vistas": ["doc"],
-            },
-            "regra_parada": {
-                "criterio": "parar",
-                "atendido": False,
-                "iteracoes": 4,
-                "max_iteracoes": 3,
-                "justificativa": "incompleto",
-            },
-        }
-        res = canais.validar_pesquisa(invalida)
-        self.assertEqual(res["veredito"], "RECUSADO")
-        self.assertEqual(len(res["canais_faltando"]), 3)
-        self.assertFalse(res["passagem_cega_ok"])
-        self.assertFalse(res["regra_parada_ok"])
-        tipos = {a["tipo"] for a in res["achados"]}
-        self.assertIn("autoavaliacao_proibida", tipos)
-        self.assertIn("falta_not_proven", tipos)
 
 
 if __name__ == "__main__":

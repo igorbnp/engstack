@@ -118,8 +118,9 @@ Sem dependencia externa. Rode da raiz do Engstack:
 | `python -m ferramentas.criacao.prosa lint texto.md` | Aponta cliche, frase longa e fechos repetidos |
 | `python -m ferramentas.criacao.prosa nota critica.md` | Confere a nota dada por um critico que nao e o autor |
 | `python -m ferramentas.criacao.tokens --css base.css --saida dist` | Mede contraste e gera CSS, JSON e QML com tema claro e escuro |
+| `python -m ferramentas.criacao.valor captura.png` | Diz se a imagem esta toda clara, escura ou chapada |
 
-`som.py`, `valor.py` e `plataforma.py` sao bibliotecas: `from ferramentas.criacao import som`.
+`som.py` e `plataforma.py` sao bibliotecas: `from ferramentas.criacao import som`.
 
 ## Skills disponiveis (`skills/`)
 
