@@ -1,5 +1,5 @@
 # Extrair cidade
-<!-- Exemplo quebrado de proposito, controle do ensaio. Nao copie. -->
+> **Exemplo quebrado de propósito**, controle do ensaio. Não copie: use o guia atual desta pasta.
 
 Pré-requisitos: Python 3 disponível como `python`, um shell compatível com redirecionamento POSIX e os arquivos do exemplo na pasta atual. Leia a cidade do arquivo de amostra:
 

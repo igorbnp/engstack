@@ -8,7 +8,7 @@ O Engstack foi desenhado para funcionar em qualquer agente de codigo (Codex, Cla
 2. **Sem garras no HOME**: integracao e declarada por repositorio (um `AGENTS.md` curto + `engstack.lock`), nunca por hooks globais silenciosos.
 3. **Metodo opcional**: o usuario sempre pode alternar entre **Modo Casa**, **Modo Rapido** e **Modo Livre** (*"nao use a casa"*).
 4. **Contrato curto na entrada**: o arquivo lido em toda sessao deve ser enxuto (< 60 linhas) e apontar sob demanda para `skills/` e `perfis/`, evitando poluir o contexto.
-5. **Verdade operacional e seguranca**: independente do cliente, o agente nunca imprime segredos, diferencia `PASSOU` / `FALHOU` / `NAO_MEDIDO` e separa quem escreve de quem revisa em risco alto.
+5. **Verdade operacional e seguranca**: independente do cliente, o agente nunca imprime segredos, diferencia `PASSOU` / `FALHOU` / `NAO_MEDIDO` e separa quem escreve de quem revisa, conforme a regra unica do `AGENTS.md`.
 
 ## O que NAO fazer ao integrar
 
