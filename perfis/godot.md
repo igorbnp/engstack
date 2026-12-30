@@ -15,6 +15,7 @@ Jogos 2D/3D, simulações interativas ou aplicações gráficas em tempo real fe
 
 ## Prova mínima
 - Executar o pacote exportado (não apenas o editor) em diretório limpo e instanciar a **cena real**.
+- **Prova prática e visual obrigatória ([prova-pratica-visual.md](../docs/provas/prova-pratica-visual.md)):** abrir/renderizar a cena real com GPU (nos renderers suportados, ex.: Forward+ e Compatibility), capturar e inspecionar visualmente os estados críticos (layout padrão, compacto e alto contraste) — `--headless` sozinho não aprova entrega visual.
 - Testar **input real** (teclado, mouse/toque ou controle), transições de cena, pausa/retomada e resposta a redimensionamento.
 - Testar **save/load**: criar progresso sintético, salvar, fechar, reabrir o binário e confirmar restauração exata dos campos e tratamento de save corrompido/ausente.
 - Conferir logs sem erros de script, nós nulos, recursos faltantes, queda severa de quadros ou vazamentos de encerramento ([prova de runtime Godot](../docs/provas/runtime-godot.md)).

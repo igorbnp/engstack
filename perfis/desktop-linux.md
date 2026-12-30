@@ -13,7 +13,7 @@ Aplicações desktop nativas ou híbridas empacotadas para Linux (x86_64 ou aarc
 - Registrar versão, distro/libc mínima, arquitetura e SHA-256 do pacote.
 
 ## Prova mínima
-- Em usuário/perfil limpo sem repositório nem rede: instalar ou extrair, abrir pelo lançador e pela linha de comando, executar ação principal, fechar e reabrir.
+- Em usuário/perfil limpo sem repositório nem rede: instalar ou extrair, abrir a janela real pelo lançador e pela linha de comando, inspecionar visualmente e executar a ação principal na prática ([prova-pratica-visual.md](../docs/provas/prova-pratica-visual.md)), fechar e reabrir.
 - Confirmar aderência a XDG (`$XDG_CONFIG_HOME`, `$XDG_DATA_HOME`, `$XDG_CACHE_HOME`) sem gravar em `/opt` ou `$HOME` solto.
 - Testar caminhos com espaços e UTF-8, encerramento limpo (incluindo `SIGTERM`) e preservação de dados após upgrade.
 

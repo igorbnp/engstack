@@ -57,4 +57,5 @@ description: Revisao adversarial em contexto limpo, auditoria em fases com achad
 
 - Todo achado bloqueador traz evidencia e passos para reproduzir (nunca "talvez falhe").
 - Diferenca clara entre defeito real, risco teorico e preferencia de estilo.
+- Em mudancas com tela, interface, jogo ou cena 2D/3D, a aprovacao exige teste pratico e inspecao visual real conforme [prova-pratica-visual.md](../../docs/provas/prova-pratica-visual.md) (ou `NAO_MEDIDO` explicito para a camada visual quando o ambiente nao puder renderizar).
 - Veredito explicito: `APROVADO`, `AJUSTAR` ou `REPROVADO` (com o que ficou `NAO_MEDIDO`).
