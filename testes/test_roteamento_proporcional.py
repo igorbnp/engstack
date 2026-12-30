@@ -8,10 +8,27 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-INTENCOES = ("pesquisar", "planejar", "construir", "criar", "revisar", "auditar", "entregar", "otimizar-ia")
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import engstack  # noqa: E402
+
+INTENCOES = ("pesquisar", "planejar", "construir", "criar", "revisar", "auditar", "entregar", "enxugar", "otimizar-ia")
 
 
 def rota(*args: str, intencao: str = "construir") -> dict:
+    parser = engstack.build_parser()
+    parsed = parser.parse_args(["route", "--intencao", intencao, *args, "--json"])
+    return engstack.build_route(
+        parsed.intencao,
+        parsed.risco,
+        parsed.perfil,
+        modo=parsed.modo,
+        impactos=parsed.impacto,
+    )
+
+
+def rota_cli(*args: str, intencao: str = "construir") -> dict:
     return json.loads(subprocess.check_output(
         [sys.executable, str(ROOT / "engstack.py"), "route", "--intencao", intencao, *args, "--json"],
         timeout=10,
@@ -19,6 +36,25 @@ def rota(*args: str, intencao: str = "construir") -> dict:
 
 
 class RoteamentoProporcional(unittest.TestCase):
+    def test_enxugar_preserva_prova_local_e_limita_medicao_do_fluxo(self):
+        casa = rota_cli("--risco", "medio", intencao="enxugar")
+        self.assertIn("skills/enxugar/SKILL.md", casa["skills_caminhos"])
+        self.assertIn("revisao independente da mudanca material", casa["provas_minimas"])
+        self.assertIn("contraprova de comportamento preservado", casa["provas_minimas"])
+        fluxo = "ao otimizar o fluxo, custo por entrega aceita e qualidade por etapa"
+        self.assertIn(fluxo, casa["provas_minimas"])
+        rapido = rota("--modo", "rapido", intencao="enxugar")
+        self.assertEqual(rapido["skills"], ["enxugar"])
+        self.assertNotIn(fluxo, rapido["provas_minimas"])
+        livre = rota("--modo", "livre", intencao="enxugar")
+        self.assertFalse(livre["skills"])
+        self.assertFalse(livre["provas_minimas"])
+
+    def test_cli_json_equivale_a_build_route(self):
+        self.assertEqual(
+            rota_cli("--modo", "rapido", "--impacto", "dados-duraveis", intencao="enxugar"),
+            rota("--modo", "rapido", "--impacto", "dados-duraveis", intencao="enxugar"),
+        )
     def test_risco_omitido_rapido_permanece_rapido_e_casa_preserva_padrao(self):
         rapido = rota("--modo", "rapido")
         self.assertEqual(rapido, rota("--modo", "rapido", "--risco", "baixo"))

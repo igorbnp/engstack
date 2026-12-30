@@ -1,6 +1,6 @@
 ---
 name: memoria
-description: 4 espacos fisicos, ciclo de 9 operacoes, orcamento de contexto (~5 fichas / ~1000 tokens) e retirar vs esquecer.
+description: Memoria local do Engstack para consultar decisoes, manter fichas de projeto e distinguir retirada de esquecimento.
 ---
 
 # Memoria
@@ -22,7 +22,11 @@ description: 4 espacos fisicos, ciclo de 9 operacoes, orcamento de contexto (~5 
 3. **Episodios / Tarefas**: notas recentes e fichas de trabalho em andamento.
 4. **Privado / Quarentena**: registros sensiveis ou retirados com tombstone; fora do contexto automatico e de exportacoes.
 
-## Ciclo de 9 operacoes (+ verificacao)
+## Consulta sob demanda
+
+Em Casa, quando o historico puder mudar a decisao, use `python engstack.py memoria --raiz <projeto> contexto "<consulta>"`. A rota indica o modo, sem abrir o acervo. A consulta pode criar uma trava e reconstruir o indice ausente. Se nenhuma escrita for permitida, use uma copia descartavel autorizada ou declare a consulta `NAO_MEDIDO`. Nao inicie servicos nem consulte integracoes globais por descoberta automatica. Sem resultado, confira o codigo do projeto. Se a consulta falhar, registre a falha separadamente.
+
+## Operacoes do motor local
 
 Via `python engstack.py memoria <operacao>`:
 1. `propor` — registra candidato sem virar verdade global automaticamente.
@@ -34,7 +38,9 @@ Via `python engstack.py memoria <operacao>`:
 7. `retirar` — remove do uso ativo preservando historico auditavel (erro factual ou obsolescencia).
 8. `esquecer` — tratamento privado com **tombstone e quarentena**, removendo o conteudo recuperavel do indice.
 9. `reindexar` — reconstroi o indice FTS5 a partir da fonte autoritativa.
-- Extra: `verificar` — audita integridade, colisoes e vazamento de itens em quarentena.
+10. `verificar` — audita integridade, colisoes e vazamento de itens em quarentena.
+
+Consulte `memoria --help` para operacoes especializadas, incluindo `guardar` (gravacao ativa), `tarefa` e `restaurar-privado`. Nao as execute como parte de uma consulta.
 
 ## Prova de pronto
 

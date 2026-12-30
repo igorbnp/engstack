@@ -383,7 +383,10 @@ def verify_receipt(
         motivos.append("comando alterado")
 
     inputs_atuais = _hash_lista(spec["inputs"], cwd, exigir_existir=False)
-    inputs_recibo = recibo.get("inputs") or {}
+    inputs_raw = recibo.get("inputs")
+    if inputs_raw is not None and not isinstance(inputs_raw, dict):
+        return {"status": "STALE", "id": spec["id"], "motivos": ["recibo corrompido: campo 'inputs' deve ser objeto"]}
+    inputs_recibo = inputs_raw or {}
     for nome in sorted(set(inputs_atuais) | set(inputs_recibo)):
         if inputs_atuais.get(nome) != inputs_recibo.get(nome):
             motivos.append(f"input alterado ou ausente: {nome}")
@@ -393,7 +396,10 @@ def verify_receipt(
     ):
         motivos.append("output novo deve ser arquivo regular, nao link simbolico")
     outputs_atuais = _hash_lista(spec["outputs"], cwd, exigir_existir=False)
-    outputs_recibo = recibo.get("outputs") or {}
+    outputs_raw = recibo.get("outputs")
+    if outputs_raw is not None and not isinstance(outputs_raw, dict):
+        return {"status": "STALE", "id": spec["id"], "motivos": ["recibo corrompido: campo 'outputs' deve ser objeto"]}
+    outputs_recibo = outputs_raw or {}
     for nome in sorted(set(outputs_atuais) | set(outputs_recibo)):
         if outputs_atuais.get(nome) is None:
             motivos.append(f"output ausente: {nome}")

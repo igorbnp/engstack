@@ -134,17 +134,27 @@ class FichaTarefa:
         faltando = [c for c in obrigatorios if c not in dados]
         if faltando:
             raise ErroValidacao(f"campos obrigatorios ausentes na ficha de tarefa: {', '.join(faltando)}")
+        for campo_str in ("tarefa", "objetivo", "restricao", "base_git", "estado", "proxima_acao"):
+            if not isinstance(dados[campo_str], str):
+                raise ErroValidacao(f"campo '{campo_str}' da ficha de tarefa deve ser string")
+        if not isinstance(dados["efeitos_realizados"], list):
+            raise ErroValidacao("campo 'efeitos_realizados' da ficha de tarefa deve ser lista")
+        if not isinstance(dados["idempotencia"], dict):
+            raise ErroValidacao("campo 'idempotencia' da ficha de tarefa deve ser objeto")
+        atualizado_raw = dados.get("atualizado_em")
+        if atualizado_raw is not None and not isinstance(atualizado_raw, str):
+            raise ErroValidacao("campo 'atualizado_em' da ficha de tarefa deve ser string")
         ficha = cls(
-            tarefa=str(dados["tarefa"]),
-            objetivo=str(dados["objetivo"]),
-            restricao=str(dados["restricao"]),
-            base_git=str(dados["base_git"]),
-            estado=str(dados["estado"]),
-            proxima_acao=str(dados["proxima_acao"]),
+            tarefa=dados["tarefa"],
+            objetivo=dados["objetivo"],
+            restricao=dados["restricao"],
+            base_git=dados["base_git"],
+            estado=dados["estado"],
+            proxima_acao=dados["proxima_acao"],
             efeitos_realizados=list(dados["efeitos_realizados"]),
             idempotencia={str(k): str(v) for k, v in dados["idempotencia"].items()},
             revisao=dados.get("revisao", 1),
-            atualizado_em=str(dados.get("atualizado_em") or formatar_iso_utc(agora_utc())),
+            atualizado_em=atualizado_raw or formatar_iso_utc(agora_utc()),
             versao_esquema=dados.get("versao_esquema", VERSAO_FICHA_TAREFA),
         )
         ficha.validar()

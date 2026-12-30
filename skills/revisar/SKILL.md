@@ -30,8 +30,20 @@ description: Revisao adversarial em contexto limpo, auditoria em fases com achad
 ## Revisao de PRs (2 camadas)
 
 - **Camada 1 (mecanica, antes de opinar)**: rode a suite de testes nos SOs suportados (ex.: Linux + Windows), `engstack check --repo .`, `git diff --check` e verifique higiene (sem pastas de diario/laboratorio com hashes ausentes no repositorio publico).
-- **Camada 2 (merito independente)**: revisor distinto do autor avalia fronteira de escopo, anti-bloat e reproduz bloqueadores com contraprova executavel.
+- **Camada 2 (merito independente)**: revisor distinto do autor avalia fronteira de escopo, anti-bloat e reproduz bloqueadores com contraprova executavel. Em PRs de skills ou metodo, verifique fronteira entre skills para nao duplicar nem absorver responsabilidade de outra skill.
 - **Ciclo assincrono**: comentarios de revisao ficam no fio do PR; apos ajustes ou discordancia tecnica fundamentada, o autor marca `PRONTO_PARA_REVISAO` com o novo SHA. Merge final e sempre decisao do mantenedor.
+
+**Selecao de evidencia conforme a alegacao do PR**
+
+| Evidencia | Quando usar | Quando dispensar |
+| --- | --- | --- |
+| Pesquisa previa | API mutavel, decisao estrutural, skill/metodo novo ou risco medio/alto | Fato local simples e reversivel |
+| Teste A/B cego | Preferencia subjetiva ou vies ao julgar prompts, modelos ou estrategias de agente | Oraculo objetivo |
+| Benchmark pareado | Reducao de custo, latencia, memoria ou tokens, ou ganho de vazao | Correcao funcional sem alegacao de desempenho |
+| Perturbacao localizada de predicado em copia isolada | Predicado critico alterado, teste removido ou suspeito de tautologia | Docs, renome simples ou defeito ja discriminado por RED→GREEN real |
+
+- Evidencia ausente so bloqueia se impedir verificar o aceite ou um risco concreto. Fora disso, e sugestao opcional. Em PRs de IA, confira dependencia alucinada, erro silenciado e assercao enfraquecida.
+- Passagem cega confere conclusoes da pesquisa, revisao independente busca defeitos no diff e A/B cego compara alternativas sem revelar autoria ou modelo.
 
 ## Ciclos iterativos (quando o risco justifica)
 
