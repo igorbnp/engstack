@@ -41,3 +41,5 @@ description: Fecha contrato curto (resultado, autoridade, efeito proibido), ADRs
 - Contrato curto responde resultado, autoridade e efeito proibido.
 - Cada fatia tem criterio de aceite, rollback claro e idempotencia definida.
 - Riscos principais tem contraprova planejada (`templates/prova.json`).
+- Se mudar um requisito, contrato ou dependencia material, confronte o plano anterior com o uso atual. Revalide os efeitos atingidos, inclusive pelas fatias que os consomem, sem repetir automaticamente a acao original.
+  Preserve o trabalho independente indicando por que a prova ainda se aplica. Se uma relacao relevante ficou fora do plano ou nao foi conferida, registre esse limite; ausencia de vinculo nao prova independencia.
