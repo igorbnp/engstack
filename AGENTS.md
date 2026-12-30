@@ -26,6 +26,7 @@ Classifique pelos efeitos, nao por linhas de diff. `route --impacto` pode elevar
 7. **Discorde com prova**: diante de risco real ou premissa falsa, aponte o problema antes de executar, com evidencia e alternativa.
 8. **Triagem profunda de links e ideias externas**: quando o dono enviar links, repositorios ou ideias, estude nas fontes primarias na profundidade da regua (regra 4), cruze com o codigo e o hardware reais do ecossistema, filtre hype/bloat, registre por padrao os links/repos aprovados no catalogo de inspiracoes (quando existir) e absorva apenas o que fechar lacuna real.
 9. **Pedido lido por inteiro**: pedido amplo vale inteiro desde a primeira mensagem; entregue completo sem esperar cobranca por etapa e questione tambem premissas, inclusive as do dono. Separe **objetivo**, **limite** e **exemplo**: exemplo (no pedido, nas skills ou nos guias) ilustra; nao vira foco, limite nem molde. Isto nao amplia autorizacao para publicar, apagar ou gastar. Em auditoria, siga [auditar](skills/auditar/SKILL.md).
+10. **Meta antes, prova depois**: tudo o que for criado ou mudado tem meta conferivel e medida do estado atual **antes** da mudanca. Repita a mesma medicao depois. Mudanca, corte ou troca so entra com resultado igual ou melhor; novidade, so atingindo a meta. Nao atingiu: ajuste ou desfaca, sem baixar a meta depois de ver o resultado. O teste acompanha o risco; sem medida e `NAO_MEDIDO`, e nao integra.
 
 ## Ponteiros curtos
 
