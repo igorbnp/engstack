@@ -177,10 +177,11 @@ def lint_prosa(
         + [(i, "comum") for i in cfg.get("comuns", ())]
     )
     itens.sort(key=lambda x: -len(x[0]))
+    padroes = [(_padrao(item, tipo == "nome"), tipo) for item, tipo in itens] if pars else []
     for inicio, par in pars:
         usados: list[tuple[int, int]] = []
-        for item, tipo in itens:
-            for m in _padrao(item, tipo == "nome").finditer(par):
+        for padrao, tipo in padroes:
+            for m in padrao.finditer(par):
                 if any(a < m.end() and m.start() < b for a, b in usados):
                     continue
                 usados.append((m.start(), m.end()))

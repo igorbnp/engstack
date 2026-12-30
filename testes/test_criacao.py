@@ -162,6 +162,22 @@ class TestValorPng(unittest.TestCase):
 
 
 class TestProsaENota(unittest.TestCase):
+    def test_padroes_compilados_uma_vez_e_prioridade_preservada(self) -> None:
+        listas = {"nomes": ["Lia"], "fortes": ["tapeçaria", "tapeçaria de"]}
+        texto = "Lia LiaX tapeçaria de cobre.\n\nLia tapeçaria."
+        with mock.patch.object(prosa, "_padrao", wraps=prosa._padrao) as compilar:
+            achados = prosa.lint_prosa(texto, listas=listas)
+            self.assertEqual(compilar.call_count, 3)
+        self.assertEqual(achados, [
+            (1, "forte", "expressao de IA", "tapeçaria de"),
+            (1, "forte", "nome generico", "Lia"),
+            (3, "forte", "expressao de IA", "tapeçaria"),
+            (3, "forte", "nome generico", "Lia"),
+        ])
+        with mock.patch.object(prosa, "_padrao", wraps=prosa._padrao) as compilar:
+            self.assertEqual(prosa.lint_prosa("", listas=listas), [])
+            compilar.assert_not_called()
+
     def test_lint_prosa_pega_sinais_e_ignora_cercas(self) -> None:
         texto = (
             "\ufeff# Titulo\r\n"
