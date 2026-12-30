@@ -400,14 +400,17 @@ class Ficha:
             if self.substitui == self.id:
                 raise ErroValidacao("'substitui' nao pode apontar para o proprio id")
         if verificar_segredos:
-            verificar_sem_segredo(self.origem, "origem")
-            verificar_sem_segredo(self.titulo, "titulo")
-            for tag in self.tags:
-                verificar_sem_segredo(tag, "tags")
-            verificar_sem_segredo(self.corpo, "corpo")
-            for k, v in self.extras.items():
-                if v is not None:
-                    verificar_sem_segredo(str(v), f"extra.{k}")
+            try:
+                verificar_sem_segredo(self.origem, "origem")
+                verificar_sem_segredo(self.titulo, "titulo")
+                for tag in self.tags:
+                    verificar_sem_segredo(tag, "tags")
+                verificar_sem_segredo(self.corpo, "corpo")
+                for k, v in self.extras.items():
+                    if v is not None:
+                        verificar_sem_segredo(str(v), f"extra.{k}")
+            except ErroSegredo as exc:
+                raise ErroSegredo(f"ficha '{self.id}' (arquivo fichas/{self.id}.md): {exc}") from None
 
     def expirada_em(self, agora: datetime) -> bool:
         if self.revisar_em is None:

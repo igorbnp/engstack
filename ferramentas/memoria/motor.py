@@ -224,12 +224,12 @@ class MotorMemoria:
 
     def __init__(
         self,
-        raiz_projeto: Path | str,
+        raiz_projeto: Path | str | None,
         raiz_privado: Path | str | None = None,
         *,
         forcar_sem_fts5: bool = False,
     ) -> None:
-        self.raiz_projeto = Path(os.path.realpath(str(raiz_projeto)))
+        self.raiz_projeto = None if raiz_projeto is None else Path(os.path.realpath(str(raiz_projeto)))
         if raiz_privado is None:
             env_priv = os.environ.get("ENGSTACK_MEMORIA_PRIVADA", "").strip()
             priv_raw: Path | str | None = env_priv if env_priv else None
@@ -238,7 +238,9 @@ class MotorMemoria:
 
         if priv_raw is not None:
             priv_real = Path(os.path.realpath(str(priv_raw)))
-            if _esta_dentro(priv_real, self.raiz_projeto) or _esta_dentro(self.raiz_projeto, priv_real):
+            if self.raiz_projeto is not None and (
+                _esta_dentro(priv_real, self.raiz_projeto) or _esta_dentro(self.raiz_projeto, priv_real)
+            ):
                 raise ErroValidacao(
                     "raiz_privado deve ficar fora de raiz_projeto (sem sobreposicao ou aninhamento)"
                 )
@@ -250,13 +252,17 @@ class MotorMemoria:
     def _raiz_escopo(self, escopo: str) -> Path:
         _validar_escopo(escopo)
         if escopo == "projeto":
+            if self.raiz_projeto is None:
+                raise ErroValidacao("nao ha projeto: informe a raiz do projeto")
             return self.raiz_projeto
         if self.raiz_privado is None:
             raise ErroValidacao(
                 "escopo 'privado' exige raiz_privado explicita ou variavel "
                 "ENGSTACK_MEMORIA_PRIVADA configurada fora de raiz_projeto"
             )
-        if _esta_dentro(self.raiz_privado, self.raiz_projeto) or _esta_dentro(self.raiz_projeto, self.raiz_privado):
+        if self.raiz_projeto is not None and (
+            _esta_dentro(self.raiz_privado, self.raiz_projeto) or _esta_dentro(self.raiz_projeto, self.raiz_privado)
+        ):
             raise ErroValidacao(
                 "raiz_privado deve ficar fora de raiz_projeto (sem sobreposicao ou aninhamento)"
             )
@@ -1026,6 +1032,7 @@ class MotorMemoria:
         escopo: str = "privado",
         *,
         agora: datetime | None = None,
+        bloquear: bool = False,
     ) -> dict[str, Any]:
         """Esquece definitivamente uma ficha privada com tombstone opaco e rebuild limpo."""
         _validar_escopo(escopo)
@@ -1044,12 +1051,17 @@ class MotorMemoria:
             # sem nunca voltar a disponibilizar o conteudo.
             tombs = self._carregar_tombstones_privado()
             ih = hash_id(id)
+            copias = self._copias_guardadas(id)
             # Id que nunca existiu (erro de digitacao) nao grava nada nem fica bloqueado.
-            if not caminho_ficha.is_file() and ih not in _hashes_tombstone(tombs):
+            if not (
+                bloquear or caminho_ficha.is_file() or copias
+                or ih in _hashes_tombstone(tombs) or self._no_indice_privado(id)
+            ):
                 return {
                     "escopo": "privado",
                     "id_hash": ih,
                     "geracao": int(tombs["geracao"]),
+                    "registrada": False,
                     "arquivo_removido": False,
                     "ja_esquecida": False,
                     "arquivos_indice_removidos": [],
@@ -1077,6 +1089,8 @@ class MotorMemoria:
             if caminho_ficha.is_file():
                 caminho_ficha.unlink()
                 arquivo_removido = True
+            for copia in copias:
+                copia.unlink(missing_ok=True)
             wal_shm_removidos = remover_arquivos_indice(self._caminho_db("privado"))
             info_idx = self._reindexar_sem_lock("privado")
 
@@ -1084,13 +1098,29 @@ class MotorMemoria:
             "escopo": "privado",
             "id_hash": ih,
             "geracao": nova_geracao,
+            "registrada": True,
             "arquivo_removido": arquivo_removido,
+            "copias_removidas": len(copias),
             "ja_esquecida": ja_esquecida,
             "arquivos_indice_removidos": wal_shm_removidos,
             "indice_reconstruido": True,
             "modo_indice": info_idx["modo"],
             "fichas_restantes": info_idx["total_fichas"],
         }
+
+    def _copias_guardadas(self, ficha_id: str) -> list[Path]:
+        """Copias da ficha nas pastas que as restauracoes guardaram."""
+        raiz = self._raiz_escopo("privado")
+        copias = sorted(raiz.glob(f"antes-da-restauracao-*/{ficha_id}.md"))
+        for copia in copias:
+            _validar_sem_escape(copia, raiz)
+        return copias
+
+    def _no_indice_privado(self, ficha_id: str) -> bool:
+        try:
+            return ficha_id in self._indice("privado").listar_hashes()
+        except (OSError, sqlite3.Error, ErroValidacao):
+            return False
 
     def restaurar_privado(
         self,
@@ -1302,14 +1332,34 @@ class MotorMemoria:
                     shutil.rmtree(staging_dir, ignore_errors=True)
                 raise
 
+            # As fichas de antes nunca sao apagadas, salvo as ja esquecidas.
+            guardadas_dir: Path | None = None
+            guardadas: list[str] = []
             if rollback_dir is not None and rollback_dir.exists():
-                shutil.rmtree(rollback_dir, ignore_errors=True)
+                for arq in rollback_dir.glob("*.md"):
+                    if hash_id(arq.stem) in bloqueados:
+                        arq.unlink()
+                guardadas = sorted(arq.stem for arq in rollback_dir.glob("*.md"))
+                if any(rollback_dir.iterdir()):
+                    carimbo = formatar_iso_utc(instante).replace(":", "").replace("-", "")
+                    guardadas_dir = raiz_priv / f"antes-da-restauracao-{carimbo}"
+                    sufixo = 1
+                    while os.path.lexists(guardadas_dir):
+                        guardadas_dir = raiz_priv / f"antes-da-restauracao-{carimbo}-{sufixo}"
+                        sufixo += 1
+                    os.replace(rollback_dir, guardadas_dir)
+                else:
+                    rollback_dir.rmdir()
+            ids_copia = {f.id for _arq, f in backup_validado}
 
             return {
                 "status": "RESTAURADA",
                 "ativada": True,
                 "geracao": int(consolidado["geracao"]),
                 "restauradas": len(fichas_para_restaurar),
+                "antes_da_restauracao": str(guardadas_dir) if guardadas_dir else None,
+                "guardadas_antes": len(guardadas),
+                "fora_da_copia": [i for i in guardadas if i not in ids_copia],
                 "suprimidas_por_tombstone": len(suprimidas),
                 "suprimidas_hashes": sorted(set(suprimidas)),
                 "modo_indice": info_idx["modo"],
@@ -1333,6 +1383,23 @@ class MotorMemoria:
             for r in res["resultados"]
         ]
 
+    def _com_reparo(self, motivo: str) -> str:
+        """Acrescenta o passo de reparo a um problema no registro de esquecimento."""
+        if self._caminho_quarentena_flag().is_file():
+            return motivo
+        return (
+            f"{motivo}. Reparo: copie o tombstones.json mais recente da sua guarda externa para "
+            f"'{self._caminho_tombstones()}' e rode 'memoria verificar --escopo privado'"
+        )
+
+    def problema_exclusoes(self) -> str | None:
+        """Somente o registro de esquecimento privado, sem abrir fichas."""
+        try:
+            self._exigir_nao_quarentena("privado")
+        except ErroQuarentena as exc:
+            return self._com_reparo(str(exc))
+        return None
+
     def verificar(self, escopo: str, *, agora: datetime | None = None) -> dict[str, Any]:
         """Auditoria read-only do escopo informado."""
         _validar_escopo(escopo)
@@ -1345,7 +1412,7 @@ class MotorMemoria:
                     "indice_presente": None,
                     "modo_indice": "nao_medido",
                     "total_fichas": None,
-                    "problemas": [motivo],
+                    "problemas": [self._com_reparo(motivo) if quarentena else motivo],
                     "avisos": [],
                 }
 

@@ -15,7 +15,8 @@ from pathlib import Path
 from typing import Any
 
 from .ficha_tarefa import (
-    FichaTarefa, carregar_ficha_tarefa, registrar_efeito_ficha_tarefa, salvar_ficha_tarefa,
+    FichaTarefa, atualizar_ficha_tarefa, carregar_ficha_tarefa, registrar_efeito_ficha_tarefa,
+    salvar_ficha_tarefa,
 )
 from .modelo import (
     ESCOPOS,
@@ -27,18 +28,19 @@ from .modelo import (
     ErroValidacao,
     Ficha,
     parse_iso_utc,
+    verificar_sem_segredo,
 )
 from .indice import tokenizar
 from .motor import MotorMemoria, formatar_texto
 
 
-def _raiz_projeto(inicio: Path) -> Path:
+def _raiz_projeto(inicio: Path) -> Path | None:
     """Sobe ate o repositorio Git; rodar de uma subpasta nao cria outra memoria."""
     inicio = inicio.resolve()
     for pasta in (inicio, *inicio.parents):
         if (pasta / ".git").exists():
             return pasta
-    return inicio
+    return None
 
 
 def _id_automatico(texto: str, existe: Any) -> str:
@@ -129,7 +131,7 @@ def _construir_parser() -> argparse.ArgumentParser:
 
     sp = sub.add_parser("buscar", help="Procura e mostra as fichas inteiras")
     sp.add_argument("consulta")
-    sp.add_argument("--escopo", choices=ESCOPOS, default="projeto")
+    sp.add_argument("--escopo", choices=ESCOPOS, default=None, help="Padrao: projeto; fora dele, privado")
     sp.add_argument("--tipo", action="append", choices=TIPOS, default=None)
     sp.add_argument("--limite", type=int, default=20)
     sp.add_argument("--incluir-inativas", action="store_true")
@@ -173,6 +175,8 @@ def _construir_parser() -> argparse.ArgumentParser:
     sp.add_argument("--id", required=True)
     sp.add_argument("--escopo", choices=ESCOPOS, default="privado")
     sp.add_argument("--agora", default=None)
+    sp.add_argument("--bloquear", action="store_true",
+                    help="Registra o esquecimento mesmo sem ficha no disco (id que so existe em copia antiga)")
 
     sp = sub.add_parser("restaurar-privado")
     sp.add_argument("--de", dest="origem_backup", type=Path, required=True)
@@ -184,7 +188,8 @@ def _construir_parser() -> argparse.ArgumentParser:
     sp.add_argument("--escopo", choices=ESCOPOS, default="projeto")
 
     sp = sub.add_parser("verificar", help="Audita sem gravar")
-    sp.add_argument("--escopo", choices=ESCOPOS, default="projeto")
+    sp.add_argument("--escopo", choices=ESCOPOS, default=None,
+                    help="Padrao: projeto, mais o registro de esquecimento privado")
     sp.add_argument("--agora", default=None)
 
     sp = sub.add_parser("tarefa")
@@ -203,6 +208,13 @@ def _construir_parser() -> argparse.ArgumentParser:
     t_efeito.add_argument("--chave", required=True)
     t_efeito.add_argument("--descricao", required=True)
     t_efeito.add_argument("--resultado", default="ok")
+
+    t_atualizar = tsub.add_parser("atualizar", help="Muda estado e proxima acao")
+    t_atualizar.add_argument("--arquivo", type=Path, required=True)
+    t_atualizar.add_argument("--id", required=True, help="Nome da tarefa gravado na ficha")
+    t_atualizar.add_argument("--estado", default=None)
+    t_atualizar.add_argument("--proxima-acao", default=None)
+    t_atualizar.add_argument("--revisao-esperada", type=int, required=True)
 
     t_ler = tsub.add_parser("ler")
     t_ler.add_argument("--arquivo", type=Path, required=True)
@@ -226,9 +238,26 @@ def cli_memoria(argv: list[str] | None = None) -> int:
         return int(exc.code) if isinstance(exc.code, int) else 2
 
     try:
-        motor = MotorMemoria(args.raiz or _raiz_projeto(Path.cwd()), args.privado)
+        raiz = args.raiz or _raiz_projeto(Path.cwd())
+        motor = MotorMemoria(raiz, args.privado)
+        escopo_pedido = getattr(args, "escopo", None)
+        if args.cmd in ("buscar", "verificar") and escopo_pedido is None:
+            args.escopo = "projeto"
+        # tarefa usa --arquivo e restaurar-privado so toca o privado: nenhum dos dois tem escopo.
+        if raiz is None and getattr(args, "escopo", None) == "projeto":
+            if args.cmd == "buscar" and escopo_pedido is None and motor.raiz_privado is not None:
+                args.escopo = "privado"
+                print("AVISO: nao ha projeto aqui (sem repositorio Git); consultando so o privado. "
+                      "Para o projeto use --raiz <pasta>.", file=sys.stderr)
+            else:
+                print("FALHA: esta pasta nao esta num repositorio Git, entao nao ha projeto. "
+                      "Use --raiz <pasta do projeto> antes do subcomando, ou --escopo privado.", file=sys.stderr)
+                return 2
         agora_dt = parse_iso_utc(args.agora) if getattr(args, "agora", None) else None
         if args.cmd == "lembrar":
+            if not args.id:
+                # O id automatico sai do texto: recusar antes para nao ecoar o segredo nele.
+                verificar_sem_segredo(args.texto, "texto")
             def existe(ficha_id: str) -> bool:
                 try:
                     motor.obter(ficha_id, args.escopo)
@@ -289,7 +318,7 @@ def cli_memoria(argv: list[str] | None = None) -> int:
         if args.cmd == "aprovar":
             f = motor.aprovar(
                 args.id, args.escopo, revisao_esperada=args.revisao_esperada,
-                por=_nome_git(motor.raiz_projeto) if args.por is None else args.por, agora=agora_dt,
+                por=_nome_git(motor.raiz_projeto or Path.cwd()) if args.por is None else args.por, agora=agora_dt,
             )
             _imprimir(_ficha_para_dict(f), args.json)
             return 0
@@ -352,11 +381,12 @@ def cli_memoria(argv: list[str] | None = None) -> int:
             _imprimir(res, args.json)
             return 0
         if args.cmd == "esquecer":
-            res = motor.esquecer(args.id, args.escopo, agora=agora_dt)
+            res = motor.esquecer(args.id, args.escopo, agora=agora_dt, bloquear=args.bloquear)
             _imprimir(res, args.json)
-            if not res["arquivo_removido"] and not res["ja_esquecida"]:
+            if not res["registrada"]:
                 print(
-                    f"ATENCAO: nao havia ficha privada '{args.id}'. Nada foi apagado; confira o id com 'listar --escopo privado'.",
+                    f"ATENCAO: nao havia ficha privada '{args.id}'. Nada foi apagado; confira o id com 'listar --escopo privado'. "
+                    "Se ele so existe numa copia antiga, repita com --bloquear.",
                     file=sys.stderr,
                 )
                 return 1
@@ -377,6 +407,10 @@ def cli_memoria(argv: list[str] | None = None) -> int:
             return 1 if res["ignoradas"] else 0
         if args.cmd == "verificar":
             res = motor.verificar(args.escopo, agora=agora_dt)
+            if escopo_pedido is None and motor.raiz_privado is not None:
+                problema = motor.problema_exclusoes()
+                if problema:
+                    res = {**res, "ok": False, "problemas": [*res["problemas"], problema]}
             _imprimir(res, args.json)
             return 0 if res["ok"] else 1
         if args.cmd == "tarefa":
@@ -397,6 +431,15 @@ def cli_memoria(argv: list[str] | None = None) -> int:
                     args.arquivo, args.chave, args.descricao, resultado=args.resultado,
                 )
                 _imprimir({"novo": novo, "registro": reg, "revisao": revisao}, args.json)
+                return 0
+            if args.tarefa_cmd == "atualizar":
+                if args.estado is None and args.proxima_acao is None:
+                    raise ErroValidacao("informe --estado e/ou --proxima-acao")
+                ft = atualizar_ficha_tarefa(
+                    args.arquivo, args.id, revisao_esperada=args.revisao_esperada,
+                    estado=args.estado, proxima_acao=args.proxima_acao,
+                )
+                _imprimir(ft.para_dict(), args.json)
                 return 0
             if args.tarefa_cmd == "ler":
                 ft = carregar_ficha_tarefa(args.arquivo)

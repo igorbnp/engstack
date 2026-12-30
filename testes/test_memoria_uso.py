@@ -250,7 +250,7 @@ class TestLinhaDeComando(_Base):
 
     def test_consultar_projeto_sem_memoria_nao_deixa_arquivo(self) -> None:
         for args in (("contexto", "x"), ("buscar", "x"), ("listar",)):
-            self.assertEqual(self.rodar(*args).returncode, 0)
+            self.assertEqual(self.rodar("--raiz", str(self.raiz), *args).returncode, 0)
         self.assertEqual(list(self.raiz.iterdir()), [])
 
     def test_esquecer_id_errado_avisa_e_repetir_o_certo_funciona(self) -> None:
@@ -261,7 +261,7 @@ class TestLinhaDeComando(_Base):
         self.assertEqual([self.rodar("esquecer", "--id", "certo").returncode for _ in range(2)], [0, 0])
 
     def test_data_simples_vale_ate_o_fim_do_dia(self) -> None:
-        self.rodar("lembrar", "congelar versao", "--revisar-em", "2027-01-31")
+        self.rodar("--raiz", str(self.raiz), "lembrar", "congelar versao", "--revisar-em", "2027-01-31")
         for hora, total in ((23, 1), (24, 0)):
             dia, h = divmod(hora, 24)
             agora = datetime(2027, 1, 31 if not dia else 28, h, tzinfo=timezone.utc).replace(month=1 if not dia else 2)

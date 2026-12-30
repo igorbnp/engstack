@@ -250,6 +250,33 @@ def registrar_efeito_ficha_tarefa(
         raise ErroMemoria("falha ao registrar efeito; releia a ficha antes de repetir a mesma chave") from exc
 
 
+def atualizar_ficha_tarefa(
+    caminho: Path | str, tarefa: str, *, revisao_esperada: int,
+    estado: str | None = None, proxima_acao: str | None = None,
+) -> FichaTarefa:
+    """Transicao da CLI: le, confere a revisao e persiste sob a mesma trava do alvo."""
+    alvo = _alvo_ficha(caminho)
+    try:
+        with trava_arquivo(_lock_path(alvo)):
+            if alvo.is_symlink():
+                raise ErroValidacao("ficha de tarefa deve ser um arquivo, nao um link simbolico")
+            ficha = carregar_ficha_tarefa(alvo)
+            if ficha.tarefa != tarefa:
+                raise ErroValidacao(f"o arquivo e da tarefa '{ficha.tarefa}', nao de '{tarefa}'")
+            if ficha.revisao != revisao_esperada:
+                raise ErroConflitoCAS(
+                    f"conflito de revisao: esperada {revisao_esperada}, atual {ficha.revisao}; releia a ficha"
+                )
+            if estado is not None:
+                ficha.estado = estado
+            if proxima_acao is not None:
+                ficha.proxima_acao = proxima_acao
+            _salvar_sob_trava(alvo, ficha)
+            return ficha
+    except OSError as exc:
+        raise ErroMemoria("falha ao atualizar ficha; releia antes de tentar novamente") from exc
+
+
 def carregar_ficha_tarefa(caminho: Path | str) -> FichaTarefa:
     alvo = _alvo_ficha(caminho)
     if not alvo.is_file():
