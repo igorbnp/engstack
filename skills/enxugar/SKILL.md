@@ -13,6 +13,7 @@ description: Remove codigo orfao e testes redundantes com contraprova, mede cust
 ## Quando NAO usar
 
 - Para cumprir cota de linhas removidas, silenciar falhas, mudar contrato publico ou apagar dados.
+- Em repositorios em construcao ativa ou com arquitetura/UI em movimento rapido (nesses casos, restrinja-se a auditoria pontual de perda de dados ou seguranca).
 - Sem referencia reproduzivel, limite-se ao inventario e declare o que falta medir.
 
 ## Camada 0 e delegacao
@@ -53,6 +54,7 @@ Fixe revisao, escopo permitido, exclusoes, metricas, contratos e orcamento cumul
 ## 10x Win Hunt
 
 - Meca o gargalo dominante e fixe carga, resultado esperado e limites de memoria e qualidade. Teste uma hipotese por rodada, alternando referencia e variante ao menos 3 vezes cada.
+- **Alavancas prioritarias antes de micro-otimizar:** (1) subprocessos repetidos em loops/testes (mover combinacoes internas para chamada em processo mantendo provas ponta a ponta pela CLI, ou agrupar chamadas Git/I/O em lote); (2) buscas quadraticas (`in lista`, `realpath`/stat repetido dentro de loop -> particao linear, `set` ou pre-calculo); (3) leituras redundantes de disco/SQLite (projecao minima de colunas e hashing em streaming); (4) esperas independentes em rede/servico (concorrencia limitada com timeout explicito).
 - Calcule a razao entre medianas (tempo anterior / novo ou vazao nova / anterior). So declare 10x se medido acima do ruido, com resultado equivalente e limites respeitados.
 - Se o ganho estiver perto do ruido ou exigir complexidade permanente, aplique o delta minimo material e os limites cumulativos do [contrato de ciclo](../../docs/provas/ciclo-contrato.md).
 - Pare ao atingir a meta, na primeira rodada sem melhora ou no teto do modo. Preserve a melhor versao comprovada, inclusive quando for a original.
