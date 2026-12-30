@@ -24,7 +24,9 @@ description: Separa check de proof, exige Errata executavel, provas positivas/ne
 1. **Provas positivas e negativas**: todo controle critico precisa de:
    - caso **positivo** (o uso valido funciona como esperado);
    - caso **negativo** (entrada invalida, erro ou violacao e rejeitada — evita falso `PASS`).
+   - Se comparador ou conversao puder alterar o que conta como igual, declare a equivalencia do contrato (valor, tipo/estrutura, identidade ou bytes). Conforme o risco, prove a recusa de um falso igual e, quando houver, o aceite de representacoes diferentes que o contrato considera equivalentes.
    - em limiares quantitativos, compare o valor medido sem arredondar; preserve esse valor como evidencia e formate so para apresentacao. Exercite casos abaixo, no limite e acima.
+   - Quando congelar oraculo, fixture ou contrato consumido por maquina, valide com o parser/esquema da execucao antes de selar o hash. Se houver erro tardio, preserve a entrada original e a errata sem reescrever criterios apos observar resultados.
    - Se uma decisao depende de um resumo calculado ou da completude de casos, fixe os requisitos/oraculo antes da execucao, fora do item avaliado. Recalcule a conclusao dos registros primarios pertinentes; conferir outro agregado consistente entre si nao basta. Inclua contraprova de resumo falso, requisito omitido ou medida ausente, conforme o risco. Ausencia de medida nao vira sucesso. [Exemplos](../../docs/provas/origem-e-medicao.md).
    - **Regra fail-closed:** erro de leitura/I/O, timeout, pasta ausente ou dado truncado nunca podem cair no ramo de sucesso nem virar zero/vazio — devem falhar explicitamente ou marcar `NAO_MEDIDO`, com ao menos um teste negativo de falha de coleta em todo portao critico.
 2. **Saude funcional real**: nao aceite "HTTP 200" ou "arquivo existe". Exercite o fluxo real (consulta, persistencia, resposta semantica, saida de CLI, codigo de erro).
