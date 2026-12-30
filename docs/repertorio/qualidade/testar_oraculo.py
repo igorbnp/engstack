@@ -57,6 +57,11 @@ def check():
          'return sum(Fraction(success, trials) for success, trials in rows) / len(rows)',
          'return Fraction(2, 3) if len(rows) > 1 else Fraction(rows[0][0], rows[0][1])',
          ("aggregation mismatch: mean_of_means:", "'split_result': '2/3'")),
+        # Constante: passa o exemplo 1/10, mas não o de 3 em 7 que depende das entradas.
+        ("constant_rate",
+         'return Fraction(sum(x for x, _ in rows), sum(n for _, n in rows))',
+         'return Fraction(1, 10)',
+         ("aggregation mismatch: correct:", "'example_three_of_seven': False")),
     ]
     results = []
     for name, original, replacement, fragments in mutations:

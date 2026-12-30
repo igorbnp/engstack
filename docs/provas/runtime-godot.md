@@ -14,7 +14,7 @@ Para save/load que relança um processo, teste o filho com o mesmo artefato e mo
 python -B testes/test_prova_runtime.py -v
 ```
 
-Python 3.11+, stdlib e sem instalação. Os cinco testes sintéticos exercitam o oráculo sobre os dois streams, contagem, CRLF e encerramento. Para repetir os três ensaios reais, defina `ENGSTACK_GODOT` com o caminho absoluto do binário local Godot 4 (em Windows, preferir o executável de console) e execute o mesmo comando. Sem binário indicado, os casos reais são pulados como **NAO_MEDIDO**. Cada execução tem diretório temporário e timeout, sem acesso ao projeto consumidor ou ao seu save. O próprio processo termina normalmente, inclusive nas variantes defeituosas.
+Python 3.11+, stdlib e sem instalação. Os cinco testes sintéticos exercitam o oráculo sobre os dois streams, contagem, CRLF e encerramento. Para repetir os três ensaios reais, defina `ENGSTACK_GODOT` com o caminho absoluto do binário local Godot 4 (em Windows, preferir o executável de console) e execute o mesmo comando. Sem binário indicado, os casos reais são pulados como **NAO_MEDIDO**. Cada execução tem diretório temporário e timeout, sem acesso ao projeto consumidor ou ao seu save. O próprio processo termina normalmente, inclusive nas variantes defeituosas. Não há verificador de produto para runtime Godot neste repositório: `testes/test_prova_runtime.py` testa o oráculo com fixtures sintéticas, e o comportamento de um produto só se conclui observando o próprio pacote exportado.
 
 Medido em Godot 4.8.stable.official.6b1d9928d, Windows headless:
 

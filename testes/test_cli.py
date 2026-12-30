@@ -416,5 +416,50 @@ class TestEngstackDocumentos(unittest.TestCase):
                 self.assertNotIn(term_b, texto.lower(), f"Referencia proibida em {path}")
 
 
+DOCS_DOCUMENTACAO = ROOT / "docs" / "repertorio" / "documentacao"
+DOCS_EXPERIMENTOS = DOCS_DOCUMENTACAO / "experimentos"
+
+
+class TestCorrecoesDeDocumentacao(unittest.TestCase):
+    """Cada teste falha pelo defeito relatado na conferencia e passa so com a correcao."""
+
+    def test_guia_nomeia_interpretador_no_windows(self) -> None:
+        guia = (DOCS_EXPERIMENTOS / "guia-atual.md").read_text(encoding="utf-8")
+        self.assertIn("Python was not found", guia)
+        self.assertIn("caminho completo", guia)
+
+    def test_replay_declara_que_nao_testa_o_nome_digitado(self) -> None:
+        pesquisa = (DOCS_DOCUMENTACAO / "pesquisa.md").read_text(encoding="utf-8")
+        self.assertIn("sys.executable", pesquisa)
+        self.assertNotIn("python3 -B provar.py", pesquisa)
+        proc = subprocess.run([sys.executable, "-B", "provar.py"], cwd=str(DOCS_EXPERIMENTOS),
+                              capture_output=True, text=True, encoding="utf-8", check=False)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+
+    def test_ficha_aponta_saida_json_do_provar_sem_recibo(self) -> None:
+        ficha = (DOCS_DOCUMENTACAO / "README.md").read_text(encoding="utf-8")
+        self.assertNotIn("recibo", ficha)
+        self.assertIn("provar.py", ficha)
+        self.assertIn("rejeita_orfao", ficha)
+        pesquisa = (DOCS_DOCUMENTACAO / "pesquisa.md").read_text(encoding="utf-8")
+        self.assertNotIn("Os recibos de", pesquisa)
+        proc = subprocess.run([sys.executable, "-B", "provar.py"], cwd=str(DOCS_EXPERIMENTOS),
+                              capture_output=True, text=True, encoding="utf-8", check=False)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        for fonte in json.loads(proc.stdout)["fontes"]:
+            self.assertIn("rejeita_orfao", fonte)
+            self.assertIn("escopo", fonte)
+
+    def test_ci_roda_contraprovas_do_repertorio(self) -> None:
+        ci = (ROOT / ".github" / "workflows" / "qualificacao.yml").read_text(encoding="utf-8")
+        self.assertIn("python -B docs/repertorio/documentacao/experimentos/test_regressao.py", ci)
+        self.assertIn("python -B docs/repertorio/qualidade/testar_oraculo.py", ci)
+
+
+    def test_runtime_godot_declara_ausencia_de_verificador_de_produto(self) -> None:
+        doc = (ROOT / "docs" / "provas" / "runtime-godot.md").read_text(encoding="utf-8")
+        self.assertIn("Não há verificador de produto para runtime Godot", doc)
+
+
 if __name__ == "__main__":
     unittest.main()

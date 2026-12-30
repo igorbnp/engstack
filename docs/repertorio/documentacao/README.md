@@ -29,7 +29,7 @@
 
 - **Pergunta:** “esta conexão SQLite recusa gravar um registro filho sem pai?”
 - **Fonte e trecho:** [SQLite, §2](https://sqlite.org/foreignkeys.html#fk_enable); a configuração é da conexão.
-- **Evidência do alvo:** consulte o campo `sqlite` no `recibo` (gere ao rodar o ensaio; não é versionado). O mesmo INSERT foi aceito com a opção desligada e recusado com ela ligada.
+- **Evidência do alvo:** na saída JSON de `python -B provar.py` (pasta `experimentos`), confira em `fontes` os campos `escopo` e `rejeita_orfao`. O mesmo INSERT foi aceito com a opção desligada e recusado com ela ligada.
 - **Decisão:** confirme a configuração real ou teste a operação no ambiente isolado. Não responda “sim” sem conhecer a conexão. A conclusão sobre a outra configuração fica preservada, não apagada.
 - **Invalidadores:** conexão ou configuração diferente, versão/build não exercitado, migração para outro mecanismo. Nenhum caso aqui mede todos os bancos SQLite ou a compreensão de um leitor.
 
