@@ -391,6 +391,74 @@ def run_route(args: argparse.Namespace) -> int:
     return 0
 
 
+_ROUTE_BATCH_MAX_BYTES = 65536
+_ROUTE_BATCH_MAX_ITEMS = 128
+
+
+def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("chave JSON duplicada")
+    return obj
+
+
+def _reject_json_constant(_: str) -> Any:
+    raise ValueError("constante JSON invalida")
+
+
+def _route_batch_item(item: Any) -> dict[str, Any]:
+    if not isinstance(item, dict):
+        raise ValueError("item deve ser objeto")
+    if set(item) - {"intencao", "risco", "perfil", "modo", "impactos"}:
+        raise ValueError("campo desconhecido")
+    for campo, escolhas in (
+        ("intencao", INTENCOES), ("risco", RISCOS), ("perfil", PERFIS), ("modo", MODOS)
+    ):
+        if campo in item or campo == "intencao":
+            valor = item.get(campo)
+            if not isinstance(valor, str) or valor not in escolhas:
+                raise ValueError(f"campo invalido: {campo}")
+    impactos = item.get("impactos", [])
+    if not isinstance(impactos, list) or any(
+        not isinstance(impacto, str) or impacto not in _PISOS_IMPACTO for impacto in impactos
+    ):
+        raise ValueError("campo invalido: impactos")
+    return build_route(**item)
+
+
+def run_route_batch() -> int:
+    """Roteia somente itens declarativos do stdin; nunca executa comandos."""
+    def erro_global(msg: str) -> int:
+        print(json.dumps({"resultados": [], "erro": msg}, ensure_ascii=True))
+        return 2
+
+    try:
+        raw = sys.stdin.buffer.read(_ROUTE_BATCH_MAX_BYTES + 1)
+        if len(raw) > _ROUTE_BATCH_MAX_BYTES:
+            return erro_global("entrada excede 65536 bytes")
+        items = json.loads(
+            raw.decode("utf-8"), object_pairs_hook=_unique_json_object,
+            parse_constant=_reject_json_constant,
+        )
+    except (OSError, ValueError, RecursionError):
+        return erro_global("entrada deve ser JSON UTF-8 valido sem chaves duplicadas")
+    if not isinstance(items, list) or not 1 <= len(items) <= _ROUTE_BATCH_MAX_ITEMS:
+        return erro_global("esperada lista de 1 a 128 itens")
+
+    resultados = []
+    for i, item in enumerate(items):
+        try:
+            rota = _route_batch_item(item)
+        except ValueError as exc:
+            resultados.append({"indice": i, "exit": 2, "erro": str(exc)})
+        except OSError:
+            resultados.append({"indice": i, "exit": 2, "erro": "falha ao consultar perfil"})
+        else:
+            resultados.append({"indice": i, "exit": 0, "rota": rota})
+    print(json.dumps({"resultados": resultados}, ensure_ascii=True))
+    return 2 if any(r["exit"] != 0 for r in resultados) else 0
+
+
 def _lazy_call(module_name: str, func_name: str, call_arg: Any) -> int:
     _ensure_root_on_path()
     try:
@@ -438,6 +506,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="Efeito declarado (repetivel), eleva piso de risco. Nao concede autorizacao.",
     )
     p_route.add_argument("--json", action="store_true", help="Saida em JSON.")
+
+    sub.add_parser("route-batch", help="Roteia lista JSON do stdin (somente route).")
 
     p_check = sub.add_parser("check", help="Verificacoes de seguranca e higiene.")
     p_check.add_argument("--repo", default=".", help="Caminho do repositorio.")
@@ -506,6 +576,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_doctor(as_json=args.json)
     if cmd == "route":
         return run_route(args)
+    if cmd == "route-batch":
+        return run_route_batch()
     if cmd in {"audit-skill", "audit"}:
         return _lazy_call("ferramentas.seguranca.skill_scan", "cli_scan", args)
     if cmd == "publicar":

@@ -21,6 +21,35 @@ python engstack.py route --intencao construir --risco baixo --modo rapido --impa
 python engstack.py route --intencao pesquisar --risco alto --modo livre
 ```
 
+Para varias fatias independentes ja definidas, envie uma lista JSON no stdin
+(UTF-8; 1 a 128 itens; ate 65536 bytes), por exemplo em `rotas.json`:
+
+```json
+[
+  {"intencao": "planejar", "risco": "medio"},
+  {"intencao": "construir", "perfil": "cli", "modo": "rapido", "impactos": ["dados-duraveis"]}
+]
+```
+
+```text
+# Bash e cmd.exe
+python engstack.py route-batch < rotas.json
+# PowerShell
+Get-Content -Raw -Encoding UTF8 rotas.json | python engstack.py route-batch
+```
+
+Cada item aceita apenas `intencao` (obrigatoria), `risco`, `perfil`, `modo`
+e `impactos` (lista equivalente aos `--impacto` repetidos). Omita os campos
+opcionais para usar os mesmos padroes de `route`; `null` nao e aceito.
+A resposta JSON contem `resultados` em ordem, com `indice` (base zero),
+`exit` e `rota` equivalente a `route --json` ou `erro` por item.
+Codigo global 0 somente quando todos os itens passam, 2 se algum falhar
+ou a entrada for invalida (nesse ultimo caso, `resultados` vazio e `erro`).
+Chaves duplicadas e JSON truncado/invalido recusam o lote inteiro. Erro de
+um item valido como JSON nao invalida os demais. O lote nao executa comando,
+nao concede autoridade, nao memoriza rotas e nao substitui nova rota se os
+efeitos mudarem.
+
 ## Os 3 modos (o metodo e opcional)
 
 | Modo | Quando usar | Efeito |
@@ -37,6 +66,7 @@ python engstack.py route --intencao pesquisar --risco alto --modo livre
 | --- | --- |
 | `python engstack.py doctor [--json]` | Preflight minimo: versao Python/Git, consulta SQLite FTS5 e versao de ferramentas opcionais (`node`, `godot`, `playwright`). O uso funcional de CLIs permanece NAO_MEDIDO. |
 | `python engstack.py route --intencao <...> [--risco ...] [--perfil ...] [--modo ...] [--impacto ...]` | Devolve nivel de pesquisa (`0`, `1` ou `2`), skills, perfil e provas minimas em texto ou JSON. |
+| `python engstack.py route-batch` | Roteia uma lista JSON no stdin, com resultado e codigo por item, sem executar comandos. |
 | `python engstack.py check [--repo .] [--staged] [--pii-config PATH]` | Verificacoes rapidas de seguranca, segredos e higiene de repositorio. |
 | `python engstack.py audit-skill <pasta>` | Audita uma skill externa antes de adota-la (alias: `audit`). |
 | `python engstack.py proof <inspect\|run\|verify> ...` | Executa, inspeciona e verifica provas funcionais e contraprovas. |
