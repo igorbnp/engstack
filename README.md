@@ -40,7 +40,7 @@ python engstack.py route --intencao pesquisar --risco alto --modo livre
 | `python engstack.py check [--repo .] [--staged] [--pii-config PATH]` | Verificacoes rapidas de seguranca, segredos e higiene de repositorio. |
 | `python engstack.py audit-skill <pasta>` | Audita uma skill externa antes de adota-la (alias: `audit`). |
 | `python engstack.py proof <inspect\|run\|verify> ...` | Executa, inspeciona e verifica provas funcionais e contraprovas. |
-| `python engstack.py memoria <operacao> ...` | Gerencia os 4 espacos de memoria (`propor`, `aprovar`, `buscar`, `contexto`, `substituir`, `expirar`, `retirar`, `esquecer`, `reindexar`, `verificar`). |
+| `python engstack.py memoria <operacao> ...` | Motor local do Engstack. Veja [quando consultar](skills/memoria/SKILL.md) e `python engstack.py memoria --help` para as operacoes disponiveis. |
 | `python engstack.py publicar --repo . --destino PATH --allowlist PATH` | Exporta uma arvore limpa orientada por allowlist, sem force-push. |
 
 ## Os 8 perfis (`perfis/`)
@@ -111,6 +111,8 @@ engstack/
 ## Skills disponiveis (`skills/`)
 
 `orquestrar`, `pesquisar`, `planejar`, `construir`, `criar`, `revisar`, `provar`, `memoria`, `seguranca`, `otimizar-ia`, [`enxugar`](skills/enxugar/SKILL.md).
+
+Para otimizar codigo, testes, CI ou o [fluxo da Casa](skills/enxugar/fluxo.md), use `python engstack.py route --intencao enxugar --risco medio` ajustando o risco aos efeitos. A rota orienta o trabalho, sem coletar telemetria. Para ajustar inferencia e modelos, use `otimizar-ia`.
 
 Para escolhas estéticas e de interação, a skill `criar` aponta para o [repertório visual](skills/criar/repertorio/README.md): referências por finalidade, catálogo técnico, exercícios e protocolo de comparação. É consulta sob demanda, não dependência obrigatória nem tema do Engstack.
 

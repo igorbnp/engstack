@@ -36,6 +36,20 @@ def rota_cli(*args: str, intencao: str = "construir") -> dict:
 
 
 class RoteamentoProporcional(unittest.TestCase):
+    def test_enxugar_preserva_prova_local_e_limita_medicao_do_fluxo(self):
+        casa = rota_cli("--risco", "medio", intencao="enxugar")
+        self.assertIn("skills/enxugar/SKILL.md", casa["skills_caminhos"])
+        self.assertIn("revisao independente da mudanca material", casa["provas_minimas"])
+        self.assertIn("contraprova de comportamento preservado", casa["provas_minimas"])
+        fluxo = "ao otimizar o fluxo, custo por entrega aceita e qualidade por etapa"
+        self.assertIn(fluxo, casa["provas_minimas"])
+        rapido = rota("--modo", "rapido", intencao="enxugar")
+        self.assertEqual(rapido["skills"], ["enxugar"])
+        self.assertNotIn(fluxo, rapido["provas_minimas"])
+        livre = rota("--modo", "livre", intencao="enxugar")
+        self.assertFalse(livre["skills"])
+        self.assertFalse(livre["provas_minimas"])
+
     def test_cli_json_equivale_a_build_route(self):
         self.assertEqual(
             rota_cli("--modo", "rapido", "--impacto", "dados-duraveis", intencao="enxugar"),
