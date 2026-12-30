@@ -109,6 +109,17 @@ class AuditoriaTest(unittest.TestCase):
         self.assertEqual([], buracos)
         self.assertLess(texto.index("pedido mal entendido"), texto.index("some estoque"))
         self.assertIn("**LEVE** `app/loja.py:2`", texto)
+        with (self.saida / "decisoes.md").open("a", encoding="utf-8") as f:
+            f.write("A04 | repete | A01\n")
+        texto, buracos = a.fechar(self.saida)
+        self.assertEqual([], buracos)
+        self.assertIn("(mesmo defeito: A04)", texto)
+        self.assertNotIn("- A04 ", texto)
+        with (self.saida / "decisoes.md").open("a", encoding="utf-8") as f:
+            f.write("A03 | repete | A99\n")
+        texto, buracos = a.fechar(self.saida)
+        self.assertIn("A03: repete precisa apontar", buracos[0])
+        self.assertIn("cita comando velho", texto)
 
     def test_saida_dentro_do_projeto_e_recusada_e_cli_responde(self):
         with self.assertRaises(ValueError):

@@ -28,7 +28,7 @@ PULAR = {".git", "node_modules", "__pycache__", ".venv", "dist", "build", ".godo
 LINHA = re.compile(r"^\s*(?:- )?(GRAVE|MEDIO|MÉDIO|LEVE)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*(.+?)\s*$", re.M)
 VEREDITO = re.compile(r"^\s*(?:- )?PECA\s*\|\s*([^|]+?)\s*\|\s*(manter|melhorar|fundir|remover|criar)\s*\|\s*(.+?)\s*$", re.M | re.I)
 
-DECISAO = re.compile(r"^\s*(?:- )?(A\d+)\s*\|\s*(confirma|recusa|grave|medio|leve)\s*\|\s*(.+?)\s*$", re.M | re.I)
+DECISAO = re.compile(r"^\s*(?:- )?(A\d+)\s*\|\s*(confirma|recusa|repete|grave|medio|leve)\s*\|\s*(.+?)\s*$", re.M | re.I)
 NOVO = re.compile(r"^\s*(?:- )?NOVO\s*\|\s*(GRAVE|MEDIO|LEVE)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*(.+?)\s*$", re.M)
 
 REGRAS = """Trabalhe so nesta tarefa. Nao altere o projeto, nao use rede, nao abra segredos e nao chame outras IAs. Para testar, use pasta temporaria.
@@ -62,6 +62,7 @@ DECIDIR = """Grave sua resposta em `{saida}`, uma linha por item, sem tabela e s
 
 CONCLUSAO | o que o dono precisa saber, em linguagem simples (use varias linhas CONCLUSAO)
 A01 | confirma, recusa, grave, medio ou leve | motivo em uma frase (grave, medio e leve confirmam e mudam a gravidade)
+A02 | repete | A01
 NOVO | GRAVE, MEDIO ou LEVE | arquivo:linha | defeito | prova | conserto
 ORDEM | o que fazer, na sequencia certa, citando os achados que resolve
 FALTA | peca ou fluxo que deveria existir e nao existe
@@ -299,14 +300,25 @@ def fechar(saida: Path) -> tuple[str, list[str]]:
     def campo(nome: str) -> list[str]:
         return re.findall(rf"^\s*(?:- )?{nome}\s*\|\s*(.+?)\s*$", texto, re.M)
 
+    numeros = {a["id"] for a in achados}
+    juntos: dict[str, list[str]] = {}
+    for i, (d, motivo) in decisoes.items():
+        par = re.match(r"A\d+", motivo)
+        if d == "repete" and par and par[0] in numeros and decisoes.get(par[0], ("",))[0] != "repete":
+            juntos.setdefault(par[0], []).append(i)
+        elif d == "repete":
+            buracos.append(f"{i}: repete precisa apontar um achado com decisao propria")
+    repetidos = {i for x in juntos.values() for i in x}
     confirmados, soltos, recusados = [], [], []
     for a in achados:
+        if a["id"] in repetidos:
+            continue
         d, motivo = decisoes.get(a["id"], ("", ""))
         if d == "recusa":
             recusados.append(f"- {a['id']} `{a['onde']}` {a['defeito']} Recusado: {motivo}")
-        elif d:
+        elif d and d != "repete":
             grau = a["grau"] if d == "confirma" else d.upper()
-            confirmados.append((ORDEM[grau], _relatar({**a, "grau": grau}) + f" Julgamento: {motivo}"))
+            confirmados.append((ORDEM[grau], _relatar({**a, "grau": grau}) + f" Julgamento: {motivo}" + (f" (mesmo defeito: {', '.join(juntos[a['id']])})" if a["id"] in juntos else "")))
         else:
             soltos.append(_relatar(a))
     confirmados += [(ORDEM[g], f"- **{g}** `{o}` {d} Prova: {v} Conserto: {c} (visto so pela IA forte)") for g, o, d, v, c in NOVO.findall(texto)]
