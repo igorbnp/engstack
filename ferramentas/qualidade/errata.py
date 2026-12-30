@@ -266,15 +266,21 @@ def verificar_integridade_errata(
     base_dir: str | os.PathLike[str] | None = None,
 ) -> dict[str, Any]:
     """Verifica integridade de todas as entradas e hashes dos testes de contraprova."""
-    rp = pathlib.Path(registro_path)
+    _, parecer = _ler_e_verificar(pathlib.Path(registro_path), base_dir)
+    return parecer
+
+
+def _ler_e_verificar(
+    rp: pathlib.Path, base_dir: str | os.PathLike[str] | None
+) -> tuple[dict[str, Any] | None, dict[str, Any]]:
     if not rp.is_file():
-        return {"veredito": "RECUSADO", "achados": [{"tipo": "registro_ausente"}], "total": 0}
+        return None, {"veredito": "RECUSADO", "achados": [{"tipo": "registro_ausente"}], "total": 0}
     try:
         reg = _carregar_registro(rp)
     except ErrataError as exc:
-        return {"veredito": "RECUSADO", "achados": [{"tipo": "registro_invalido", "detalhe": str(exc)}], "total": 0}
+        return None, {"veredito": "RECUSADO", "achados": [{"tipo": "registro_invalido", "detalhe": str(exc)}], "total": 0}
 
-    return _verificar_registro(reg, rp, base_dir)
+    return reg, _verificar_registro(reg, rp, base_dir)
 
 
 def _verificar_registro(
@@ -438,13 +444,8 @@ def cli_errata(argv: list[str] | None = None) -> int:
 
     # acao == "executar": fail-closed antes de disparar o subprocesso.
     rp = pathlib.Path(args.registro)
-    try:
-        reg = _carregar_registro(rp)
-    except ErrataError as exc:
-        print(f"erro: {exc}", file=sys.stderr)
-        return 2
-    ver = _verificar_registro(reg, rp, args.base_dir)
-    if ver["veredito"] != "INTEGRO":
+    reg, ver = _ler_e_verificar(rp, args.base_dir)
+    if reg is None or ver["veredito"] != "INTEGRO":
         print("erro: registro ou contraprova falhou na verificacao de integridade", file=sys.stderr)
         if args.em_json:
             print(json.dumps(ver, ensure_ascii=False, indent=2))

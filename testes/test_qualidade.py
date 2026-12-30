@@ -303,6 +303,19 @@ class TestErrata(unittest.TestCase):
             self.assertEqual(ver_ad["veredito"], "RECUSADO")
             self.assertIn("teste_adulterado", {a["tipo"] for a in ver_ad["achados"]})
 
+    def test_cli_errata_json_preserva_recusa(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            reg = pathlib.Path(pasta) / "registro.json"
+            for tipo in ("registro_ausente", "registro_invalido"):
+                if tipo == "registro_invalido":
+                    reg.write_text("{", encoding="utf-8")
+                buf = io.StringIO()
+                with redirect_stdout(buf), mock.patch.object(errata, "executar_contraprova") as executar:
+                    rc = errata.cli_errata(["executar", "--registro", str(reg), "--id", "E1", "--json"])
+                executar.assert_not_called()
+                self.assertEqual(rc, 2)
+                self.assertEqual(json.loads(buf.getvalue())["achados"][0]["tipo"], tipo)
+
     def test_cli_errata_registrar_verificar_executar_e_fail_closed(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             base = pathlib.Path(tmp)
