@@ -274,6 +274,12 @@ def verificar_integridade_errata(
     except ErrataError as exc:
         return {"veredito": "RECUSADO", "achados": [{"tipo": "registro_invalido", "detalhe": str(exc)}], "total": 0}
 
+    return _verificar_registro(reg, rp, base_dir)
+
+
+def _verificar_registro(
+    reg: dict[str, Any], rp: pathlib.Path, base_dir: str | os.PathLike[str] | None
+) -> dict[str, Any]:
     base = pathlib.Path(base_dir) if base_dir is not None else rp.parent
     achados = _achados_estrutura(reg)
 
@@ -432,16 +438,16 @@ def cli_errata(argv: list[str] | None = None) -> int:
 
     # acao == "executar": fail-closed antes de disparar o subprocesso.
     rp = pathlib.Path(args.registro)
-    ver = verificar_integridade_errata(rp, base_dir=args.base_dir)
-    if ver["veredito"] != "INTEGRO":
-        print("erro: registro ou contraprova falhou na verificacao de integridade", file=sys.stderr)
-        if args.em_json:
-            print(json.dumps(ver, ensure_ascii=False, indent=2))
-        return 2
     try:
         reg = _carregar_registro(rp)
     except ErrataError as exc:
         print(f"erro: {exc}", file=sys.stderr)
+        return 2
+    ver = _verificar_registro(reg, rp, args.base_dir)
+    if ver["veredito"] != "INTEGRO":
+        print("erro: registro ou contraprova falhou na verificacao de integridade", file=sys.stderr)
+        if args.em_json:
+            print(json.dumps(ver, ensure_ascii=False, indent=2))
         return 2
     alvo = next((e for e in reg["entradas"] if isinstance(e, dict) and e.get("id") == args.id), None)
     if alvo is None:

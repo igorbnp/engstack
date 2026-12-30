@@ -350,11 +350,14 @@ class TestErrata(unittest.TestCase):
             self.assertEqual(json.loads(buf_ver.getvalue())["veredito"], "INTEGRO")
 
             buf_exe_ok = io.StringIO()
-            with redirect_stdout(buf_exe_ok):
+            with redirect_stdout(buf_exe_ok), mock.patch.object(
+                errata, "_carregar_registro", wraps=errata._carregar_registro
+            ) as leitura:
                 rc_ok = errata.cli_errata([
                     "executar", "--registro", str(reg), "--id", "ERR-CLI-01",
                     "--base-dir", str(base), "--json",
                 ])
+            leitura.assert_called_once_with(reg)
             self.assertEqual(rc_ok, 0)
             self.assertEqual(json.loads(buf_exe_ok.getvalue())["resultado"], "pass")
 
