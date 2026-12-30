@@ -497,16 +497,10 @@ def main(argv: list[str] | None = None) -> int:
         return run_doctor(as_json=args.json)
     if cmd == "route":
         return run_route(args)
-    if cmd == "check":
-        return _lazy_call("ferramentas.seguranca.cli", "run_check", args)
     if cmd in {"audit-skill", "audit"}:
         return _lazy_call("ferramentas.seguranca.skill_scan", "cli_scan", args)
     if cmd == "publicar":
         return _lazy_call("ferramentas.seguranca.publicar", "cli_publicar", args)
-    if cmd == "proof":
-        return _lazy_call("ferramentas.qualidade.proof_run", "cli_proof", list(args.proof_args))
-    if cmd == "memoria":
-        return _lazy_call("ferramentas.memoria.cli", "cli_memoria", list(args.memoria_args))
 
     parser.error(f"Comando desconhecido: {cmd}")
     return 2

@@ -415,6 +415,7 @@ class IndiceMemoria:
                 todas_ativas = [item for item in todas_ativas if hash_id(item["id"]) not in hashes_bloqueados]
             conflitos_globais = _detectar_conflitos(todas_ativas)
 
+            modo_efetivo = modo_db
             if not tokens:
                 rows = conn.execute("SELECT * FROM fichas ORDER BY criado_em DESC, id ASC").fetchall()
                 candidatos = [self._linha_para_dict(r, 0.0) for r in rows]
@@ -422,9 +423,11 @@ class IndiceMemoria:
                 try:
                     pares = self._buscar_fts5(conn, tokens)
                 except sqlite3.OperationalError:
+                    modo_efetivo = "textual"
                     pares = self._buscar_textual(conn, tokens)
                 candidatos = [self._linha_para_dict(r, sc) for r, sc in pares]
             else:
+                modo_efetivo = "textual"
                 pares = self._buscar_textual(conn, tokens)
                 candidatos = [self._linha_para_dict(r, sc) for r, sc in pares]
         finally:
@@ -443,7 +446,7 @@ class IndiceMemoria:
             c for c in conflitos_globais if any(fid in ids_relevantes for fid in c["ids"])
         ]
         return {
-            "modo_indice": modo_db,
+            "modo_indice": modo_efetivo,
             "resultados": filtrados[: max(0, limite)],
             "conflitos": conflitos,
             "total": len(filtrados),

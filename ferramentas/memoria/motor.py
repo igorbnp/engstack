@@ -497,10 +497,13 @@ class MotorMemoria:
             self._exigir_nao_quarentena(escopo)
             self._validar_nao_esquecida(escopo, id)
             atual = self._ler_ficha_disco(escopo, id)
-            if revisao_esperada is not None and atual.revisao != revisao_esperada:
-                raise ErroConflitoCAS(
-                    f"conflito CAS ao aprovar '{id}': esperada revisao {revisao_esperada}, atual {atual.revisao}"
-                )
+            if revisao_esperada is not None:
+                if isinstance(revisao_esperada, bool) or not isinstance(revisao_esperada, int):
+                    raise ErroValidacao("revisao_esperada deve ser inteiro exato")
+                if atual.revisao != revisao_esperada:
+                    raise ErroConflitoCAS(
+                        f"conflito CAS ao aprovar '{id}': esperada revisao {revisao_esperada}, atual {atual.revisao}"
+                    )
             if atual.estado != "proposta":
                 raise ErroValidacao(f"ficha '{id}' esta em estado '{atual.estado}', esperado 'proposta'")
             instante = agora or agora_utc()
@@ -840,10 +843,13 @@ class MotorMemoria:
         with trava_arquivo(self._caminho_lock(escopo)):
             self._exigir_nao_quarentena(escopo)
             atual = self._ler_ficha_disco(escopo, id)
-            if revisao_esperada is not None and atual.revisao != revisao_esperada:
-                raise ErroConflitoCAS(
-                    f"conflito CAS ao retirar '{id}': esperada revisao {revisao_esperada}, atual {atual.revisao}"
-                )
+            if revisao_esperada is not None:
+                if isinstance(revisao_esperada, bool) or not isinstance(revisao_esperada, int):
+                    raise ErroValidacao("revisao_esperada deve ser inteiro exato")
+                if atual.revisao != revisao_esperada:
+                    raise ErroConflitoCAS(
+                        f"conflito CAS ao retirar '{id}': esperada revisao {revisao_esperada}, atual {atual.revisao}"
+                    )
             instante = agora or agora_utc()
             extras = {**atual.extras, "retirada_em": formatar_iso_utc(instante)}
             if motivo.strip():
@@ -1011,6 +1017,10 @@ class MotorMemoria:
                 pasta_quarentena_raiz = raiz_priv / "quarentena"
                 _validar_sem_escape(pasta_quarentena_raiz, raiz_priv)
                 pasta_q = pasta_quarentena_raiz / carimbo
+                sufixo_q = 1
+                while pasta_q.exists():
+                    pasta_q = pasta_quarentena_raiz / f"{carimbo}-{sufixo_q}"
+                    sufixo_q += 1
                 pasta_q_fichas = pasta_q / "fichas"
                 _validar_sem_escape(pasta_q, raiz_priv)
                 _validar_sem_escape(pasta_q_fichas, raiz_priv)
