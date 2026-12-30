@@ -1,6 +1,6 @@
 ---
 name: enxugar
-description: Remove codigo orfao e testes redundantes com contraprova, mede custo de CI e busca ganhos de desempenho com teto.
+description: Otimiza codigo, testes, CI e o fluxo completo da Casa. Mede tempo, tokens e custo por entrega aceita, com contraprova de qualidade.
 ---
 
 # Enxugar
@@ -8,7 +8,8 @@ description: Remove codigo orfao e testes redundantes com contraprova, mede cust
 ## Quando usar
 
 - Para refatorar preservando comportamento, reduzir manutencao ou investigar um gargalo medido.
-- Selecione apenas os modulos ligados ao objetivo. Para inferencia e agentes, use [otimizar-ia](../otimizar-ia/SKILL.md).
+- Para otimizar a Casa, o trabalho dos agentes ou o tempo ate a entrega, use o [fluxo de ponta a ponta](fluxo.md). Cubra da rota a revisao e ao retrabalho. Localize a etapa dominante antes de escolher um corte.
+- Para um gargalo local, use apenas os modulos pertinentes abaixo. Para ajuste de inferencia, use [otimizar-ia](../otimizar-ia/SKILL.md).
 
 ## Quando NAO usar
 
@@ -18,7 +19,7 @@ description: Remove codigo orfao e testes redundantes com contraprova, mede cust
 
 ## Camada 0 e delegacao
 
-**Camada 0 (0 tokens)** — Prefira ferramentas deterministicas ja disponiveis no projeto (`ruff`, `vulture`, `knip`) antes de escrever um analisador AST proprio. Resuma achados estaticos, baseline de testes, flakes e tempos de CI/runtime em um digest enxuto.
+**Triagem local** — Prefira ferramentas deterministicas ja disponiveis no projeto (`ruff`, `vulture`, `knip`) antes de escrever um analisador AST proprio. Resuma achados estaticos, baseline de testes, flakes e tempos de CI/runtime em um digest enxuto.
 
 Para escolha de modelo, nivel de esforco e delegacao, siga [orquestrar](../orquestrar/SKILL.md).
 
@@ -36,8 +37,9 @@ Fixe revisao, escopo permitido, exclusoes, metricas, contratos e orcamento cumul
 
 1. Concilie o inventario com os arquivos examinados. Informe examinados/total e lacunas. So declare 100% com o denominador completo.
 2. Cruze busca textual, referencias estruturais, pontos de entrada e testes para identificar codigo morto, duplicacao e abstracoes sem uso.
-3. O advogado procura consumidores externos, reflexao, registro por efeito colateral, compatibilidade e caminhos de erro. Na duvida, preserve.
-4. Remova uma causa por vez. Compare a saida e os erros com a referencia e rode a suite completa. Reverta a fatia se houver regressao.
+3. Para uma integracao antiga, confira entrada, registro, instalador, hooks, servicos e instrucao global. Separe arquivos rastreados de instalacoes locais. Confirme propriedade e preserve dados unicos. Remocao local exige escopo autorizado, simulacao, recuperacao e verificacao de ausencia com controle positivo do substituto.
+4. O advogado procura consumidores externos, reflexao, registro por efeito colateral, compatibilidade e caminhos de erro. Na duvida, preserve.
+5. Remova uma causa por vez. Compare a saida e os erros com a referencia e rode a suite completa. Reverta a fatia se houver regressao.
 
 ## Test Purge
 

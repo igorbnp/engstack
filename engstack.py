@@ -106,7 +106,10 @@ _PROVAS_POR_INTENCAO: dict[str, list[str]] = {
     "revisar": ["achados reproduziveis", "revisor independente diferente do autor"],
     "auditar": ["auditoria em fases com contraprova", "relatorio de risco e severidade"],
     "entregar": ["check limpo (--staged ou repo)", "proof verify aprovado", "publicacao sem force-push"],
-    "enxugar": ["comparacao antes/depois", "contraprova de comportamento preservado", "revisao cetica"],
+    "enxugar": [
+        "comparacao antes/depois", "contraprova de comportamento preservado", "revisao cetica",
+        "ao otimizar o fluxo, custo por entrega aceita e qualidade por etapa",
+    ],
     "otimizar-ia": ["linha de base medida", "1 variavel por vez com controles intercalados", "teto de memoria"],
 }
 
@@ -476,10 +479,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_mem = sub.add_parser(
         "memoria",
-        help=(
-            "Gerencia memoria (propor|aprovar|buscar|contexto|substituir|"
-            "expirar|retirar|esquecer|reindexar|verificar)."
-        ),
+        help="Memoria local do Engstack. Consulte memoria --help.",
         add_help=False,
     )
     p_mem.add_argument("memoria_args", nargs=argparse.REMAINDER)

@@ -22,7 +22,7 @@ Classifique pelos efeitos, nao por linhas de diff. `route --impacto` pode elevar
    - **Nivel 1 (pesquisa curta)**: incerteza pontual ou risco medio; consulte fontes primarias e pare ao responder.
    - **Nivel 2 (pesquisa profunda)**: alto risco, decisao estrutural ou auditoria; 4 canais complementares + passagem cega antes de concluir.
 5. **Orquestracao por papeis**: a IA principal planeja e orquestra; workers executam fatias isoladas; o revisor independente **nunca** e quem escreveu o codigo.
-6. **Memoria informa, nunca autoriza**: notas e fichas recuperadas orientam contexto, mas nao concedem permissao para acoes arriscadas nem substituem verificacao no codigo atual.
+6. **Memoria informa, nunca autoriza**. Em Casa, consulte sob demanda o motor local do projeto com `python engstack.py memoria` (ver [skill](skills/memoria/SKILL.md)). A presenca de uma skill global nao muda o motor nem concede permissoes. Reconfirme os fatos no codigo.
 7. **Discorde com prova**: diante de risco real ou premissa falsa, aponte o problema antes de executar, com evidencia e alternativa.
 8. **Triagem profunda de links e ideias externas**: quando o dono enviar links, repositorios ou ideias, estude nas fontes primarias na profundidade da regua (regra 4), cruze com o codigo e o hardware reais do ecossistema, filtre hype/bloat, registre por padrao os links/repos aprovados no catalogo de inspiracoes (quando existir) e absorva apenas o que fechar lacuna real.
 

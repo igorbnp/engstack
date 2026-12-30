@@ -12,7 +12,7 @@ description: Hill-climbing cientifico de IA local (1 variavel, controles interca
 
 ## Quando NAO usar
 
-- Ajuste de codigo comum sem modelo/inferencia envolvido.
+- Para codigo, CI ou otimizacao do fluxo de entrega inteiro, comece por [enxugar](../enxugar/SKILL.md). Use o fluxo 4 abaixo para detalhar o custo dos agentes.
 - Otimizacao no escuro sem metrica de linha de base nem avaliacao de qualidade.
 
 ## Fluxo 1 — Hill-climbing cientifico (`inference-optimisation-skill`)
@@ -39,7 +39,7 @@ description: Hill-climbing cientifico de IA local (1 variavel, controles interca
 
 ## Fluxo 4 — Auditoria de Compute, Tool Calls e Eval de Falhas (Agentes e IAs Locais)
 
-1. **Extracao deterministica (0 tokens)**. Use script local somente leitura em metadados autorizados de `statev2.sqlite` ou equivalente. Inspecione o esquema e selecione apenas campos permitidos (categoria de ferramenta, duracao, contagens de tokens, cache, codigo de saida e tentativas). Nunca leia mensagens, argumentos, saidas brutas, segredos ou PII. Sem campos seguros, marque NAO_MEDIDO.
+1. **Extracao deterministica local**. Use script local somente leitura em metadados autorizados de `statev2.sqlite` ou equivalente. Inspecione o esquema e selecione apenas campos permitidos (categoria de ferramenta, duracao, contagens de tokens, cache, codigo de saida e tentativas). Nunca leia mensagens, argumentos, saidas brutas, segredos ou PII. Sem campos seguros, marque NAO_MEDIDO.
 2. Fixe janela, versao e classe de tarefa. Agrupe eventos por tarefa e etapa, descarte duplicatas e exporte apenas agregados. Separe o resultado final verificavel (outcome) da trajetoria (trace). Meca custo acumulado ate sucesso ou abandono, discriminando retries e crescimento de contexto. Inclua falhas no custo por tarefa aceita.
 3. **[COMPUTE WINS]**. Ordene por tempo de prefill e tokens de entrada nao reutilizados. Em **IAs locais**, cada retry, shell picado ou erro de quoting/encoding pode exigir novo prefill completo se o cache nao for reaproveitado. Meca acertos de cache e latencia antes de atribuir economia a um contexto menor.
 4. **[TOOL CALL WINS]**. Conte chamadas, retries e falhas por categoria. Teste agrupar leituras independentes, passar argumentos estruturados e fixar UTF-8. Antes de devolver dados ao modelo, filtre, agregue e pagine por script local. Preserve erros por etapa, avisos de truncamento e confirmacoes de escrita. Compare chamadas e tempo total sob os mesmos casos.
