@@ -18,7 +18,8 @@ from typing import Any
 from .modelo import ErroValidacao, Ficha, agora_utc, formatar_iso_utc, hash_id, parse_iso_utc
 
 VERSAO_ESQUEMA = "1"
-_TOKEN_RE = re.compile(r"[a-z0-9]+", re.UNICODE)
+# Letras/digitos Unicode, excluindo underscore como separador.
+_TOKEN_RE = re.compile(r"[^\W_]+", re.UNICODE)
 
 
 def normalizar_texto(texto: str) -> str:
@@ -417,8 +418,13 @@ class IndiceMemoria:
 
             modo_efetivo = modo_db
             if not tokens:
-                rows = conn.execute("SELECT * FROM fichas ORDER BY criado_em DESC, id ASC").fetchall()
-                candidatos = [self._linha_para_dict(r, 0.0) for r in rows]
+                # Somente uma consulta deliberadamente vazia lista tudo. Texto
+                # nao vazio sem termos (pontuacao, simbolos) nao tem matches.
+                if (consulta or "").strip():
+                    candidatos = []
+                else:
+                    rows = conn.execute("SELECT * FROM fichas ORDER BY criado_em DESC, id ASC").fetchall()
+                    candidatos = [self._linha_para_dict(r, 0.0) for r in rows]
             elif modo_db == "fts5" and self._fts5_disponivel:
                 try:
                     pares = self._buscar_fts5(conn, tokens)

@@ -31,7 +31,7 @@ Em Casa, quando o historico puder mudar a decisao, use `python engstack.py memor
 Via `python engstack.py memoria <operacao>`:
 1. `propor` — registra candidato sem virar verdade global automaticamente.
 2. `aprovar` — promove candidato validado para consulta padrao.
-3. `buscar` — consulta FTS5 com escopo explicito.
+3. `buscar` — consulta FTS5 com escopo explicito (fallback textual quando necessario). Consulta vazia lista fichas; consulta nao vazia sem letras/digitos nao tem matches. Termos Unicode sao aceitos (por exemplo, `中文`), sem promessa de segmentacao linguistica ou equivalencia de ranking entre modos.
 4. `contexto` — monta pacote compacto respeitando o **orcamento (~5 fichas / ~1000 tokens)**.
 5. `substituir` — troca fato superado mantendo trilha de sucessao.
 6. `expirar` — encerra memoria temporaria fora de validade.
