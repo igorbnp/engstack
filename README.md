@@ -46,6 +46,8 @@ python engstack.py route --intencao pesquisar --risco alto --modo livre
 
 ## Os 8 perfis aceitos por `route --perfil` (`perfis/`)
 
+`entrega.md` é o contrato de entrega, não um perfil: `route` não o aceita, e ele vale para qualquer artefato antes da ativação.
+
 1. `web` — interfaces web, acessibilidade, teclado e renderizacao local sem CDN obrigatorio.
 2. `android` — aplicativos moveis, permissoes, ciclo de vida e build reproduzivel.
 3. `godot` — jogos e cenas Godot, testes de cena/input e assets locais.
@@ -54,8 +56,6 @@ python engstack.py route --intencao pesquisar --risco alto --modo livre
 6. `cli` — ferramentas de linha de comando, contratos de saida, codigos de retorno e UX.
 7. `biblioteca` — APIs publicas, compatibilidade, versionamento e testes isolados.
 8. `servico` — APIs/servicos locais ou remotos, saude funcional real, migracoes e rollback.
-
-`entrega.md` é o contrato de entrega, não um perfil: `route` não o aceita, e ele vale para qualquer artefato antes da ativação.
 
 ## Os 4 espacos de memoria
 
