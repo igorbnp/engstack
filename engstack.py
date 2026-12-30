@@ -519,7 +519,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_errata.add_argument("errata_args", nargs=argparse.REMAINDER)
 
-    p_auditoria = sub.add_parser("auditoria", help="Divide a auditoria em partes e junta o dossie (preparar|conferir|dossie).", add_help=False)
+    p_auditoria = sub.add_parser("auditoria", help="Divide a auditoria em partes e junta o dossie (preparar|conferir|dossie|fechar).", add_help=False)
     p_auditoria.add_argument("auditoria_args", nargs=argparse.REMAINDER)
 
     p_mem = sub.add_parser(

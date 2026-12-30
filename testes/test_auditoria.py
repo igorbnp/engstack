@@ -91,6 +91,25 @@ class AuditoriaTest(unittest.TestCase):
         self.assertIn("**GRAVE**", curto)
         self.assertIn("ficaram fora por tamanho", curto)
 
+    def test_relatorio_nao_perde_achado_nem_esconde_grave_sem_decisao(self):
+        plano = a.preparar(self.alvo, self.saida)
+        self.responder(plano, "GRAVE | app/caixa.py:9 | perde venda | rodou | guardar\nGRAVE | app/loja.py:2 | some estoque | rodou | travar\n"
+                              "MEDIO | docs/guia.md:1 | cita comando velho | leu | trocar\nLEVE | README.md:1 | erro de digitacao | leu | corrigir\n")
+        self.assertIn("A01 **GRAVE**", a.dossie(self.saida))
+        (self.saida / "decisoes.md").write_text("CONCLUSAO | O caixa perde venda.\nA01 | confirma | reproduzi\nA03 | recusa | comando existe\n"
+                                                "NOVO | GRAVE | app/caixa.py:1 | pedido mal entendido | leu | perguntar\nORDEM | consertar A01\n", encoding="utf-8")
+        texto, buracos = a.fechar(self.saida)
+        self.assertEqual(["grave sem decisao: A02"], buracos)
+        self.assertIn("# Auditoria parcial", texto)
+        for termo in ("perde venda", "some estoque", "cita comando velho", "erro de digitacao", "pedido mal entendido", "Recusado: comando existe", "1. consertar A01"):
+            self.assertIn(termo, texto)
+        with (self.saida / "decisoes.md").open("a", encoding="utf-8") as f:
+            f.write("A02 | leve | quase nunca acontece\n")
+        texto, buracos = a.fechar(self.saida)
+        self.assertEqual([], buracos)
+        self.assertLess(texto.index("pedido mal entendido"), texto.index("some estoque"))
+        self.assertIn("**LEVE** `app/loja.py:2`", texto)
+
     def test_saida_dentro_do_projeto_e_recusada_e_cli_responde(self):
         with self.assertRaises(ValueError):
             a.preparar(self.alvo, self.alvo / "auditoria")
