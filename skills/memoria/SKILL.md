@@ -24,7 +24,7 @@ description: Memoria local do Engstack para consultar decisoes, manter fichas de
 
 ## Consulta sob demanda
 
-Em Casa, quando o historico puder mudar a decisao, use `python engstack.py memoria --raiz <projeto> contexto "<consulta>"`. A rota apenas sinaliza disponibilidade. Nao inicie servicos nem consulte integracoes globais por descoberta automatica. Sem resultado, confira o codigo do projeto. Se a consulta falhar, registre a falha separadamente.
+Em Casa, quando o historico puder mudar a decisao, use `python engstack.py memoria --raiz <projeto> contexto "<consulta>"`. A rota indica o modo, sem abrir o acervo. A consulta pode criar uma trava e reconstruir o indice ausente. Se nenhuma escrita for permitida, use uma copia descartavel autorizada ou declare a consulta `NAO_MEDIDO`. Nao inicie servicos nem consulte integracoes globais por descoberta automatica. Sem resultado, confira o codigo do projeto. Se a consulta falhar, registre a falha separadamente.
 
 ## Operacoes do motor local
 
