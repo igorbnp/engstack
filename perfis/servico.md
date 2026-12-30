@@ -3,6 +3,16 @@
 ## Quando usar
 APIs HTTP/gRPC, workers, daemons e serviços locais ou em rede com estado persistente ou fila.
 
+## Escolha o degrau
+
+Cada degrau soma ao anterior. Não cobre o de cima para quem está embaixo.
+
+| Degrau | Quando | O que prova |
+|---|---|---|
+| **Local** | uma pessoa, nesta máquina | só escuta em `127.0.0.1`; operação principal de ponta a ponta; pedido repetido não duplica; duas abas não se sobrescrevem; entrada inválida e grande demais recusadas; fechar e reabrir preserva os dados; encerrar no meio não corrompe; cópia restaura; log sem segredo |
+| **Rede interna** | outras pessoas ou máquinas | login e permissão por recurso, limite de pedidos, timeout em chamada externa, migração testada em cópia, versão anterior pronta para voltar |
+| **Público** | internet, dinheiro ou dado de terceiros | o restante deste perfil |
+
 ## Pré-requisitos offline
 - Dependências e runtime fixados localmente; configuração e segredos injetados via ambiente/cofre (nunca no repositório).
 - Banco, fila ou dependências de teste sobem localmente ou em isolador sintético (ausente = `NAO_MEDIDO`).
@@ -17,10 +27,13 @@ APIs HTTP/gRPC, workers, daemons e serviços locais ou em rede com estado persis
 - Conferir fronteira AppSec aplicável ([prontidao.md](../skills/seguranca/prontidao.md)): security headers/CORS/SSRF, Auth/MFA/IDOR por recurso e tenant, assinatura + anti-replay em webhooks, anti-SQLi e validação de uploads.
 - Conferir desempenho e dados: ausência de queries N+1, índices adequados, paginação/limite obrigatório, streams com backpressure (sem carregar arquivos grandes inteiros em RAM), isolamento de tarefas CPU-bound vs I/O-bound e ausência de memory leak sob carga repetida.
 - Conferir observabilidade, custo e LGPD: 4 Golden Signals (latência por histograma sem média de percentis, tráfego, erros, saturação), SLO burn com distinção `BREACH`/`UNKNOWN`/`OK`, revisão contra alertas trash (sem runbook/flapping), budgets de cloud/banco/tokens de IA e controles de LGPD quando houver dados pessoais.
-- Testar shutdown gracioso (`SIGTERM`) drenando requisições em andamento sem corromper escrita.
+- Testar encerramento pelo mecanismo do sistema (`SIGTERM` no Linux; evento de console ou parada de serviço no Windows, onde [`SIGTERM` mata sem aviso](https://docs.python.org/3/library/os.html#os.kill)), drenando requisições em andamento sem corromper escrita.
 - Testar migração de banco sobre cópia com dados da versão anterior e confirmar funcionamento da versão nova e da volta.
 
 ## Casos que reprovam
+
+Considere só os que pertencem ao degrau escolhido.
+
 - Readiness que aprova tráfego sem dependência crítica, ou liveness que reinicia um processo saudável por falha transitória de dependência.
 - Migração destrutiva sem backup/expansão-contração compatível com a versão anterior.
 - Segredo ou PII em código, log, erro HTTP ou linha de comando; serviço rodando como `root` sem necessidade.

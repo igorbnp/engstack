@@ -37,7 +37,7 @@ A coluna "gramática" aqui é uma síntese projetual, não classificação hist�
 
 ### F02. Miolo editorial contínuo e notas laterais — REF+TÉC
 - **Gramática:** coluna de leitura estável, entrelinha e margens em diálogo, títulos que pontuam o ritmo, distinção visual entre texto e comentário. Nota na margem próxima ao trecho, intercalada/expandível quando falta largura. Literata exemplifica desenho óptico voltado à leitura contínua; Tufte CSS demonstra a passagem entre nota lateral e narrow.
-- **Escolher quando:** ensaio, ebook, documentação argumentativa, relatório narrativo. Usar medidas tipográficas da fonte efetiva, personagens realmente acentuados, itálicos reais, quebras sensatas e numeração da ligação.
+- **Escolher quando:** ensaio, ebook, documentação argumentativa, relatório narrativo. Usar medidas tipográficas da fonte efetiva, caracteres realmente acentuados, itálicos reais, quebras sensatas e numeração da ligação.
 - **Evitar:** transformar texto corrido em cartões, menu permanente competindo com parágrafo, dourado sobre creme de baixo contraste ou falso papel atrás de todas as letras. A largura ótima não é número fixo para todo alfabeto e modo.
 - **Teste:** localizar referência e voltar sem perder posição; ler cinco parágrafos sem saltos indevidos; reflow/zoom/idioma e impressão. [E02]
 

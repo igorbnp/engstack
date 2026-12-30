@@ -4,7 +4,7 @@
 Pacotes reutilizáveis, SDKs internos e módulos importados por outras ferramentas ou aplicações.
 
 ## Pré-requisitos offline
-- Dependências declaradas com faixas/versões travadas e disponíveis em cache local ou vendored (ou stdlib pura).
+- Dependências com faixa no manifesto e versão exata só no arquivo de trava, disponíveis em cache local ou vendored (ou stdlib pura).
 - Suíte de testes unitários e de contrato executável sem rede.
 
 ## Build
