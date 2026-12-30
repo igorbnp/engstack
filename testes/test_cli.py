@@ -303,7 +303,7 @@ class TestEngstackDocumentos(unittest.TestCase):
             self.assertGreaterEqual(linhas, 30, f"{nome} curta demais ({linhas} linhas)")
             self.assertLessEqual(linhas, 85, f"{nome} longa demais ({linhas} linhas)")
 
-    def test_7_templates_validos(self) -> None:
+    def test_6_templates_validos(self) -> None:
         tpl_dir = ROOT / "templates"
         encontrados = sorted(p.name for p in tpl_dir.iterdir() if p.is_file())
         self.assertEqual(encontrados, sorted(EXPECTED_TEMPLATES))

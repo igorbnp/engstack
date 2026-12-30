@@ -39,8 +39,7 @@ Aplique a **escada de correcao** (nivel mais alto viavel primeiro):
 - **Prova da trava**: confirme que o novo controle reprova o erro real antes de encerrar:
   - `python engstack.py errata registrar --registro errata.json --id ERR-001 --titulo "Resumo da falha" --commit-defeituoso 0123456 --teste testes/test_repro.py -- python -m unittest testes.test_repro`
   - `python engstack.py errata verificar --registro errata.json`
-  - `python engstack.py errata executar --registro errata.json --id ERR-001 --antes` (exige falha no commit defeituoso, em worktree temporaria; sem `--antes` o resultado diz `antes: NAO_MEDIDO`)
-  - `python engstack.py errata corrigir --registro errata.json --id ERR-001 --commit-correcao <SHA>` (so marca `corrigida` se a contraprova passa agora)
+  - `python engstack.py errata executar --registro errata.json --id ERR-001`
 
 ## Operação concorrente do registro JSON
 Use a API de registro para todas as escritas; não misture clientes antigos que escrevem sem a trava. O arquivo lateral `.<nome-do-registro>.lock` permanece entre operações (não é uma indicação de trava ativa); não o remova enquanto puder haver escritores e exclua-o do pacote. Em timeout ou ID duplicado a entrada é recusada sem regravar o JSON. Se a API informar troca concluída e durabilidade não confirmada, verifique a entrada e os digests antes de repetir. Um temporário órfão nunca é o registro autoritativo.
