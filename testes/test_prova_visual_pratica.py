@@ -8,14 +8,14 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
-def make_png(width: int, height: int, rows_rgb: list[bytes]) -> bytes:
+def make_png(width: int, height: int, rows_rgb: list[bytes], filtro: int = 0) -> bytes:
     """Constroi um PNG RGB 8-bit valido usando apenas stdlib."""
     def chunk(kind: bytes, data: bytes) -> bytes:
         crc = zlib.crc32(kind + data) & 0xFFFFFFFF
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", crc)
 
     ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
-    raw = b"".join(b"\x00" + row for row in rows_rgb)
+    raw = b"".join(bytes([filtro]) + row for row in rows_rgb)
     idat = zlib.compress(raw)
     return PNG_SIGNATURE + chunk(b"IHDR", ihdr) + chunk(b"IDAT", idat) + chunk(b"IEND", b"")
 
@@ -42,12 +42,14 @@ def verify_capture_png(path: pathlib.Path) -> tuple[bool, str]:
             return False, "CRC invalido"
         pos += length + 4
         if kind == b"IHDR":
-            if length != 13:
+            if pos != 33 or length != 13 or payload[10:] != bytes(3):
                 return False, "IHDR invalido"
             width, height, bit_depth, color_type, _, _, _ = struct.unpack(">IIBBBBB", payload)
         elif kind == b"IDAT":
             idat_parts.append(payload)
         elif kind == b"IEND":
+            if length or pos != len(data):
+                return False, "IEND invalido"
             saw_iend = True
             break
     if not saw_iend or width < 1 or height < 1 or not idat_parts:
@@ -55,19 +57,37 @@ def verify_capture_png(path: pathlib.Path) -> tuple[bool, str]:
     if bit_depth != 8 or color_type not in (2, 6):
         return False, "formato nao suportado pelo oraculo"
     try:
-        raw = zlib.decompress(b"".join(idat_parts))
+        decoder = zlib.decompressobj()
+        raw = decoder.decompress(b"".join(idat_parts))
+        if not decoder.eof or decoder.unused_data:
+            return False, "IDAT incompleto ou excedente"
     except zlib.error:
         return False, "IDAT corrompido"
     bpp = 3 if color_type == 2 else 4
     stride = 1 + width * bpp
     if len(raw) != stride * height:
         return False, "dimensao inconsistente"
-    first_pixel = raw[1 : 1 + bpp]
+    # O primeiro pixel tem preditor zero em qualquer filtro. Compare os
+    # residuos esperados de uma tela uniforme, sem decodificar a imagem toda.
+    pixel = raw[1 : 1 + bpp]
+    zero = bytes(bpp)
+    metade = bytes(c - c // 2 for c in pixel)
+    uniforme = True
     for y in range(height):
-        row_start = y * stride + 1
-        row = raw[row_start : row_start + width * bpp]
-        if row != first_pixel * width:
-            return True, f"PASSOU ({width}x{height})"
+        start = y * stride
+        filtro = raw[start]
+        if filtro > 4:
+            return False, "filtro PNG invalido"
+        # None, Sub, Up, Average, Paeth. Nas bordas falta um vizinho.
+        acima = zero if y else pixel
+        primeiro, outros = (
+            (pixel, pixel), (pixel, zero), (acima, acima),
+            (metade, zero) if y else (pixel, metade), (acima, zero),
+        )[filtro]
+        if raw[start + 1 : start + stride] != primeiro + outros * (width - 1):
+            uniforme = False
+    if not uniforme:
+        return True, f"PASSOU ({width}x{height})"
     return False, "quadro 100% monocromatico/chapado"
 
 
@@ -89,6 +109,29 @@ class ProvaVisualPraticaTests(unittest.TestCase):
         for target in targets:
             text = target.read_text(encoding="utf-8")
             self.assertIn("prova-pratica-visual.md", text, f"faltou referencia em {target}")
+
+    def test_oraculo_considera_filtros_png(self) -> None:
+        pixel = bytes([81, 40, 21])
+        zero = bytes(3)
+        metade = bytes([41, 20, 11])
+        # Cada par codifica o mesmo bloco uniforme de 2x2.
+        with tempfile.TemporaryDirectory() as tmp:
+            p = pathlib.Path(tmp) / "captura.png"
+            for filtro, linhas in enumerate((
+                [pixel * 2, pixel * 2],
+                [pixel + zero, pixel + zero],
+                [pixel * 2, zero * 2],
+                [pixel + metade, metade + zero],
+                [pixel + zero, zero * 2],
+            )):
+                with self.subTest(filtro=filtro):
+                    p.write_bytes(make_png(2, 2, linhas, filtro))
+                    self.assertIn("monocromatico", verify_capture_png(p)[1])
+                    linhas[1] = linhas[1][:-1] + bytes([90])
+                    p.write_bytes(make_png(2, 2, linhas, filtro))
+                    self.assertTrue(verify_capture_png(p)[0])
+            p.write_bytes(make_png(2, 1, [pixel + zero], 5))
+            self.assertFalse(verify_capture_png(p)[0])
 
     def test_oraculo_rejeita_tela_preta_e_aceita_quadro_real(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
