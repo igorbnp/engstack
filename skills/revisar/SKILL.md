@@ -7,7 +7,7 @@ description: Revisao adversarial de uma mudanca em contexto limpo, em fases, com
 
 ## Quando usar
 
-- Antes de integrar mudancas de risco medio ou alto.
+- Antes de integrar qualquer mudanca; o projeto so pode dispensar risco baixo (regra unica no `AGENTS.md`).
 - Revisao de seguranca, arquitetura, qualidade ou regressao de uma mudanca (padrao `cloudflare/security-audit-skill`).
 
 Projeto, sistema ou processo inteiro: use [auditar](../auditar/SKILL.md).

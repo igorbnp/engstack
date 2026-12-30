@@ -298,7 +298,7 @@ def build_route(
             "aviso": (
                 "Modo Livre ativo: metodo, memoria e orquestracao desativados "
                 "nesta tarefa. Restricoes fisicas de ambiente e regras do "
-                "servidor Git continuam valendo."
+                "servidor Git continuam valendo, e a protecao de segredos tambem."
             ),
         }
 
