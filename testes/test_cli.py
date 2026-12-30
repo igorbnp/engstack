@@ -26,7 +26,6 @@ EXPECTED_SKILLS = [
     "planejar",
     "construir",
     "criar",
-    "depurar",
     "auditar",
     "revisar",
     "provar",

@@ -13,7 +13,7 @@ if str(ROOT) not in sys.path:
 
 import engstack  # noqa: E402
 
-INTENCOES = ("pesquisar", "planejar", "construir", "criar", "depurar", "revisar", "auditar", "entregar", "enxugar", "otimizar-ia")
+INTENCOES = ("pesquisar", "planejar", "construir", "criar", "revisar", "auditar", "entregar", "enxugar", "otimizar-ia")
 
 
 def rota(*args: str, intencao: str = "construir") -> dict:
@@ -60,11 +60,9 @@ class RoteamentoProporcional(unittest.TestCase):
         dois = rota("--assunto", "3d", "--assunto", "texto", "--assunto", "3d", intencao="criar")
         self.assertEqual(dois["guias"], ["skills/criar/3d.md", "skills/criar/texto.md"])
 
-    def test_auditar_e_depurar_abrem_o_proprio_guia_nos_dois_modos(self):
-        for intencao in ("auditar", "depurar"):
-            for modo in ("casa", "rapido"):
-                self.assertEqual(rota("--modo", modo, "--risco", "baixo", intencao=intencao)["skills"][0], intencao)
-        self.assertIn("queixa original refeita", rota(intencao="depurar")["provas_minimas"])
+    def test_auditar_abre_o_proprio_guia_nos_dois_modos(self):
+        for modo in ("casa", "rapido"):
+            self.assertEqual(rota("--modo", modo, "--risco", "baixo", intencao="auditar")["skills"][0], "auditar")
         self.assertEqual(rota(intencao="entregar")["contrato_entrega"], "perfis/entrega.md")
 
     def test_memoria_ativa_diz_como_consultar(self):

@@ -111,7 +111,7 @@ engstack/
 
 ## Skills disponiveis (`skills/`)
 
-`orquestrar`, `pesquisar`, `planejar`, `construir`, `criar`, `depurar`, `auditar`, `revisar`, `provar`, `memoria`, `seguranca`, `otimizar-ia`, [`enxugar`](skills/enxugar/SKILL.md).
+`orquestrar`, `pesquisar`, `planejar`, `construir`, `criar`, `auditar`, `revisar`, `provar`, `memoria`, `seguranca`, `otimizar-ia`, [`enxugar`](skills/enxugar/SKILL.md).
 
 Para otimizar codigo, testes, CI ou o [fluxo da Casa](skills/enxugar/fluxo.md), use `python engstack.py route --intencao enxugar --risco medio` ajustando o risco aos efeitos. A rota orienta o trabalho, sem coletar telemetria. Para ajustar inferencia e modelos, use `otimizar-ia`.
 

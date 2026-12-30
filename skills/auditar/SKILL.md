@@ -14,7 +14,7 @@ Auditar é responder **se cada peça serve ao que o dono quer**, o que melhorar,
 ## Quando NAO usar
 
 - Revisão de uma mudança, diff ou PR: use [revisar](../revisar/SKILL.md).
-- Defeito único já conhecido: use [depurar](../depurar/SKILL.md).
+- Defeito único já conhecido: reproduza e corrija com [provar](../provar/SKILL.md).
 
 ## Antes
 

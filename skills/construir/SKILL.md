@@ -35,7 +35,7 @@ Opcional, quando a decisão envolver CI, repetição de jobs, empacotamento ou p
 
 ## Quando o teste falha
 
-Leia a primeira falha, nao a ultima. Se a causa nao estiver evidente em uma leitura, pare de ajustar por tentativa e use [depurar](../depurar/SKILL.md). Nunca enfraqueca o teste para ele passar; se o teste esta errado, diga por que e mude-o em separado.
+Leia a primeira falha, nao a ultima. Se a causa nao estiver evidente em uma leitura, pare de ajustar por tentativa: reproduza pela mesma porta da queixa, teste uma hipotese por vez e refaca a queixa no fim. Nunca enfraqueca o teste para ele passar; se o teste esta errado, diga por que e mude-o em separado.
 
 ## Regras de fronteira
 
