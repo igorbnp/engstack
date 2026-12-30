@@ -40,3 +40,10 @@ jobs:
         run: python -B engstack.py doctor --json
       - name: Testes unitários e de integração
         run: python -B -m unittest discover -s testes -v
+      - name: Benchmark experimental de duas faixas (sem substituir serial)
+        if: >-
+          runner.os == 'Windows' && github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.event.pull_request.draft == true &&
+          github.head_ref == 'nullado/enxugar-suite-paralela-20261230'
+        run: python -B testes/benchmark_paralelo.py

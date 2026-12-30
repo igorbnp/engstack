@@ -21,6 +21,9 @@ python engstack.py route --intencao construir --risco baixo --modo rapido --impa
 python engstack.py route --intencao pesquisar --risco alto --modo livre
 ```
 
+
+Ensaio experimental (nao substitui a suite serial): `python -B testes/rodar_paralelo.py`. Duas faixas fixadas nos modulos auditados; inventario alterado ou recibo incompleto recusa o lote. A suite serial continua portao canonico; reaudite efeitos novos antes de usar o paralelo. Timeout da faixa nao garante que descendentes tenham terminado: este candidato e somente bancada isolada, nao promover como runner local geral sem nova prova. Skips por subTest nao cobertos exigem fallback serial.
+
 ## Os 3 modos (o metodo e opcional)
 
 | Modo | Quando usar | Efeito |
