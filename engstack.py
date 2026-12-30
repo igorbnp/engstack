@@ -363,7 +363,7 @@ def build_route(
     }
     if assuntos:
         payload["guias"] = [_GUIA_POR_ASSUNTO[a] for a in dict.fromkeys(assuntos)]
-    if modo == "casa" and intencao == "entregar":
+    if modo == "casa" and (intencao == "entregar" or (intencao == "construir" and risco == "alto")):
         payload["contrato_entrega"] = "perfis/entrega.md"
     if modo == "casa":
         payload["comando_memoria"] = 'python engstack.py memoria contexto "<a tarefa em uma frase>"'

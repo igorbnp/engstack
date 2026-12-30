@@ -64,6 +64,8 @@ class RoteamentoProporcional(unittest.TestCase):
         for modo in ("casa", "rapido"):
             self.assertEqual(rota("--modo", modo, "--risco", "baixo", intencao="auditar")["skills"][0], "auditar")
         self.assertEqual(rota(intencao="entregar")["contrato_entrega"], "perfis/entrega.md")
+        self.assertEqual(rota("--risco", "alto", intencao="construir")["contrato_entrega"], "perfis/entrega.md")
+        self.assertNotIn("contrato_entrega", rota("--risco", "medio", intencao="construir"))
 
     def test_memoria_ativa_diz_como_consultar(self):
         self.assertIn("memoria contexto", rota()["comando_memoria"])

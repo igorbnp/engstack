@@ -293,9 +293,15 @@ class TestEngstackDocumentos(unittest.TestCase):
         quebrados = []
         for doc in [*ROOT.glob("skills/**/*.md"), *ROOT.glob("integracoes/*.md"), *ROOT.glob("perfis/*.md"),
                     ROOT / "README.md", ROOT / "AGENTS.md"]:
-            for alvo in re.findall(r"\]\((?!https?:|#|mailto:)([^)#\s]+)", doc.read_text(encoding="utf-8")):
-                if not (doc.parent / alvo).exists():
+            for alvo, secao in re.findall(r"\]\((?!https?:|mailto:)([^)#\s]*)(?:#([^)\s]+))?", doc.read_text(encoding="utf-8")):
+                destino = doc.parent / alvo if alvo else doc
+                if not destino.exists():
                     quebrados.append(f"{doc.relative_to(ROOT).as_posix()} -> {alvo}")
+                elif secao and destino.suffix == ".md":
+                    titulos = re.findall(r"^#+ +(.+?) *$", destino.read_text(encoding="utf-8"), re.M)
+                    ancoras = {re.sub(r"[^\w\- ]", "", t.lower()).replace(" ", "-") for t in titulos}
+                    if secao.lower() not in ancoras:
+                        quebrados.append(f"{doc.relative_to(ROOT).as_posix()} -> {alvo}#{secao}")
         self.assertEqual(quebrados, [])
 
     def test_skills_validas(self) -> None:
