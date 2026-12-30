@@ -303,6 +303,148 @@ class TestErrata(unittest.TestCase):
             self.assertEqual(ver_ad["veredito"], "RECUSADO")
             self.assertIn("teste_adulterado", {a["tipo"] for a in ver_ad["achados"]})
 
+    def test_cli_errata_json_preserva_recusa(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            reg = pathlib.Path(pasta) / "registro.json"
+            for tipo in ("registro_ausente", "registro_invalido"):
+                if tipo == "registro_invalido":
+                    reg.write_text("{", encoding="utf-8")
+                buf = io.StringIO()
+                with redirect_stdout(buf), mock.patch.object(errata, "executar_contraprova") as executar:
+                    rc = errata.cli_errata(["executar", "--registro", str(reg), "--id", "E1", "--json"])
+                executar.assert_not_called()
+                self.assertEqual(rc, 2)
+                self.assertEqual(json.loads(buf.getvalue())["achados"][0]["tipo"], tipo)
+
+    def test_cli_errata_registrar_verificar_executar_e_fail_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            reg = base / "errata.json"
+            teste_ok = base / "repro_ok.py"
+            teste_ok.write_text("import sys; sys.exit(0)\n", encoding="utf-8")
+            teste_fail = base / "repro_fail.py"
+            teste_fail.write_text("import sys; sys.exit(1)\n", encoding="utf-8")
+
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = errata.cli_errata([
+                    "registrar",
+                    "--registro", str(reg),
+                    "--id", "ERR-CLI-01",
+                    "--titulo", "Contraprova positiva CLI",
+                    "--commit-defeituoso", "deadbeef1234",
+                    "--teste", "repro_ok.py",
+                    "--base-dir", str(base),
+                    "--json",
+                    "--", sys.executable, "repro_ok.py",
+                ])
+            self.assertEqual(rc, 0, buf.getvalue())
+            self.assertEqual(json.loads(buf.getvalue())["id"], "ERR-CLI-01")
+
+            buf_f = io.StringIO()
+            with redirect_stdout(buf_f):
+                rc_f = errata.cli_errata([
+                    "registrar",
+                    "--registro", str(reg),
+                    "--id", "ERR-CLI-02",
+                    "--titulo", "Contraprova negativa CLI",
+                    "--commit-defeituoso", "deadbeef5678",
+                    "--teste", "repro_fail.py",
+                    "--base-dir", str(base),
+                    "--json",
+                    "--", sys.executable, "repro_fail.py",
+                ])
+            self.assertEqual(rc_f, 0, buf_f.getvalue())
+
+            buf_ver = io.StringIO()
+            with redirect_stdout(buf_ver):
+                rc_ver = errata.cli_errata(["verificar", "--registro", str(reg), "--base-dir", str(base), "--json"])
+            self.assertEqual(rc_ver, 0)
+            self.assertEqual(json.loads(buf_ver.getvalue())["veredito"], "INTEGRO")
+
+            buf_exe_ok = io.StringIO()
+            with redirect_stdout(buf_exe_ok), mock.patch.object(
+                errata, "_carregar_registro", wraps=errata._carregar_registro
+            ) as leitura:
+                rc_ok = errata.cli_errata([
+                    "executar", "--registro", str(reg), "--id", "ERR-CLI-01",
+                    "--base-dir", str(base), "--json",
+                ])
+            leitura.assert_called_once_with(reg)
+            self.assertEqual(rc_ok, 0)
+            self.assertEqual(json.loads(buf_exe_ok.getvalue())["resultado"], "pass")
+
+            buf_exe_fail = io.StringIO()
+            with redirect_stdout(buf_exe_fail):
+                rc_fail = errata.cli_errata([
+                    "executar", "--registro", str(reg), "--id", "ERR-CLI-02",
+                    "--base-dir", str(base), "--json",
+                ])
+            self.assertEqual(rc_fail, 1)
+            self.assertEqual(json.loads(buf_exe_fail.getvalue())["resultado"], "fail")
+
+            # Adulteracao do teste deve bloquear `executar` antes de rodar o subprocesso (fail-closed)
+            teste_ok.write_text("raise SystemExit(0)\n", encoding="utf-8")
+            with mock.patch("ferramentas.qualidade.errata.executar_contraprova") as spy_exec:
+                buf_ad = io.StringIO()
+                err_ad = io.StringIO()
+                with redirect_stdout(buf_ad), mock.patch("sys.stderr", err_ad):
+                    rc_ad = errata.cli_errata([
+                        "executar", "--registro", str(reg), "--id", "ERR-CLI-01",
+                        "--base-dir", str(base), "--json",
+                    ])
+                self.assertEqual(rc_ad, 2)
+                spy_exec.assert_not_called()
+
+    def test_cli_errata_timeout_invalido_help_e_cwd_padrao(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            sub = pathlib.Path(tmp) / "fixtures"
+            sub.mkdir()
+            reg = sub / "errata.json"
+            repro = sub / "repro_rel.py"
+            repro.write_text("import pathlib, sys; sys.exit(0 if pathlib.Path('repro_rel.py').is_file() else 1)\n", encoding="utf-8")
+
+            # Ajuda retorna 0 e comando vazio retorna 2
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(errata.cli_errata(["--help"]), 0)
+            with mock.patch("sys.stderr", io.StringIO()):
+                self.assertEqual(errata.cli_errata(["registrar", "--registro", str(reg), "--id", "E0",
+                                                    "--titulo", "Sem argv", "--commit-defeituoso", "deadbeef1234",
+                                                    "--teste", "repro_rel.py", "--"]), 2)
+
+            # Registrar sem --base-dir e sem -- (comando relativo ao diretorio do registro)
+            with redirect_stdout(io.StringIO()):
+                rc_reg = errata.cli_errata([
+                    "registrar", "--registro", str(reg), "--id", "ERR-CWD-01",
+                    "--titulo", "Fallback cwd do registro",
+                    "--commit-defeituoso", "deadbeef1234", "--teste", "repro_rel.py",
+                    sys.executable, "repro_rel.py",
+                ])
+            self.assertEqual(rc_reg, 0)
+
+            # Executar sem --base-dir nem --cwd deve usar a pasta pai do registro
+            buf_exe = io.StringIO()
+            with redirect_stdout(buf_exe):
+                rc_exe = errata.cli_errata(["executar", "--registro", str(reg), "--id", "ERR-CWD-01", "--json"])
+            self.assertEqual(rc_exe, 0, buf_exe.getvalue())
+            self.assertEqual(json.loads(buf_exe.getvalue())["resultado"], "pass")
+
+            # Timeouts invalidos (0, negativo, nan, inf, acima do limite seguro) retornam 2 antes de executar
+            for ruim in ("0", "-1", "nan", "inf", "-inf", "86401", "2147484"):
+                with self.subTest(timeout=ruim), mock.patch("ferramentas.qualidade.errata.executar_contraprova") as spy:
+                    with mock.patch("sys.stderr", io.StringIO()):
+                        rc_bad = errata.cli_errata([
+                            "executar", "--registro", str(reg), "--id", "ERR-CWD-01", "--timeout", ruim,
+                        ])
+                    self.assertEqual(rc_bad, 2)
+                    spy.assert_not_called()
+
+            # API direta tambem rejeita timeout nao finito, <= 0 ou acima do limite (inclusive int gigante)
+            for val in (0, -1.5, float("nan"), float("inf"), 86401.0, 2147484.0, 10**400, True):
+                with self.subTest(api_timeout=val):
+                    with self.assertRaises(errata.ErrataError):
+                        errata.executar_contraprova({"contraprova": {"argv": [sys.executable, "-c", "pass"]}}, timeout_s=val)
+
 
 class TestPesquisaCanais(unittest.TestCase):
     def test_4_canais_e_passagem_cega(self) -> None:
