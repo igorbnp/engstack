@@ -511,6 +511,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_errata.add_argument("errata_args", nargs=argparse.REMAINDER)
 
+    p_auditoria = sub.add_parser("auditoria", help="Divide a auditoria em partes e junta o dossie (preparar|conferir|dossie).", add_help=False)
+    p_auditoria.add_argument("auditoria_args", nargs=argparse.REMAINDER)
+
     p_mem = sub.add_parser(
         "memoria",
         help="Memoria local do Engstack. Consulte memoria --help.",
@@ -523,7 +526,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     raw = list(sys.argv[1:] if argv is None else argv)
-    if raw and raw[0] in {"proof", "errata", "memoria", "check"}:
+    if raw and raw[0] in {"proof", "errata", "memoria", "check", "auditoria"}:
+        if raw[0] == "auditoria":
+            return _lazy_call("ferramentas.qualidade.auditoria", "cli_auditoria", raw[1:])
         if raw[0] == "proof":
             return _lazy_call("ferramentas.qualidade.proof_run", "cli_proof", raw[1:])
         if raw[0] == "errata":

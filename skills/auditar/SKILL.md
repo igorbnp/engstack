@@ -1,83 +1,64 @@
 ---
 name: auditar
-description: Auditoria completa de projeto, sistema ou processo a partir de um unico pedido, com lista fechada do que existe, veredito de valor por peca, uso real medido, lacunas e plano unico.
+description: Auditoria completa por partes, com IA barata no levantamento e IA forte no julgamento. Serve para avaliar projeto, sistema ou processo e para uma IA forte melhorar o que uma mais fraca construiu.
 ---
 
 # Auditar
 
-Auditar é responder **se cada peça serve ao que o dono quer**, o que melhorar, criar, mudar ou remover e o que falta. Achar defeito técnico é só uma parte. Um pedido amplo do dono já vale para todas as etapas abaixo.
+Uma IA que confere tudo de uma vez olha bem o começo e supõe o resto. Medido aqui: sozinha, achou de 5 a 6 de 18 problemas conhecidos; dividida em partes, 15. Por isso o método é **dividir, levantar, julgar e melhorar**.
 
 ## Quando usar
 
-- Quando pedirem para auditar, avaliar por inteiro, achar o que melhorar ou dizer o que falta em algo que já existe.
+- Pedirem para auditar, avaliar por inteiro, dizer o que falta ou o que melhorar.
+- Uma IA mais fraca construiu e uma mais forte vai revisar e melhorar.
 
 ## Quando NAO usar
 
-- Revisão de uma mudança, diff ou PR: use [revisar](../revisar/SKILL.md).
-- Defeito único já conhecido: reproduza e corrija com [provar](../provar/SKILL.md).
+- Revisão de uma mudança pequena ou PR: use [revisar](../revisar/SKILL.md).
+- Alvo com até uns 10 arquivos: uma IA só, seguindo as perguntas abaixo, basta.
 
-## Antes
+## Quem faz o quê
 
-1. Escreva em separado **objetivo**, **limites** e **exemplos citados**. Exemplo mostra interesse; não reduz nem define o escopo.
-2. Gere por comando a lista de tudo o que existe no alvo. Essa lista é o denominador: sem ela, "auditei tudo" não quer dizer nada.
-3. Descubra o que o dono realmente pede: leia os pedidos recentes e conte os temas que voltam. Pedido repetido aponta peça que falta ou que não funciona.
-4. Fixe a revisão examinada e o que o dono excluiu. Dúvida que não bloqueia vira suposição declarada.
+| Etapa | Quem | O que entrega |
+|---|---|---|
+| Dividir, listar, rodar os testes | programa, sem IA | um pedido por parte e a cobertura |
+| Ler, testar, anotar | IA barata, uma por parte, contexto limpo | achados com lugar, prova e conserto |
+| Julgar e melhorar | IA forte, lendo só o dossiê | o que é verdade, o que importa e o conserto difícil |
+| Repetição e ajuste mecânico | IA barata, com instrução exata e teste | mudança pronta para conferir |
 
-Para montar a lista, passe por estas camadas e marque `N/A` com motivo onde não couber:
+Pedido amplo do dono vale para todas as etapas. Outra IA gasta cota: use as autorizadas, diga antes quantas partes são e comece por poucas em paralelo.
 
-| Camada | O que entra |
-|---|---|
-| O que existe | arquivos, comandos, serviços, integrações, dados, ramos, trabalho sem commit |
-| Onde roda | cada máquina, cada ferramenta de IA e o que ela carrega ao abrir, contêineres, volumes, tarefas agendadas, inicialização, versões |
-| Como se trabalha | instruções, skills, fluxos, papéis, revisão, memória, automações |
-| O que se promete | cada afirmação da documentação, uma a uma |
-| O que custa | tempo, tokens, espaço, dinheiro, passos manuais |
-| O que se perde | cópias, segredos, dado pessoal, o que só existe num lugar |
-| O que sobra | morto, repetido, sem uso, sem dono, apontando para lugar que não existe mais |
-| O que falta | fluxo sem fim, passo que sempre depende do dono, aviso que ninguém resolve, automação ausente |
-| As ideias por trás | premissas, decisões antigas, propostas pendentes, inclusive as do dono |
+## Fluxo
 
-## Durante: cinco perguntas para cada parte
+1. **Prepare.** Escreva objetivo, limites e exemplos citados em separado; exemplo não reduz o escopo.
+   `python engstack.py auditoria preparar --alvo <projeto> --saida <pasta fora dele> --pedido "<pedido original>" --testes "<comando>"`
+   Só o que mudou desde uma revisão: acrescente `--base <revisão>`.
+2. **Levante.** Entregue cada arquivo de `pedidos/` a uma IA de contexto limpo, sem mostrar as respostas das outras. `geral-escrito` e `geral-caminho` olham o conjunto; não pule nenhum.
+3. **Confira a cobertura.** `auditoria conferir --saida <pasta>`. Parte sem resposta é buraco: refaça só ela. Não diga "auditei tudo" com buraco aberto.
+4. **Junte.** `auditoria dossie --saida <pasta>`.
+5. **Julgue, com a IA forte.** Abra só os trechos citados. Confirme cada achado grave e médio, descarte o que não se sustenta e procure o que as partes não veem: pedido mal entendido, solução mais simples, risco entre peças, peça que não deveria existir.
+6. **Melhore.** A forte conserta o que exige critério; o repetitivo volta para a barata. Meça antes e depois: só fica o que saiu igual ou melhor, e o que já estava bom não se reescreve.
+7. **Prove o conserto com quem não o fez.** Outra IA refaz a reprodução e tenta a variante mais simples do mesmo defeito. "Resolvido" dito por quem corrigiu não conta.
 
-1. **Funciona?** Use de verdade, com entrada boa, ruim e ausente. Defeito só conta como confirmado com reprodução. Se o achado parece forte demais, desconfie primeiro do seu teste.
-2. **A prova prova?** Quebre algo de propósito, em cópia, e veja se o alarme toca. Teste verde sobre código quebrado é um achado.
-3. **Alguém usa e segue?** Procure uso real. Se a promessa for "melhora o trabalho", compare com e sem.
-4. **Deveria existir?** Que problema resolve, quanto custa e qual a alternativa mais simples. Vale para as ideias do dono e para as suas. Manter, melhorar, somar, fundir e remover têm o mesmo peso.
-5. **Quem precisa saber, sabe?** Escolha decisões recentes do dono e procure cada uma no texto que os agentes recebem ao abrir. Decisão que só está numa conversa, num relatório ou num PR parado não chegou.
+## O que não cabe em arquivo
 
-Feche cada peça com um veredito: **manter, melhorar, fundir, remover ou criar**, com a evidência ao lado. Pouco uso sozinho não justifica remover; muito uso sozinho não prova que ajuda.
+O programa só vê o projeto. Em casa, serviço ou processo, some à mão uma parte para cada item, no mesmo formato:
 
-Cada item da lista recebe: lido, executado, achado ou "nada encontrado", e a evidência. Achado grave é repetido por quem não o encontrou. A auditoria não altera o alvo.
+- **onde roda:** máquinas, ferramentas de IA e o que cada uma recebe ao abrir, contêineres, tarefas agendadas, inicialização, versões;
+- **quem precisa saber, sabe?** escolha decisões recentes do dono e procure cada uma no texto que os agentes recebem;
+- **uso real:** conte nos registros o que é usado e o que falha, antes e depois da última mudança grande;
+- **o que o dono pede de novo e de novo:** pedido repetido aponta peça que falta;
+- **o que se perde:** o que só existe em um lugar; procure a cópia nas outras máquinas antes de alarmar.
 
-### O histórico é prova
+## Perguntas para cada peça
 
-- Conte nos registros, só para consulta, o que falha e em quantas conversas, sem expor conteúdo privado. Leia uma amostra: saída com erro nem sempre é defeito.
-- Separe antes e depois da última mudança grande; a média mistura problema já resolvido com problema vivo.
-- Erro que se repete apesar de já existir regra escrita pede conserto na causa, não mais texto.
-- Antes de alarmar sobre perda, procure a cópia em todas as máquinas e compare a revisão.
-
-| Parece auditoria | É auditoria |
-|---|---|
-| "Os testes passam" | "Troquei `<=` por `<` no cálculo de prazo e 40 testes continuaram verdes" |
-| "A documentação está boa" | "Rodei os 12 comandos do README; o 7º falha num clone novo" |
-| "Sugiro acrescentar uma skill de X" | "Ninguém abriu a skill Y em 40 tarefas; proponho fundi-la em Z" |
-
-Os casos acima só ilustram o tipo de evidência. Não procure por eles; procure o que o seu alvo tem.
-
-Interrompa só por risco urgente ou bloqueio. Junte as perguntas no fim. Chamar outras IAs gasta cota do dono: só com autorização dele, que não se estende de uma IA para outra. Sem ela, trabalhe sozinho e marque como `NAO_MEDIDO` o que exigiria outro olhar.
-
-## Só termina quando
-
-- a lista fecha sem item em branco; o que não deu para medir traz o motivo e o que falta para medir;
-- os achados graves foram repetidos;
-- o alvo foi comparado de novo com o estado atual, pois pode ter mudado;
-- as propostas foram contestadas, e as derrubadas saíram. Em alvo grande ou arriscado, por quem não as escreveu; em alvo pequeno, a autocrítica declarada basta.
-
-Se o orçamento acabar antes, diga "auditoria parcial" e liste o que ficou aberto.
+Funciona de verdade? O teste falha quando o código quebra? Alguém usa? Deveria existir, ou há jeito mais simples? O que falta? Feche com **manter, melhorar, fundir, remover ou criar**. Pouco uso sozinho não justifica remover.
 
 ## Prova de pronto
 
-- Um resultado só, em linguagem que o dono entende, nesta ordem: conclusão; tabela por área com veredito e ação; o que falta; plano único em ordem; e só as decisões que são mesmo do dono. O detalhe técnico vai para um arquivo.
-- As propostas trazem teste de aceite; a lista de defeitos não substitui o veredito.
-- Cobertura em números: itens na lista, examinados, executados e abertos. Medida de outra rodada leva a data.
-- Nenhuma ação fora da autorização dada; propor não é aplicar.
+- Cobertura em números, sem buraco: partes, arquivos, o que ficou fora e por quê.
+- Achados graves confirmados por quem não os escreveu; consertos provados por quem não os fez.
+- Um resultado só, em linguagem que o dono entende: conclusão, tabela com veredito e ação, o que falta, plano em ordem e as decisões que são mesmo dele. O detalhe vai para arquivo.
+- Se o orçamento acabou antes, o título diz "auditoria parcial" e lista os buracos.
+
+Fontes do método: [security-audit-skill](https://github.com/cloudflare/security-audit-skill) da Cloudflare (divisão em unidades, MIT), [skills da Trail of Bits](https://github.com/trailofbits/skills) (uma IA por requisito) e [estudo de revisão com outro modelo](https://arxiv.org/abs/2610.01471).

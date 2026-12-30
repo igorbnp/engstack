@@ -30,7 +30,7 @@ Classifique pelos efeitos, nao por linhas de diff. `route --impacto` pode elevar
 
 ## Ponteiros curtos
 
-- CLI unificada: `python engstack.py doctor | route | check | proof | errata | memoria | audit-skill | publicar`
+- CLI unificada: `python engstack.py doctor | route | check | proof | errata | memoria | auditoria | audit-skill | publicar`
 - Skills: `skills/<nome>/SKILL.md`. Guia direto por assunto: `route --intencao <x> --assunto <tela|texto|3d|som|dados|desempenho|testes|...>`
 - Perfis de plataforma: `perfis/`
 - Templates reutilizaveis: `templates/`

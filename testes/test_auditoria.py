@@ -1,0 +1,107 @@
+"""Divisao em partes, buracos a vista e dossie para a IA forte."""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from ferramentas.qualidade import auditoria as a
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class AuditoriaTest(unittest.TestCase):
+    def setUp(self):
+        pasta = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(pasta.cleanup)
+        self.alvo, self.saida = Path(pasta.name) / "projeto", Path(pasta.name) / "saida"
+        for nome in ("app/caixa.py", "app/loja.py", "docs/guia.md", "README.md", "testes/test_caixa.py"):
+            p = self.alvo / nome
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(f"# {nome}\n", encoding="utf-8")
+        (self.alvo / ".env").write_text("MARCADOR_PRIVADO=1", encoding="utf-8")
+        (self.alvo / "foto.png").write_bytes(b"\x89PNG\r\n\x1a\n\0\0")
+
+    def git(self, *args):
+        subprocess.run(["git", "-C", str(self.alvo), "-c", "user.name=T", "-c", "user.email=t@example.invalid", *args], check=True, capture_output=True)
+
+    def responder(self, plano, texto="PECA | x | manter | bom\n"):
+        for nome in plano["partes"]:
+            (self.saida / "respostas" / f"{nome}.md").write_text(texto, encoding="utf-8")
+
+    def test_todo_arquivo_cai_em_uma_parte_e_segredo_nem_e_aberto(self):
+        plano = a.preparar(self.alvo, self.saida, pedido="fazer um caixa")
+        nomes = [n for p in plano["partes"].values() for n in p]
+        self.assertEqual(sorted(nomes), sorted(set(nomes)))
+        self.assertEqual({"app/caixa.py", "app/loja.py", "docs/guia.md", "README.md", "testes/test_caixa.py"}, set(nomes))
+        self.assertEqual(2, len(plano["fora"]))
+        tudo = "".join(p.read_text(encoding="utf-8") for p in self.saida.rglob("*") if p.is_file())
+        self.assertNotIn("MARCADOR_PRIVADO", tudo)
+        self.assertIn("fazer um caixa", tudo)
+
+    def test_partes_sao_pequenas_e_teste_fica_com_o_codigo(self):
+        for i in range(40):
+            (self.alvo / f"app/m{i:02d}.py").write_text("x = 1\n", encoding="utf-8")
+        partes = a.dividir(self.alvo, a.listar(self.alvo)[0])
+        self.assertLessEqual(max(map(len, partes)), a.MAX_ARQUIVOS)
+        juntos = [p for p in a.dividir(self.alvo, ["app/caixa.py", "docs/guia.md", "testes/test_caixa.py"])]
+        self.assertTrue(any({"app/caixa.py", "testes/test_caixa.py"} <= set(p) for p in juntos))
+
+    def test_base_audita_so_o_que_mudou(self):
+        for i in range(30):
+            (self.alvo / f"docs/d{i}.md").write_text("x", encoding="utf-8")
+        self.git("init", "-q")
+        self.git("add", "app", "docs", "README.md", "testes")
+        self.git("commit", "-qm", "base")
+        with self.assertRaisesRegex(ValueError, "foto|nada mudou|base"):
+            a.preparar(self.alvo, self.saida, base="nao-existe")
+        (self.alvo / "app/loja.py").write_text("mudou\n", encoding="utf-8")
+        plano = a.preparar(self.alvo, self.saida, base="HEAD")
+        self.assertEqual(["app/loja.py"], plano["mudou"])
+        partes = [p for p in plano["partes"].values() if p]
+        self.assertEqual(1, len(partes))
+        self.assertIn("app/loja.py", partes[0])
+
+    def test_buraco_nao_passa_calado(self):
+        plano = a.preparar(self.alvo, self.saida)
+        self.assertEqual(len(plano["partes"]), len(a.ler(self.saida)[2]))
+        self.responder(plano)
+        self.assertEqual([], a.ler(self.saida)[2])
+        (self.saida / "respostas/parte-01.md").write_text("achei tudo otimo", encoding="utf-8")
+        self.assertIn("fora do formato", a.ler(self.saida)[2][0])
+        self.responder(plano)
+        (self.alvo / "app/caixa.py").write_text("mudou depois\n", encoding="utf-8")
+        self.assertIn("mudou depois", a.ler(self.saida)[2][0])
+        self.assertIn("BURACO", a.dossie(self.saida))
+
+    def test_dossie_vem_em_ordem_de_gravidade_e_cabe_no_limite(self):
+        plano = a.preparar(self.alvo, self.saida, pedido="caixa", testes=f'"{sys.executable}" -c "raise SystemExit(3)"')
+        self.responder(plano, "LEVE | a.py:1 | detalhe | leu | trocar\n- GRAVE | app/caixa.py:9 | perde venda | rodou com 2 | guardar\n"
+                              "PECA | caixa | melhorar | perde venda\nPECA | loja | manter | boa\nDUVIDA | pode apagar?\n")
+        texto = a.dossie(self.saida)
+        self.assertLess(texto.index("**GRAVE**"), texto.index("**LEVE**"))
+        for termo in ("codigo 3", "Nao releia", "Manter, sem mexer: loja", "pode apagar?"):
+            self.assertIn(termo, texto)
+        self.assertEqual(1, texto.count("**GRAVE**"))
+        self.assertIn("visto por 3 partes", texto)
+        curto = a.dossie(self.saida, limite=100)
+        self.assertIn("**GRAVE**", curto)
+        self.assertIn("ficaram fora por tamanho", curto)
+
+    def test_saida_dentro_do_projeto_e_recusada_e_cli_responde(self):
+        with self.assertRaises(ValueError):
+            a.preparar(self.alvo, self.alvo / "auditoria")
+        r = subprocess.run([sys.executable, str(ROOT / "engstack.py"), "auditoria", "preparar", "--alvo", str(self.alvo), "--saida", str(self.saida)],
+                           capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(0, r.returncode, r.stderr)
+        r = subprocess.run([sys.executable, str(ROOT / "engstack.py"), "auditoria", "conferir", "--saida", str(self.saida)], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(1, r.returncode)
+        self.assertIn("sem resposta", r.stdout)
+        self.assertEqual(1, json.loads((self.saida / "plano.json").read_text(encoding="utf-8"))["versao"])
+
+
+if __name__ == "__main__":
+    unittest.main()
