@@ -36,7 +36,7 @@ Repetir no diretório deste catálogo com Python 3.11 (`sha256sum` é uma conven
 
 ```sh
 sha256sum -c MANIFEST.sha256
-python3.11 -IB -c 'from pathlib import Path; import json,subprocess,sys; sys.exit(json.loads(subprocess.check_output([sys.executable,"-IB","ensaios.py"])) != json.loads(Path("recibo.json").read_bytes()))'
+python3.11 -IB -c 'from pathlib import Path; import subprocess,sys; sys.exit(subprocess.check_output([sys.executable,"-IB","ensaios.py"]) != Path("recibo.json").read_bytes())'
 ```
 
 Ou rode apenas `python3.11 -IB ensaios.py` e compare a saída com [o recibo](recibo.json); contradição termina com código não zero. [Pesquisa e limites](pesquisa.md). Não ativamos agendador, CI hospedada, assinatura, deploy, produto ou runner de outro SO. A maturidade do processo no consumidor continua **não medida**.
