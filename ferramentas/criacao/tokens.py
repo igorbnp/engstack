@@ -25,7 +25,7 @@ PARES_PADRAO: tuple[tuple[str, str, float], ...] = (
 )
 NOMES_SAIDA = ("tokens.css", "tokens.json", "ThemeTokens.qml")
 _REGRA = re.compile(r"([^{}]+)\{([^{}]*)\}")
-_DECL = re.compile(r"(--[\w-]+)\s*:\s*([^;]+);")
+_DECL = re.compile(r"(--[\w-]+)\s*:\s*([^;]+)(?:;|$)")
 
 
 def _blocos(css: str) -> dict[str, dict[str, str]]:
@@ -198,7 +198,7 @@ def main(argv: list[str] | None = None) -> int:
             alvo = destino / nome
             if not alvo.is_file():
                 erros.append(f"falta {alvo}")
-            elif alvo.read_text(encoding="utf-8") != artefatos[nome]:
+            elif alvo.read_bytes() != artefatos[nome].encode("utf-8"):
                 erros.append(f"desatualizado: {alvo}")
         if erros:
             for erro in erros:

@@ -169,15 +169,18 @@ def avisos(f3: list[float], quad: list[float]) -> list[str]:
 
 def notan(larg: int, alt: int, lum: bytearray) -> tuple[int, int, bytes]:
     passo = max(1, -(-max(larg, alt) // LADO_NOTAN))
-    nl, na = max(1, larg // passo), max(1, alt // passo)
+    # A última célula pode ter menos pixels em qualquer eixo. Inclua toda
+    # a imagem e calcule a média só sobre os pixels existentes do bloco.
+    nl, na = -(-larg // passo), -(-alt // passo)
     saida = bytearray()
     for by in range(na):
+        y0, y1 = by * passo, min(alt, (by + 1) * passo)
         for bx in range(nl):
+            x0, x1 = bx * passo, min(larg, (bx + 1) * passo)
             soma = 0
-            for y in range(by * passo, by * passo + passo):
-                ini = y * larg + bx * passo
-                soma += sum(lum[ini : ini + passo])
-            media = soma // max(1, passo * passo)
+            for y in range(y0, y1):
+                soma += sum(lum[y * larg + x0 : y * larg + x1])
+            media = soma // ((y1 - y0) * (x1 - x0))
             saida.append(TONS_NOTAN[min(2, media * 3 // 256)])
     return nl, na, bytes(saida)
 
