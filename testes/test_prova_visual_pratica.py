@@ -8,12 +8,13 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
+def chunk(kind: bytes, data: bytes) -> bytes:
+    crc = zlib.crc32(kind + data) & 0xFFFFFFFF
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", crc)
+
+
 def make_png(width: int, height: int, rows_rgb: list[bytes], filtro: int = 0) -> bytes:
     """Constroi um PNG RGB 8-bit valido usando apenas stdlib."""
-    def chunk(kind: bytes, data: bytes) -> bytes:
-        crc = zlib.crc32(kind + data) & 0xFFFFFFFF
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", crc)
-
     ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
     raw = b"".join(bytes([filtro]) + row for row in rows_rgb)
     idat = zlib.compress(raw)
@@ -31,6 +32,7 @@ def verify_capture_png(path: pathlib.Path) -> tuple[bool, str]:
     width = height = bit_depth = color_type = 0
     idat_parts: list[bytes] = []
     saw_iend = False
+    idat_fechado = False
     while pos + 8 <= len(data):
         length, kind = struct.unpack(">I4s", data[pos : pos + 8])
         pos += 8
@@ -41,11 +43,15 @@ def verify_capture_png(path: pathlib.Path) -> tuple[bool, str]:
         if (zlib.crc32(kind + payload) & 0xFFFFFFFF) != expected_crc:
             return False, "CRC invalido"
         pos += length + 4
+        if idat_parts and kind != b"IDAT":
+            idat_fechado = True
         if kind == b"IHDR":
             if pos != 33 or length != 13 or payload[10:] != bytes(3):
                 return False, "IHDR invalido"
             width, height, bit_depth, color_type, _, _, _ = struct.unpack(">IIBBBBB", payload)
         elif kind == b"IDAT":
+            if idat_fechado:
+                return False, "IDAT nao consecutivo"
             idat_parts.append(payload)
         elif kind == b"IEND":
             if length or pos != len(data):
@@ -73,9 +79,14 @@ def verify_capture_png(path: pathlib.Path) -> tuple[bool, str]:
     zero = bytes(bpp)
     metade = bytes(c - c // 2 for c in pixel)
     uniforme = True
+    transparente = color_type == 6
     for y in range(height):
         start = y * stride
         filtro = raw[start]
+        # Alfa nulo em toda a imagem implica residuos alfa todos nulos
+        # nos cinco filtros, independentemente dos canais RGB ocultos.
+        if transparente and any(raw[start + 4 : start + stride : 4]):
+            transparente = False
         if filtro > 4:
             return False, "filtro PNG invalido"
         # None, Sub, Up, Average, Paeth. Nas bordas falta um vizinho.
@@ -86,6 +97,8 @@ def verify_capture_png(path: pathlib.Path) -> tuple[bool, str]:
         )[filtro]
         if raw[start + 1 : start + stride] != primeiro + outros * (width - 1):
             uniforme = False
+    if transparente:
+        return False, "quadro transparente"
     if not uniforme:
         return True, f"PASSOU ({width}x{height})"
     return False, "quadro 100% monocromatico/chapado"
@@ -109,6 +122,19 @@ class ProvaVisualPraticaTests(unittest.TestCase):
         for target in targets:
             text = target.read_text(encoding="utf-8")
             self.assertIn("prova-pratica-visual.md", text, f"faltou referencia em {target}")
+
+    def test_rejeita_transparencia_total_e_idat_interrompido(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            p = pathlib.Path(tmp) / "captura.png"
+            cabecalho = PNG_SIGNATURE + chunk(b"IHDR", struct.pack(">IIBBBBB", 2, 1, 8, 6, 0, 0, 0))
+            fim = chunk(b"IEND", b"")
+            for alfa in (0, 255):
+                dados = zlib.compress(bytes([0, 10, 20, 30, alfa, 90, 80, 70, alfa]))
+                partes = chunk(b"IDAT", dados[:4]) + chunk(b"IDAT", dados[4:])
+                p.write_bytes(cabecalho + partes + fim)
+                self.assertEqual(bool(alfa), verify_capture_png(p)[0])
+            p.write_bytes(cabecalho + partes[:16] + chunk(b"tEXt", b"k\0v") + partes[16:] + fim)
+            self.assertFalse(verify_capture_png(p)[0])
 
     def test_oraculo_considera_filtros_png(self) -> None:
         pixel = bytes([81, 40, 21])
