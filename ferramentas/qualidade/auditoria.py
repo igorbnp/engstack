@@ -207,7 +207,7 @@ def ler(saida: Path) -> tuple[dict[str, Any], dict[str, dict[str, Any]], list[st
     return plano, respostas, buracos
 
 
-def dossie(saida: Path, limite: int = 60_000) -> str:
+def dossie(saida: Path, limite: int = 24_000) -> str:
     """O que a IA forte le. Curto, em ordem de gravidade, com prova e com os buracos a vista."""
     plano, respostas, buracos = ler(saida)
     unicos: dict[tuple[str, str], dict[str, Any]] = {}
@@ -244,8 +244,11 @@ def dossie(saida: Path, limite: int = 60_000) -> str:
             linhas.append(linha)
     if cortados:
         linhas.append(f"- {cortados} achado(s) de menor gravidade ficaram fora por tamanho; estao em `respostas/`.")
-    linhas += ["", "## Pecas", ""] + [f"- {p['nome']}: **{p['veredito']}**. {p['motivo']}" for p in pecas if p["veredito"] != "manter"]
-    linhas.append(f"- Manter, sem mexer: {', '.join(p['nome'] for p in pecas if p['veredito'] == 'manter') or 'nenhuma indicada'}")
+    # Motivo so para o que muda a estrutura; "melhorar" ja esta explicado nos achados.
+    linhas += ["", "## Pecas", ""] + [f"- **{p['veredito']}** {p['nome']}: {p['motivo']}" for p in pecas if p["veredito"] in ("fundir", "remover", "criar")]
+    for veredito, rotulo in (("melhorar", "Melhorar"), ("manter", "Manter, sem mexer")):
+        nomes = list(dict.fromkeys(p["nome"] for p in pecas if p["veredito"] == veredito))
+        linhas.append(f"- {rotulo}: {', '.join(nomes) or 'nenhuma indicada'}")
     duvidas = list(dict.fromkeys(d for r in respostas.values() for d in r["duvidas"]))
     linhas += ["", "## Duvidas em aberto", ""] + [f"- {d}" for d in duvidas] if duvidas else []
     return "\n".join(linhas) + "\n"
