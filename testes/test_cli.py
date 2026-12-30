@@ -49,6 +49,7 @@ EXPECTED_INTEGRACOES = [
     "codex.md",
     "claude.md",
     "opencode.md",
+    "t3-code.md",
     "testar.md",
 ]
 
@@ -232,6 +233,12 @@ class TestEngstackCLI(unittest.TestCase):
             self.assertEqual(code, 0)
             fake_mod.cli_proof.assert_called_once_with(["verify", "--arquivo", "prova.json"])
 
+        fake_err = types.SimpleNamespace(cli_errata=mock.Mock(return_value=0))
+        with mock.patch("importlib.import_module", return_value=fake_err):
+            code = engstack.main(["errata", "verificar", "--registro", "errata.json"])
+            self.assertEqual(code, 0)
+            fake_err.cli_errata.assert_called_once_with(["verificar", "--registro", "errata.json"])
+
         fake_mem = types.SimpleNamespace(cli_memoria=mock.Mock(return_value=0))
         with mock.patch("importlib.import_module", return_value=fake_mem):
             code = engstack.main(["memoria", "buscar", "termo"])
@@ -355,7 +362,7 @@ class TestEngstackDocumentos(unittest.TestCase):
             self.assertEqual(dados_stale["status"], "STALE")
             self.assertIn("input alterado ou ausente: engstack.py", dados_stale["motivos"])
 
-    def test_6_integracoes_validas(self) -> None:
+    def test_7_integracoes_validas(self) -> None:
         int_dir = ROOT / "integracoes"
         encontradas = sorted(p.name for p in int_dir.iterdir() if p.is_file())
         self.assertEqual(encontradas, sorted(EXPECTED_INTEGRACOES))

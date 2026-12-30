@@ -28,11 +28,11 @@ Classifique pelos efeitos, nao por linhas de diff. `route --impacto` pode elevar
 
 ## Ponteiros curtos
 
-- CLI unificada: `python engstack.py doctor | route | check | proof | memoria | audit-skill | publicar`
+- CLI unificada: `python engstack.py doctor | route | check | proof | errata | memoria | audit-skill | publicar`
 - Skills por assunto: `skills/<nome>/SKILL.md`
 - Perfis de plataforma: `perfis/`
 - Templates reutilizaveis: `templates/`
-- Integracao por cliente (Codex, Claude, OpenCode): `integracoes/`
+- Integracao por cliente (Codex, Claude, OpenCode, T3 Code): `integracoes/`
 - Testes locais: `python -m unittest discover -s testes -v`
 
 ## Limite de escopo

@@ -467,6 +467,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_proof.add_argument("proof_args", nargs=argparse.REMAINDER)
 
+    p_errata = sub.add_parser(
+        "errata",
+        help="Registra, verifica ou executa contraprovas de Errata (registrar|verificar|executar).",
+        add_help=False,
+    )
+    p_errata.add_argument("errata_args", nargs=argparse.REMAINDER)
+
     p_mem = sub.add_parser(
         "memoria",
         help=(
@@ -482,9 +489,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     raw = list(sys.argv[1:] if argv is None else argv)
-    if raw and raw[0] in {"proof", "memoria", "check"}:
+    if raw and raw[0] in {"proof", "errata", "memoria", "check"}:
         if raw[0] == "proof":
             return _lazy_call("ferramentas.qualidade.proof_run", "cli_proof", raw[1:])
+        if raw[0] == "errata":
+            return _lazy_call("ferramentas.qualidade.errata", "cli_errata", raw[1:])
         if raw[0] == "memoria":
             return _lazy_call("ferramentas.memoria.cli", "cli_memoria", raw[1:])
         return _lazy_call("ferramentas.seguranca.cli", "run_check", raw[1:])

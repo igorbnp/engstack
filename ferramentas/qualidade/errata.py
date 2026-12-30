@@ -8,14 +8,17 @@ Vincula:
 """
 from __future__ import annotations
 
+import argparse
 import datetime as dt
 import hashlib
 import json
+import math
 import os
 import pathlib
 import re
 import stat
 import subprocess
+import sys
 import tempfile
 from typing import Any
 
@@ -23,6 +26,7 @@ from ferramentas.seguranca import safety
 
 _HEX_SHA_RX = re.compile(r"^[0-9a-fA-F]{7,40}$")
 _REGISTRY_LOCK_TIMEOUT_S = 10.0
+_MAX_TIMEOUT_S = 86400.0
 
 
 class ErrataError(ValueError):
@@ -306,6 +310,12 @@ def executar_contraprova(
     timeout_s: float = 60.0,
 ) -> dict[str, Any]:
     """Executa o comando de contraprova sem `shell=True` e retorna `pass`/`fail`/`timeout`."""
+    if (
+        isinstance(timeout_s, bool)
+        or not isinstance(timeout_s, (int, float))
+        or not (0 < timeout_s <= _MAX_TIMEOUT_S)
+    ):
+        raise ErrataError(f"timeout_s deve ser número finito entre (0, {int(_MAX_TIMEOUT_S)}]")
     cp = entry.get("contraprova") if isinstance(entry, dict) else None
     if not isinstance(cp, dict):
         raise ErrataError("entrada sem contraprova")
@@ -328,3 +338,121 @@ def executar_contraprova(
         "resultado": "pass" if proc.returncode == 0 else "fail",
         "returncode": proc.returncode,
     }
+
+
+def _emitir_errata(payload: dict[str, Any], em_json: bool) -> None:
+    if em_json:
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return
+    if "veredito" in payload:
+        print(f"errata verificar: {payload['veredito']} (total={payload.get('total', 0)})")
+        for achado in payload.get("achados", []):
+            print(f"  - {achado}")
+    elif "resultado" in payload:
+        print(f"errata executar [{payload.get('id', '?')}]: {payload['resultado']} (rc={payload.get('returncode')})")
+    else:
+        print(f"errata registrar: {payload.get('id', '?')} ({payload.get('status', '?')})")
+
+
+def _timeout_positivo(raw: str) -> float:
+    try:
+        valor = float(raw)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"timeout deve ser número finito entre (0, {int(_MAX_TIMEOUT_S)}]") from exc
+    if not math.isfinite(valor) or valor <= 0 or valor > _MAX_TIMEOUT_S:
+        raise argparse.ArgumentTypeError(f"timeout deve ser número finito entre (0, {int(_MAX_TIMEOUT_S)}]")
+    return valor
+
+
+def cli_errata(argv: list[str] | None = None) -> int:
+    """CLI para registrar, verificar e executar contraprovas de Errata."""
+    ap = argparse.ArgumentParser(prog="engstack errata")
+    sub = ap.add_subparsers(dest="acao", required=True)
+
+    p_reg = sub.add_parser("registrar", help="Adiciona uma entrada executavel ao registro JSON.")
+    p_reg.add_argument("--registro", required=True, help="Caminho do registro JSON de erratas.")
+    p_reg.add_argument("--id", required=True, help="Identificador unico da errata (ex.: ERR-001).")
+    p_reg.add_argument("--titulo", required=True, help="Resumo curto da falha.")
+    p_reg.add_argument("--commit-defeituoso", required=True, help="SHA hexadecimal do commit defeituoso.")
+    p_reg.add_argument("--teste", required=True, help="Caminho do arquivo de teste de contraprova.")
+    p_reg.add_argument("--commit-correcao", default=None, help="SHA hexadecimal do commit corrigido.")
+    p_reg.add_argument("--status", choices=("aberta", "corrigida"), default="aberta")
+    p_reg.add_argument("--base-dir", default=None, help="Diretorio base para resolver teste_path.")
+    p_reg.add_argument("--json", action="store_true", dest="em_json")
+    p_reg.add_argument(
+        "cmd_argv",
+        nargs=argparse.REMAINDER,
+        help="Comando argv da contraprova (use -- antes de flags do comando).",
+    )
+
+    p_ver = sub.add_parser("verificar", help="Verifica integridade e hashes do registro de Errata.")
+    p_ver.add_argument("--registro", required=True, help="Caminho do registro JSON de erratas.")
+    p_ver.add_argument("--base-dir", default=None, help="Diretorio base para resolver teste_path.")
+    p_ver.add_argument("--json", action="store_true", dest="em_json")
+
+    p_exe = sub.add_parser("executar", help="Valida integridade da entrada e executa sua contraprova.")
+    p_exe.add_argument("--registro", required=True, help="Caminho do registro JSON de erratas.")
+    p_exe.add_argument("--id", required=True, help="ID da errata a executar.")
+    p_exe.add_argument("--base-dir", default=None, help="Diretorio base para validar teste_path.")
+    p_exe.add_argument("--cwd", default=None, help="Diretorio de execucao do comando (padrao: --base-dir ou pasta do registro).")
+    p_exe.add_argument("--timeout", type=_timeout_positivo, default=60.0, help="Timeout finito positivo em segundos.")
+    p_exe.add_argument("--json", action="store_true", dest="em_json")
+
+    try:
+        args = ap.parse_args(argv)
+    except SystemExit as exc:
+        return 2 if exc.code else 0
+
+    if args.acao == "registrar":
+        cmd = list(args.cmd_argv)
+        if cmd and cmd[0] == "--":
+            cmd = cmd[1:]
+        try:
+            entry = registrar_errata(
+                args.registro,
+                id=args.id,
+                titulo=args.titulo,
+                commit_defeituoso=args.commit_defeituoso,
+                teste_path=args.teste,
+                argv=cmd,
+                commit_correcao=args.commit_correcao,
+                status=args.status,
+                base_dir=args.base_dir,
+            )
+        except (ErrataError, safety.SafetyError) as exc:
+            print(f"erro: {exc}", file=sys.stderr)
+            return 2
+        _emitir_errata(entry, args.em_json)
+        return 0
+
+    if args.acao == "verificar":
+        res = verificar_integridade_errata(args.registro, base_dir=args.base_dir)
+        _emitir_errata(res, args.em_json)
+        return 0 if res["veredito"] == "INTEGRO" else 1
+
+    # acao == "executar": fail-closed antes de disparar o subprocesso.
+    rp = pathlib.Path(args.registro)
+    ver = verificar_integridade_errata(rp, base_dir=args.base_dir)
+    if ver["veredito"] != "INTEGRO":
+        print("erro: registro ou contraprova falhou na verificacao de integridade", file=sys.stderr)
+        if args.em_json:
+            print(json.dumps(ver, ensure_ascii=False, indent=2))
+        return 2
+    try:
+        reg = _carregar_registro(rp)
+    except ErrataError as exc:
+        print(f"erro: {exc}", file=sys.stderr)
+        return 2
+    alvo = next((e for e in reg["entradas"] if isinstance(e, dict) and e.get("id") == args.id), None)
+    if alvo is None:
+        print(f"erro: errata '{args.id}' nao encontrada", file=sys.stderr)
+        return 2
+    cwd = args.cwd if args.cwd is not None else (args.base_dir if args.base_dir is not None else str(rp.parent))
+    try:
+        res_exec = executar_contraprova(alvo, cwd=cwd, timeout_s=args.timeout)
+    except ErrataError as exc:
+        print(f"erro: {exc}", file=sys.stderr)
+        return 2
+    payload = {"id": args.id, **res_exec}
+    _emitir_errata(payload, args.em_json)
+    return 0 if res_exec["resultado"] == "pass" else 1
