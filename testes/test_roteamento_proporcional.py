@@ -82,7 +82,8 @@ class RoteamentoProporcional(unittest.TestCase):
         comando = (linha.removeprefix("memoria ativa: sim (se o historico puder mudar a decisao: ")
                    .removesuffix(")").replace("<a tarefa em uma frase>", "teste"))
         self.assertFalse(comando.startswith("python "), comando)
-        with tempfile.TemporaryDirectory() as pasta:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as pasta:
+            subprocess.run(["git", "init", "-q", pasta], check=True)
             proc = subprocess.run(comando, shell=True, cwd=pasta, capture_output=True, text=True,
                                   encoding="utf-8", timeout=60)
         self.assertEqual(proc.returncode, 0, proc.stderr)
