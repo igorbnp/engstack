@@ -35,6 +35,8 @@ description: 3 camadas sem garras no HOME, precedencia de guardrails (Camada 1 >
 5. **Revise permissoes e subprocessos**: evite shell interpolation, paths nao validados (inclusive symlinks) e escrita fora da raiz permitida.
 6. **Revalide com `--staged`**: rode `python engstack.py check --staged` antes de commitar.
 
+Para ativar ou entregar artefato com efeito externo ou dados duraveis, siga o [contrato de entrega](../../perfis/entrega.md) (sem ativar com evidencia ausente ou recibo de outra revisao).
+
 ## Prova de pronto
 
 - `engstack.py check` sem achados criticos e sem valores sensiveis impressos em logs.

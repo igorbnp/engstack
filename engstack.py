@@ -271,6 +271,12 @@ def run_doctor(as_json: bool = False) -> int:
     return 1 if obrigatorios_falharam else 0
 
 
+def _caminho_de_comando(caminho: str | Path) -> str:
+    """Caminho absoluto para colar em shell: barras normais e aspas so com espaco."""
+    texto = Path(caminho).as_posix()
+    return f'"{texto}"' if " " in texto else texto
+
+
 def build_route(
     intencao: str,
     risco: str | None = None,
@@ -363,10 +369,12 @@ def build_route(
     }
     if assuntos:
         payload["guias"] = [_GUIA_POR_ASSUNTO[a] for a in dict.fromkeys(assuntos)]
-    if modo == "casa" and (intencao == "entregar" or (intencao == "construir" and risco == "alto")):
+    if intencao == "entregar" or (modo == "casa" and risco == "alto"):
         payload["contrato_entrega"] = "perfis/entrega.md"
     if modo == "casa":
-        payload["comando_memoria"] = 'python engstack.py memoria contexto "<a tarefa em uma frase>"'
+        interpretador = _caminho_de_comando(sys.executable)
+        motor = _caminho_de_comando(ROOT / "engstack.py")
+        payload["comando_memoria"] = f'{interpretador} {motor} memoria contexto "<a tarefa em uma frase>"'
     # Mantenha a saida comum concisa e compativel (novos campos so quando
     # explicam efeitos informados ou mudanca da rota pedida).
     if impactos or escalonamentos:
