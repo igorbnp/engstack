@@ -129,7 +129,7 @@ class AuditoriaTest(unittest.TestCase):
 
     def test_numero_fica_preso_ao_achado_que_a_forte_leu(self):
         plano, decisoes = self._dois_graves()
-        decisoes.write_text("A01 | confirma | vi\nA02 | recusa | nao acontece\n", encoding="utf-8")
+        decisoes.write_text("CONCLUSAO | resumo\nA01 | confirma | vi\nA02 | recusa | nao acontece\n", encoding="utf-8")
         self.assertEqual([], a.fechar(self.saida)[1])
         self.responder(plano, "GRAVE | app/loja.py:2 | some estoque | rodou | travar\nGRAVE | app/caixa.py:9 | perde venda | rodou | guardar\nMEDIO | README.md:1 | cita velho | leu | trocar\n")
         texto, buracos = a.fechar(self.saida)
@@ -141,11 +141,11 @@ class AuditoriaTest(unittest.TestCase):
 
     def test_repetir_exige_decisao_propria_no_destino(self):
         _, decisoes = self._dois_graves()
-        decisoes.write_text("A01 | repete | A03\nA02 | confirma | vi\n", encoding="utf-8")
+        decisoes.write_text("CONCLUSAO | resumo\nA01 | repete | A03\nA02 | confirma | vi\n", encoding="utf-8")
         texto, buracos = a.fechar(self.saida)
         self.assertIn("A01: repete precisa apontar", buracos[0])
         self.assertIn("perde venda", texto)
-        decisoes.write_text("A01 | repete | A03\nA02 | confirma | vi\nA03 | recusa | ja mudou\n", encoding="utf-8")
+        decisoes.write_text("CONCLUSAO | resumo\nA01 | repete | A03\nA02 | confirma | vi\nA03 | recusa | ja mudou\n", encoding="utf-8")
         self.assertIn("app/caixa.py:9", a.fechar(self.saida)[0])
 
     def test_linha_torta_e_falta_de_decisao_deixam_parcial(self):
@@ -155,7 +155,7 @@ class AuditoriaTest(unittest.TestCase):
         self.responder(plano, "MÉDIO | README.md:1 | cita velho | leu | trocar\n")
         a.dossie(self.saida)
         self.assertEqual(["sem decisoes da IA forte"], a.fechar(self.saida)[1])
-        (self.saida / "decisoes.md").write_text("A01 | confirma | vi\nNOVO | MÉDIO | a.py:1 | outro defeito | leu | arrumar\nNOVO | GRAVE | faltou campo\n", encoding="utf-8")
+        (self.saida / "decisoes.md").write_text("CONCLUSAO | resumo\nA01 | confirma | vi\nNOVO | MÉDIO | a.py:1 | outro defeito | leu | arrumar\nNOVO | GRAVE | faltou campo\n", encoding="utf-8")
         texto, buracos = a.fechar(self.saida)
         self.assertIn("outro defeito", texto)
         self.assertEqual(1, len(buracos))
@@ -171,12 +171,59 @@ class AuditoriaTest(unittest.TestCase):
         self.assertIn("APAGADOS", (self.saida / "pedidos/geral-caminho.md").read_text(encoding="utf-8"))
         self.responder(plano, "LEVE | README.md:1 | x | leu | y\n")
         a.dossie(self.saida)
-        (self.saida / "decisoes.md").write_text("A01 | confirma | vi\n", encoding="utf-8")
+        (self.saida / "decisoes.md").write_text("CONCLUSAO | resumo\nA01 | confirma | vi\n", encoding="utf-8")
         texto, buracos = a.fechar(self.saida)
         self.assertEqual([], buracos)
         self.assertIn("terminou com codigo 1", texto)
         (self.alvo / "app/novo.py").write_text("x", encoding="utf-8")
         self.assertIn("arquivo criado depois do preparo (app/novo.py)", a.fechar(self.saida)[1])
+
+    def test_qualquer_mudanca_na_resposta_vence_a_decisao(self):
+        plano, decisoes = self._dois_graves()
+        decisoes.write_text("CONCLUSAO | resumo\nA01 | confirma | vi\nA02 | confirma | vi\n", encoding="utf-8")
+        self.assertEqual([], a.fechar(self.saida)[1])
+        p = self.saida / "respostas/parte-01.md"
+        original = p.read_text(encoding="utf-8")
+        for velho, novo in (("rodou", "rodou diferente"), ("guardar", "apagar"), ("trocar", "deixar")):
+            with self.subTest(novo=novo):
+                p.write_text(original.replace(velho, novo), encoding="utf-8")
+                self.assertIn("respostas mudaram", " ".join(a.fechar(self.saida)[1]))
+
+    def test_veredito_duplo_vale_o_que_pede_acao(self):
+        self.responder(a.preparar(self.alvo, self.saida), "PECA | x | manter, melhorar | bom, mas falta teste\n")
+        _, respostas, buracos = a.ler(self.saida)
+        self.assertEqual(([], "melhorar"), (buracos, respostas["parte-01"]["pecas"][0]["veredito"]))
+
+    def test_campo_em_branco_e_conversa_solta_nao_fecham(self):
+        plano = a.preparar(self.alvo, self.saida)
+        for linha in ("GRAVE | a.py:1 | defeito |   | conserto", "GRAVE | a.py:1 |  | leu | conserto", "GRAVE | a.py:1 | defeito | leu |  ", "PECA |  | manter | bom", "DUVIDA |  "):
+            with self.subTest(linha=linha):
+                self.responder(plano, f"PECA | x | manter | bom\n{linha}\nLEVE | b.py:1 | outro | leu | y\n")
+                self.assertIn("linha ilegivel", " ".join(a.ler(self.saida)[2]))
+        self.responder(plano, "MEDIO | README.md:1 | cita velho | leu | trocar\n")
+        a.dossie(self.saida)
+        for texto in ("Nao conclui o julgamento.\n", "CONCLUSAO | nada a dizer\n", "A01 | confirma |  \nCONCLUSAO | x\n", "A01 | confirma | vi\n", "CONCLUSAO | x\nA01 | confirma | vi\nfalta julgar o resto\n"):
+            with self.subTest(texto=texto):
+                (self.saida / "decisoes.md").write_text(texto, encoding="utf-8")
+                saida, buracos = a.fechar(self.saida)
+                self.assertTrue(buracos)
+                self.assertIn("parcial", saida.splitlines()[0])
+
+    def test_mudanca_posterior_fora_da_parte_escolhida_aparece(self):
+        for i in range(30):
+            (self.alvo / f"docs/d{i}.md").write_text("x", encoding="utf-8")
+        self.git("init", "-q")
+        self.git("add", "app", "docs", "README.md", "testes")
+        self.git("commit", "-qm", "base")
+        (self.alvo / "app/loja.py").write_text("mudou\n", encoding="utf-8")
+        plano = a.preparar(self.alvo, self.saida, base="HEAD")
+        self.responder(plano)
+        self.assertEqual([], a.ler(self.saida)[2])
+        self.assertNotIn("docs/d29.md", {m for x in plano["partes"].values() for m in x})
+        (self.alvo / "docs/d29.md").write_text("outro", encoding="utf-8")
+        self.assertEqual(["arquivo mudado depois do preparo (docs/d29.md)"], a.ler(self.saida)[2])
+        (self.alvo / "docs/d29.md").unlink()
+        self.assertEqual(["arquivo apagado depois do preparo (docs/d29.md)"], a.ler(self.saida)[2])
 
     def test_saida_dentro_do_projeto_e_recusada_e_cli_responde(self):
         with self.assertRaises(ValueError):
