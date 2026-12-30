@@ -28,7 +28,7 @@ Leia apenas o perfil da plataforma alvo antes de editar:
 4. **Offline-first (sem CDN obrigatorio)**: fontes, icones, scripts e assets criticos devem funcionar localmente ou com fallback seguro offline.
 5. **Sem instalacao global oculta**: nao escreva no `HOME`, registro do sistema ou pastas globais sem solicitacao explicita.
 6. **Erros claros e contratos enxutos**: falhe com mensagem acionavel; nunca engula excecao silenciosamente para simular sucesso.
-7. **Verifique imediatamente**: rode os testes e o `check` pertinentes antes de devolver a fatia.
+7. **Verifique imediatamente**: rode os testes e o `check` pertinentes antes de devolver a fatia. Em qualquer entrega com tela, interface, cena 2D/3D ou jogo, abra e teste o artefato renderizado na pratica ([prova-pratica-visual.md](../../docs/provas/prova-pratica-visual.md)).
 8. **Git e versionamento de ponta a ponta**: todo manejo de Git (branch, commit limpo, PR, tag anotada SemVer por marco funcional e limpeza pos-merge) e obrigacao do agente, nunca tarefa manual deixada para o dono — sem force-push e respeitando a revisao independente.
 
 Opcional, quando a decisão envolver CI, repetição de jobs, empacotamento ou publicação: consulte o [repertório de automação e entrega](../../docs/repertorio/automacao-entrega/README.md) para comparar o mínimo local com alternativas; ele não exige instalar nada.
