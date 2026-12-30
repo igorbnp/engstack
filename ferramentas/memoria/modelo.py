@@ -55,6 +55,15 @@ _REGRAS_SEGREDO: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("jwt", re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b")),
     ("credencial_em_url", re.compile(r"[a-zA-Z][a-zA-Z0-9+.-]*://[^\s:/@]+:[^\s/@]+@[^\s/]+")),
     (
+        # Senha dita em prosa: "senha do banco: Casa2024!", "a senha e BananaVerde2024".
+        # Exige letra e digito juntos, para nao recusar "senha: minimo de 12 caracteres".
+        "senha_em_prosa",
+        re.compile(
+            r"(?i)\b(?:senha|password|passwd|pwd)\b[^\n:=]{0,30}?(?:[:=]|\b(?:e|é|eh|is)\b)\s*['\"`]?"
+            r"(?=[^\s'\"`]*[a-z])(?=[^\s'\"`]*\d)[^\s'\"`]{6,}"
+        ),
+    ),
+    (
         "atribuicao_segredo",
         re.compile(
             r"(?i)\b(?:password|passwd|senha|api[_-]?key|secret|client[_-]?secret|access[_-]?token|auth[_-]?token)\b"
@@ -118,6 +127,9 @@ def parse_iso_utc(valor: str) -> datetime:
     except ValueError as exc:
         raise ErroValidacao(f"data ISO UTC invalida: '{valor}'") from exc
     if dt.tzinfo is None:
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", texto):
+            # Data simples vale ate o fim do dia em UTC, para nao vencer na vespera.
+            return dt.replace(hour=23, minute=59, second=59, tzinfo=timezone.utc)
         raise ErroValidacao("data ISO deve incluir fuso horario explicito (ex.: Z ou +00:00)")
     return dt.astimezone(timezone.utc)
 
@@ -151,6 +163,20 @@ def verificar_sem_segredo(texto: str, campo: str = "conteudo") -> None:
     for nome_regra, padrao in _REGRAS_SEGREDO:
         if padrao.search(texto):
             raise ErroSegredo(f"possivel segredo detectado em '{campo}' (regra: {nome_regra}); valor omitido")
+
+
+def dado_pessoal_em(ficha: "Ficha") -> str | None:
+    """Nome do dado pessoal que iria para o Git no escopo projeto, sem o valor."""
+    from ferramentas.seguranca.pii import email_pessoal, tem_cpf
+
+    if ficha.escopo != "projeto":
+        return None
+    for linha in "\n".join((ficha.origem, ficha.titulo, " ".join(ficha.tags), ficha.corpo)).splitlines():
+        if tem_cpf(linha):
+            return "CPF"
+        if email_pessoal(linha):
+            return "e-mail pessoal"
+    return None
 
 
 def _parse_escalar_yaml(bruto: str) -> Any:

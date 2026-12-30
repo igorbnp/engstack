@@ -55,14 +55,22 @@ python engstack.py route --intencao pesquisar --risco alto --modo livre
 7. `biblioteca` — APIs publicas, compatibilidade, versionamento e testes isolados.
 8. `servico` — APIs/servicos locais ou remotos, saude funcional real, migracoes e rollback.
 
-## Os 4 espacos de memoria
+## Memoria: dois lugares, seis tipos
 
-A memoria informa e **nunca autoriza**. Fica separada fisicamente em 4 espacos:
+A memoria informa e **nunca autoriza**: uma nota nao vale como permissao para apagar, publicar ou gastar. Sao dois escopos, em pastas e indices separados:
 
-1. **Identidade / Preferencias** — estilo de comunicacao e convencoes estaveis do usuario ou time.
-2. **Conhecimento de Projeto** — arquitetura, decisoes (ADRs) e invariantes do repositorio.
-3. **Episodios / Tarefas** — contexto temporario, fichas de tarefa e historico recente de execucao.
-4. **Privado / Quarentena** — registros sensiveis ou retirados com tombstone; nunca entram em exportacoes publicas nem no contexto automatico.
+- **projeto** — fichas Markdown em `fichas/`, na raiz do repositorio, versionadas no Git. Recusa segredo, CPF e e-mail pessoal.
+- **privado** — fora do Git, na pasta de `--privado` ou `ENGSTACK_MEMORIA_PRIVADA`. Permite `esquecer` de verdade, com tombstone e quarentena.
+
+Cada ficha tem um tipo: `decisao`, `restricao`, `preferencia`, `armadilha`, `procedimento` ou `handoff`.
+
+```sh
+python engstack.py memoria lembrar "Deploy so de segunda a quinta" --origem "pedido do dono"
+python engstack.py memoria contexto "posso publicar hoje?"
+python engstack.py memoria listar
+```
+
+A busca aceita pergunta em frase, plural e flexao. `correspondencia` diz se o acerto foi `completa`, `flexao`, `parcial` ou `nenhuma`; em `parcial`, leia antes de confiar. Sinonimo sem raiz comum nao e achado: tente outra palavra ou `listar`. Ficha trocada por fora (`git pull`, editor) entra na busca seguinte sem comando extra.
 
 Orcamento padrao de contexto: cerca de 5 fichas (~1000 tokens) por tarefa.
 

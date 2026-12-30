@@ -7,6 +7,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 from dataclasses import asdict
 from pathlib import Path
@@ -26,7 +27,27 @@ from .modelo import (
     Ficha,
     parse_iso_utc,
 )
+from .indice import tokenizar
 from .motor import MotorMemoria
+
+
+def _raiz_projeto(inicio: Path) -> Path:
+    """Sobe ate o repositorio Git; rodar de uma subpasta nao cria outra memoria."""
+    inicio = inicio.resolve()
+    for pasta in (inicio, *inicio.parents):
+        if (pasta / ".git").exists():
+            return pasta
+    return inicio
+
+
+def _id_automatico(texto: str, existe: Any) -> str:
+    base = re.sub(r"[^a-z0-9]+", "-", "-".join(tokenizar(texto)[:6]))[:60].strip("-") or "nota"
+    if base.split("-", 1)[0].upper() in {"CON", "PRN", "AUX", "NUL"}:
+        base = f"nota-{base}"
+    candidato, n = base, 2
+    while existe(candidato):
+        candidato, n = f"{base}-{n}", n + 1
+    return candidato
 
 
 def _ficha_para_dict(ficha: Ficha) -> dict[str, Any]:
@@ -51,7 +72,8 @@ def _imprimir(dados: Any, como_json: bool) -> None:
 
 def _construir_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="engstack memoria", description="Motor definitivo de memoria local")
-    p.add_argument("--raiz", type=Path, default=Path.cwd(), help="Diretorio raiz do escopo projeto")
+    p.add_argument("--raiz", type=Path, default=None,
+                   help="Diretorio raiz do escopo projeto (padrao: raiz do repositorio Git atual)")
     p.add_argument(
         "--privado",
         type=Path,
@@ -61,8 +83,22 @@ def _construir_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true", help="Saida em JSON")
     sub = p.add_subparsers(dest="cmd", required=True)
 
+    sp = sub.add_parser("lembrar", help="Guarda uma nota ativa so com o texto")
+    sp.add_argument("texto")
+    sp.add_argument("--id", default=None, help="Padrao: feito das primeiras palavras")
+    sp.add_argument("--tipo", choices=TIPOS, default="decisao")
+    sp.add_argument("--origem", default="sessao", help="De onde veio: pedido do dono, commit, link")
+    sp.add_argument("--escopo", choices=ESCOPOS, default="projeto")
+    sp.add_argument("--revisar-em", default=None, help="AAAA-MM-DD ou data ISO com fuso")
+    sp.add_argument("--tag", action="append", default=[])
+
+    sp = sub.add_parser("listar", help="Uma linha por ficha")
+    sp.add_argument("--escopo", choices=ESCOPOS, default="projeto")
+    sp.add_argument("--incluir-inativas", action="store_true")
+
+    ajuda_nova = {"propor": "Registra candidata, fora da busca ate aprovar", "guardar": "Grava ficha ativa com todos os campos"}
     for nome in ("propor", "guardar"):
-        sp = sub.add_parser(nome)
+        sp = sub.add_parser(nome, help=ajuda_nova[nome])
         sp.add_argument("--id", required=True)
         sp.add_argument("--escopo", choices=ESCOPOS, default="projeto")
         sp.add_argument("--tipo", choices=TIPOS, required=True)
@@ -74,13 +110,13 @@ def _construir_parser() -> argparse.ArgumentParser:
         sp.add_argument("--tag", action="append", default=[])
         sp.add_argument("--agora", default=None)
 
-    sp = sub.add_parser("aprovar")
+    sp = sub.add_parser("aprovar", help="Torna a candidata ativa e aposenta a que ela substitui")
     sp.add_argument("--id", required=True)
     sp.add_argument("--escopo", choices=ESCOPOS, default="projeto")
     sp.add_argument("--revisao-esperada", type=int, default=None)
     sp.add_argument("--agora", default=None)
 
-    sp = sub.add_parser("buscar")
+    sp = sub.add_parser("buscar", help="Procura e mostra as fichas inteiras")
     sp.add_argument("consulta")
     sp.add_argument("--escopo", choices=ESCOPOS, default="projeto")
     sp.add_argument("--tipo", action="append", choices=TIPOS, default=None)
@@ -88,7 +124,7 @@ def _construir_parser() -> argparse.ArgumentParser:
     sp.add_argument("--incluir-inativas", action="store_true")
     sp.add_argument("--agora", default=None)
 
-    sp = sub.add_parser("contexto")
+    sp = sub.add_parser("contexto", help="Pacote curto para a IA, com teto de fichas e tokens")
     sp.add_argument("consulta")
     sp.add_argument("--escopo", choices=ESCOPOS, default="projeto")
     sp.add_argument("--max-fichas", type=int, default=5)
@@ -96,7 +132,7 @@ def _construir_parser() -> argparse.ArgumentParser:
     sp.add_argument("--tipo", action="append", choices=TIPOS, default=None)
     sp.add_argument("--agora", default=None)
 
-    sp = sub.add_parser("substituir")
+    sp = sub.add_parser("substituir", help="Troca uma ficha ativa por outra, com trilha")
     sp.add_argument("--antigo", required=True)
     sp.add_argument("--novo", required=True)
     sp.add_argument("--escopo", choices=ESCOPOS, default="projeto")
@@ -109,12 +145,12 @@ def _construir_parser() -> argparse.ArgumentParser:
     sp.add_argument("--tag", action="append", default=[])
     sp.add_argument("--agora", default=None)
 
-    sp = sub.add_parser("expirar")
+    sp = sub.add_parser("expirar", help="Marca as vencidas")
     sp.add_argument("--escopo", choices=ESCOPOS, default="projeto")
     sp.add_argument("--simular", action="store_true")
     sp.add_argument("--agora", default=None)
 
-    sp = sub.add_parser("retirar")
+    sp = sub.add_parser("retirar", help="Tira do uso; no Git o historico fica")
     sp.add_argument("--id", required=True)
     sp.add_argument("--escopo", choices=ESCOPOS, default="projeto")
     sp.add_argument("--estado", choices=("arquivada", "substituida"), default="arquivada")
@@ -122,7 +158,7 @@ def _construir_parser() -> argparse.ArgumentParser:
     sp.add_argument("--revisao-esperada", type=int, default=None)
     sp.add_argument("--agora", default=None)
 
-    sp = sub.add_parser("esquecer")
+    sp = sub.add_parser("esquecer", help="Apaga ficha privada sem deixar voltar")
     sp.add_argument("--id", required=True)
     sp.add_argument("--escopo", choices=ESCOPOS, default="privado")
     sp.add_argument("--agora", default=None)
@@ -133,10 +169,10 @@ def _construir_parser() -> argparse.ArgumentParser:
     sp.add_argument("--permitir-vazio", action="store_true")
     sp.add_argument("--agora", default=None)
 
-    sp = sub.add_parser("reindexar")
+    sp = sub.add_parser("reindexar", help="Refaz o indice e diz o que foi ignorado")
     sp.add_argument("--escopo", choices=ESCOPOS, default="projeto")
 
-    sp = sub.add_parser("verificar")
+    sp = sub.add_parser("verificar", help="Audita sem gravar")
     sp.add_argument("--escopo", choices=ESCOPOS, default="projeto")
     sp.add_argument("--agora", default=None)
 
@@ -168,14 +204,47 @@ def cli_memoria(argv: list[str] | None = None) -> int:
         if hasattr(fluxo, "reconfigure"):
             fluxo.reconfigure(encoding="utf-8")
     parser = _construir_parser()
+    bruto = list(sys.argv[1:] if argv is None else argv)
+    # --json vale em qualquer posicao, como nos outros comandos da casa.
+    como_json = "--json" in bruto
+    bruto = [a for a in bruto if a != "--json"]
     try:
-        args = parser.parse_args(argv)
+        args = parser.parse_args(bruto)
+        args.json = como_json
     except SystemExit as exc:
         return int(exc.code) if isinstance(exc.code, int) else 2
 
     try:
-        motor = MotorMemoria(args.raiz, args.privado)
+        motor = MotorMemoria(args.raiz or _raiz_projeto(Path.cwd()), args.privado)
         agora_dt = parse_iso_utc(args.agora) if getattr(args, "agora", None) else None
+        if args.cmd == "lembrar":
+            def existe(ficha_id: str) -> bool:
+                try:
+                    motor.obter(ficha_id, args.escopo)
+                except ErroNaoEncontrada:
+                    return False
+                return True
+
+            f = motor.guardar(
+                args.id or _id_automatico(args.texto, existe),
+                args.escopo,
+                args.tipo,
+                args.origem,
+                args.texto,
+                revisar_em=args.revisar_em,
+                tags=args.tag,
+            )
+            _imprimir(_ficha_para_dict(f) if args.json else f"guardada: {f.id} ({f.tipo}, {f.escopo})", args.json)
+            return 0
+        if args.cmd == "listar":
+            fichas = motor.listar(args.escopo, incluir_inativas=args.incluir_inativas)
+            if args.json:
+                _imprimir(fichas, True)
+            else:
+                print(f"{len(fichas)} ficha(s) em {motor._raiz_escopo(args.escopo)}")
+                for f in fichas:
+                    print(f"  {f['id']}  r{f['revisao']}  [{f['tipo']}, {f['estado']}]  {f['titulo']}")
+            return 0
         if args.cmd == "propor":
             f = motor.propor(
                 args.id,
@@ -269,6 +338,13 @@ def cli_memoria(argv: list[str] | None = None) -> int:
         if args.cmd == "esquecer":
             res = motor.esquecer(args.id, args.escopo, agora=agora_dt)
             _imprimir(res, args.json)
+            if not res["arquivo_removido"] and not res["ja_esquecida"]:
+                print(
+                    f"ATENCAO: nao havia ficha privada '{args.id}'. Nada foi apagado; confira o id com 'listar --escopo privado'. "
+                    "O id informado ficou bloqueado.",
+                    file=sys.stderr,
+                )
+                return 1
             return 0
         if args.cmd == "restaurar-privado":
             res = motor.restaurar_privado(
@@ -282,7 +358,9 @@ def cli_memoria(argv: list[str] | None = None) -> int:
         if args.cmd == "reindexar":
             res = motor.reindexar(args.escopo)
             _imprimir(res, args.json)
-            return 0
+            for item in res["ignoradas"]:
+                print(f"IGNORADA: {item}", file=sys.stderr)
+            return 1 if res["ignoradas"] else 0
         if args.cmd == "verificar":
             res = motor.verificar(args.escopo, agora=agora_dt)
             _imprimir(res, args.json)

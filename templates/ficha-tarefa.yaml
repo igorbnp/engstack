@@ -1,3 +1,5 @@
+# Modelo de planejamento, preenchido a mao. Nao e lido pela CLI.
+# Para retomar tarefa apos queda, sem repetir efeito, use `engstack.py memoria tarefa` (JSON).
 id: TAREFA-001
 titulo: "<descricao curta>"
 status: aberta  # aberta | em_andamento | revisao | concluida | bloqueada
