@@ -40,8 +40,8 @@ python engstack.py route --intencao pesquisar --risco alto --modo livre
 | `python engstack.py check [--repo .] [--staged] [--pii-config PATH]` | Verificacoes rapidas de seguranca, segredos e higiene de repositorio. |
 | `python engstack.py audit-skill <pasta>` | Audita uma skill externa antes de adota-la (alias: `audit`). |
 | `python engstack.py proof <inspect\|run\|verify> ...` | Executa, inspeciona e verifica provas funcionais e contraprovas. |
-| `python engstack.py auditoria <preparar\|conferir\|dossie> ...` | Divide a auditoria em partes para IA barata e junta o dossie para a IA forte. |
-| `python engstack.py errata <registrar\|verificar\|executar> ...` | Registra, valida integridade e executa contraprovas de Errata. |
+| `python engstack.py auditoria <preparar\|conferir\|dossie\|fechar> ...` | Divide a auditoria em partes para IA barata e junta o dossie para a IA forte; com as decisoes dela, monta o relatorio. |
+| `python engstack.py errata <registrar\|verificar\|executar\|corrigir> ...` | Registra, valida integridade e executa contraprovas de Errata. |
 | `python engstack.py memoria <operacao> ...` | Motor local do Engstack. Veja [quando consultar](skills/memoria/SKILL.md) e `python engstack.py memoria --help` para as operacoes disponiveis. |
 | `python engstack.py publicar --repo . --destino PATH --allowlist PATH` | Exporta uma arvore limpa orientada por allowlist, sem force-push. |
 
