@@ -316,7 +316,8 @@ def julgar_critica(
     tabela = eixos_por_tipo or EIXOS_PADRAO
     rodadas = _ler_rodadas(texto)
     if not rodadas:
-        return {"status": "FALHOU", "codigo": 1, "motivos": ["nenhuma secao '## Rodada N'"]}
+        return {"status": "FALHOU", "codigo": 1,
+                "motivos": ["nenhuma secao '## Rodada N' (modelo: templates/critica.md)"]}
     numeros = [r["n"] for r in rodadas]
     ultima = rodadas[-1]
     if min(numeros) < 0:
@@ -388,6 +389,16 @@ def julgar_critica(
     return {"status": "PASSOU", "codigo": 0, "motivos": []}
 
 
+def _ler(arq: Path) -> str | None:
+    try:
+        return arq.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError:
+        print(f"erro: arquivo nao e UTF-8: {arq}", file=sys.stderr)
+    except OSError:
+        print(f"erro: arquivo nao encontrado ou ilegivel: {arq}", file=sys.stderr)
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv:
@@ -396,8 +407,11 @@ def main(argv: list[str] | None = None) -> int:
     cmd = argv[0]
     if cmd == "lint" and len(argv) >= 2:
         arq = Path(argv[1])
+        texto = _ler(arq)
+        if texto is None:
+            return 2
         voz = "--voz-pessoal" in argv[2:]
-        achados = lint_prosa(arq.read_text(encoding="utf-8-sig"), voz_pessoal=voz)
+        achados = lint_prosa(texto, voz_pessoal=voz)
         for linha, grau, sinal, trecho in achados:
             print(f"{arq.name}:{linha}: [{grau}] {sinal}: {trecho}")
         fortes = sum(1 for a in achados if a[1] == "forte")
@@ -405,7 +419,10 @@ def main(argv: list[str] | None = None) -> int:
         return 1 if (fortes or fracos >= MAX_FRACOS) else 0
     if cmd == "nota" and len(argv) == 2:
         arq = Path(argv[1])
-        res = julgar_critica(arq.read_text(encoding="utf-8-sig"))
+        texto = _ler(arq)
+        if texto is None:
+            return 2
+        res = julgar_critica(texto)
         print(res["status"])
         for m in res["motivos"]:
             print(f"  - {m}")

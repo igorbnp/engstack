@@ -102,7 +102,7 @@ engstack/
   LICENSE                # MIT (Engstack Contributors)
   engstack.py            # CLI unificada (stdlib + Git)
   skills/<nome>/SKILL.md # skills enxutas por assunto
-  templates/             # 6 templates prontos (contrato, ADR, tarefa, errata, revisao, prova)
+  templates/             # 7 templates prontos (contrato, ADR, tarefa, errata, revisao, prova, critica)
   integracoes/           # 7 guias de integracao (principios, entrada minima, Codex, Claude, OpenCode, T3 Code, testes)
   perfis/                # Guias dos 8 perfis de plataforma
   ferramentas/           # Implementacoes de seguranca, qualidade e memoria
@@ -116,9 +116,9 @@ Sem dependencia externa. Rode da raiz do Engstack:
 | Comando | Para que serve |
 |---|---|
 | `python -m ferramentas.criacao.prosa lint texto.md` | Aponta cliche, frase longa e fechos repetidos |
-| `python -m ferramentas.criacao.prosa nota critica.md` | Confere a nota dada por um critico que nao e o autor |
+| `python -m ferramentas.criacao.prosa nota critica.md` | Confere a nota dada por um critico que nao e o autor (formato: `templates/critica.md`) |
 | `python -m ferramentas.criacao.tokens --css base.css --saida dist` | Mede contraste e gera CSS, JSON e QML com tema claro e escuro |
-| `python -m ferramentas.criacao.valor captura.png` | Diz se a imagem esta toda clara, escura ou chapada |
+| `python -m ferramentas.criacao.valor captura.png [--notan [--substituir]]` | Diz se a imagem esta toda clara, escura ou chapada; grava `-notan.png` so com `--notan` e nao sobrescreve sem `--substituir` |
 
 `som.py` e `plataforma.py` sao bibliotecas: `from ferramentas.criacao import som`.
 
@@ -136,7 +136,7 @@ Guias modulares sob demanda (carregados apenas quando a superficie ou o risco ex
 
 ## Templates (`templates/`)
 
-`contrato.md`, `adr.md`, `ficha-tarefa.yaml`, `errata.md`, `revisao.md`, `prova.json`.
+`contrato.md`, `adr.md`, `ficha-tarefa.yaml`, `errata.md`, `revisao.md`, `prova.json`, `critica.md` (exemplo de `prosa.py nota`).
 
 ### Executar o exemplo de prova
 

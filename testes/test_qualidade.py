@@ -187,7 +187,7 @@ class TestUiAudit(unittest.TestCase):
                 medida = res["contrastes"][0]
                 self.assertEqual(medida["minimo"], minimo)
                 self.assertEqual(medida["aprovado"], aprovado)
-                self.assertEqual(res["veredito"], "APROVADO" if aprovado else "RECUSADO")
+                self.assertEqual(res["veredito"], "DECLARADO_CONSISTENTE" if aprovado else "RECUSADO")
                 self.assertAlmostEqual(medida["razao"], referencia, places=10)
                 if not aprovado:
                     achado = res["achados"][0]
@@ -201,7 +201,7 @@ class TestUiAudit(unittest.TestCase):
             self._relatorio_contraste({"fg": fg, "bg": bg}),
             contraste_min=minimo,
         )
-        self.assertEqual(res["veredito"], "APROVADO")
+        self.assertEqual(res["veredito"], "DECLARADO_CONSISTENTE")
 
     def test_texto_grande_aceita_somente_booleano_e_ausencia_e_normal(self) -> None:
         base = {"fg": "#808080", "bg": "#ffffff"}  # 3.95:1
@@ -211,7 +211,7 @@ class TestUiAudit(unittest.TestCase):
                 self.assertEqual(res["veredito"], "RECUSADO")
                 self.assertEqual(res["contrastes"][0]["minimo"], 4.5)
         res = ui_audit.auditar_ui(self._relatorio_contraste({**base, "texto_grande": True}))
-        self.assertEqual(res["veredito"], "APROVADO")
+        self.assertEqual(res["veredito"], "DECLARADO_CONSISTENTE")
         self.assertEqual(res["contrastes"][0]["minimo"], 3.0)
         for valor in ("false", "true", "", 0, 1, 3.0, None, [], {}):
             with self.subTest(valor=valor):
@@ -243,7 +243,7 @@ class TestUiAudit(unittest.TestCase):
             ],
             "not_proven": ["animacao em GPU movel nao medida"],
         }
-        self.assertEqual(ui_audit.auditar_ui(bom)["veredito"], "APROVADO")
+        self.assertEqual(ui_audit.auditar_ui(bom)["veredito"], "DECLARADO_CONSISTENTE")
 
         ruim = {
             "viewports": [
@@ -301,6 +301,32 @@ class TestErrata(unittest.TestCase):
             ver_ad = errata.verificar_integridade_errata(reg, base_dir=base)
             self.assertEqual(ver_ad["veredito"], "RECUSADO")
             self.assertIn("teste_adulterado", {a["tipo"] for a in ver_ad["achados"]})
+
+    def test_errata_grava_marcador_python_e_o_entende_ao_repetir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            (base / "repro.py").write_text("import sys; sys.exit(0)\n", encoding="utf-8")
+            reg = base / "errata.json"
+            entry = errata.registrar_errata(
+                reg, id="ERR-002", titulo="Marcador python", commit_defeituoso="deadbeef1234",
+                teste_path="repro.py", argv=[sys.executable, "repro.py"], base_dir=base,
+            )
+            self.assertEqual(entry["contraprova"]["argv"], ["@python", "repro.py"])
+            self.assertEqual(errata.verificar_integridade_errata(reg, base_dir=base)["veredito"], "INTEGRO")
+            self.assertEqual(errata.executar_contraprova(entry, cwd=base)["resultado"], "pass")
+
+    def test_errata_python_literal_vira_marcador_quando_e_o_atual(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            (base / "repro.py").write_text("import sys; sys.exit(0)\n", encoding="utf-8")
+            achar = lambda nome, *a, **k: sys.executable if nome == "python" else None  # noqa: E731
+            with mock.patch("shutil.which", side_effect=achar):
+                entry = errata.registrar_errata(
+                    base / "errata.json", id="ERR-003", titulo="Python literal",
+                    commit_defeituoso="deadbeef1234", teste_path="repro.py",
+                    argv=["python", "repro.py"], base_dir=base,
+                )
+            self.assertEqual(entry["contraprova"]["argv"], ["@python", "repro.py"])
 
     def test_cli_errata_json_preserva_recusa(self):
         with tempfile.TemporaryDirectory() as pasta:

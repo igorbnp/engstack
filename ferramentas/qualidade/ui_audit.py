@@ -275,7 +275,8 @@ def auditar_ui(
     if "direcoes" in relatorio:
         achados.extend(_checar_direcoes(relatorio["direcoes"]))
 
-    veredito = "RECUSADO" if achados else "APROVADO"
+    # Só confere a coerência do relato do autor: nunca é aprovação de UI observada.
+    veredito = "RECUSADO" if achados else "DECLARADO_CONSISTENTE"
     return {
         "escopo": _escopo_ui(),
         "veredito": veredito,

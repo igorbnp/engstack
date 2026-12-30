@@ -1,6 +1,8 @@
 """Testes das ferramentas de criacao e integridade dos perfis multiplataforma."""
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import subprocess
 import os
@@ -188,6 +190,28 @@ class TestValorPng(unittest.TestCase):
         self.assertEqual(info["altura"], 8)
         self.assertGreater(info["quadrantes"][3] - info["quadrantes"][0], 200)
 
+    def test_notan_so_com_flag_e_nao_sobrescreve_sem_substituir(self) -> None:
+        px = bytes([10]) * 32 + bytes([240]) * 32
+        with tempfile.TemporaryDirectory() as tmp:
+            png = Path(tmp) / "foto.png"
+            notan = Path(tmp) / "foto-notan.png"
+            png.write_bytes(_png_sintetico(8, 8, 0, px))
+            with contextlib.redirect_stdout(io.StringIO()):
+                valor.main([str(png)])
+                self.assertFalse(notan.exists())
+                valor.main([str(png), "--sem-notan"])
+                self.assertFalse(notan.exists())
+                valor.main([str(png), "--notan"])
+                self.assertTrue(notan.exists())
+                antigo = notan.read_bytes()
+                erro = io.StringIO()
+                with contextlib.redirect_stderr(erro):
+                    self.assertEqual(valor.main([str(png), "--notan"]), 2)
+                self.assertIn("--substituir", erro.getvalue())
+                self.assertEqual(notan.read_bytes(), antigo)
+                valor.main([str(png), "--notan", "--substituir"])
+                self.assertTrue(notan.exists())
+
     def test_png_chapado_e_rgba_transparente_e_recusas(self) -> None:
         # Tudo preto -> avisa imagem chapada e sem estrutura
         chapado = _png_sintetico(4, 4, 0, bytes([0] * 16))
@@ -257,6 +281,24 @@ class TestProsaENota(unittest.TestCase):
         texto_trav = "A casa caiu — sem aviso — durante a tempestade."
         self.assertTrue(any("travessao" in a[2] for a in prosa.lint_prosa(texto_trav)))
         self.assertFalse(any("travessao" in a[2] for a in prosa.lint_prosa(texto_trav, voz_pessoal=True)))
+
+    def test_cli_arquivo_ausente_ou_nao_utf8_sai_com_codigo_2(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ruim = Path(tmp) / "ruim.md"
+            ruim.write_bytes(b"\xff\xfe texto que nao e UTF-8")
+            for cmd in ("lint", "nota"):
+                for alvo in (Path(tmp) / "naoexiste.md", ruim):
+                    with self.subTest(cmd=cmd, alvo=alvo.name):
+                        erro = io.StringIO()
+                        with contextlib.redirect_stderr(erro):
+                            self.assertEqual(prosa.main([cmd, str(alvo)]), 2)
+                        self.assertIn("erro", erro.getvalue())
+                        self.assertNotIn("Traceback", erro.getvalue())
+
+    def test_modelo_de_critica_passa_em_nota_e_erro_o_cita(self) -> None:
+        modelo = (ROOT / "templates" / "critica.md").read_text(encoding="utf-8")
+        self.assertEqual(prosa.julgar_critica(modelo)["status"], "PASSOU")
+        self.assertIn("templates/critica.md", prosa.julgar_critica("sem secao")["motivos"][0])
 
     def test_julgar_critica_som_e_indepedencia(self) -> None:
         critica_som = (
@@ -334,6 +376,26 @@ class TestPlataforma(unittest.TestCase):
             self.assertIsNone(est["chromium"])
             self.assertIsNone(est["node"])
             self.assertIsNone(est["playwright_python"])
+
+    def test_arquivo_localizado_nunca_e_passou(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.dict(os.environ, {}, clear=True), mock.patch("shutil.which", return_value=None):
+            fake = Path(tmp) / "chromium"
+            fake.write_bytes(b"texto que nao e navegador")
+            est = plataforma.estado(chromium_bin=fake)
+            self.assertEqual(est["descoberta_chromium"], "LOCALIZADO")
+            self.assertEqual(est["status"], "NAO_MEDIDO")
+
+    def test_maior_versao_numerica_vence_a_ordem_textual(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.dict(os.environ, {}, clear=True), mock.patch("shutil.which", return_value=None):
+            base = Path(tmp)
+            for versao in ("999", "1100"):
+                alvo = base / f"chromium-{versao}" / "chrome-linux" / "chrome"
+                alvo.parent.mkdir(parents=True)
+                alvo.write_bytes(b"x")
+            est = plataforma.estado(browsers_path=base)
+            self.assertEqual(Path(est["chromium"]), base / "chromium-1100" / "chrome-linux" / "chrome")
 
 
 class TestPerfisMultiplataforma(unittest.TestCase):

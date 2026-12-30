@@ -16,7 +16,7 @@ class Portabilidade(unittest.TestCase):
             with patch.dict(os.environ, {}, clear=True), patch("shutil.which", return_value=None), \
                     patch("subprocess.Popen", side_effect=AssertionError("nao executar candidato")):
                 rel = estado(chromium_bin=f)
-            self.assertEqual(rel["descoberta_chromium"], "PASSOU")
+            self.assertEqual(rel["descoberta_chromium"], "LOCALIZADO")
             self.assertEqual(rel["status"], "NAO_MEDIDO")
             self.assertEqual(Path(rel["chromium"]), f)
 
@@ -42,7 +42,7 @@ class Portabilidade(unittest.TestCase):
                     patch("subprocess.Popen", side_effect=AssertionError("nao executar candidato")):
                 rel = estado(browsers_path=base)
             self.assertEqual(Path(rel["chromium"]), valido)
-            self.assertEqual(rel["descoberta_chromium"], "PASSOU")
+            self.assertEqual(rel["descoberta_chromium"], "LOCALIZADO")
             self.assertEqual(rel["status"], "NAO_MEDIDO")
 
     def test_diretorio_explicito_e_path_nao_sao_arquivo(self):

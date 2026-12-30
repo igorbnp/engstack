@@ -25,18 +25,18 @@ class DirecoesTest(unittest.TestCase):
         r=relatorio()
         r["direcoes"]=[direcao("A","Fila","Abrir edição","#f30"),
                        direcao("B","Caderno e margem","Marcar na margem","#f30")]
-        self.assertEqual(auditar_ui(r)["veredito"],"APROVADO")
+        self.assertEqual(auditar_ui(r)["veredito"],"DECLARADO_CONSISTENTE")
 
     def test_nao_herda_atestado_do_autor(self):
         r=relatorio()
         r["escopo"]={"execucao_ui":"PASSOU","pixels":"PASSOU","aprovacao_estetica":"PASSOU"}
         saida=auditar_ui(r)
-        self.assertEqual(saida["veredito"],"APROVADO")  # coerência, não a jornada
+        self.assertEqual(saida["veredito"],"DECLARADO_CONSISTENTE")  # coerência, não a jornada
         self.assertEqual(saida["escopo"],{"objeto":"relatorio_declarado","execucao_ui":"NAO_MEDIDO","pixels":"NAO_MEDIDO","aprovacao_estetica":"NAO_MEDIDO"})
         self.assertEqual(auditar_ui("aprovado")["escopo"],saida["escopo"])
 
     def test_campos_opcionais_nao_bloqueiam_ajuste_pequeno_mas_comparacao_vazia_sim(self):
-        self.assertEqual(auditar_ui(relatorio())["veredito"],"APROVADO")
+        self.assertEqual(auditar_ui(relatorio())["veredito"],"DECLARADO_CONSISTENTE")
         for d in (None, [], [{"id":"A"}], [{"id":"A","composicao":{},"acao_principal":"agir"},3],
                   [direcao("A","lista","abrir","#000"),direcao("a","foco","marcar","#fff")]):
             with self.subTest(d=d):
@@ -63,7 +63,7 @@ class DirecoesTest(unittest.TestCase):
         self.assertTrue(any(a["tipo"]=="viewport_duplicado" for a in res["achados"]))
         self.assertEqual(list(res["cobertura"]),["estreito"])
         r=relatorio();r["viewports"].append({**r["viewports"][0],"nome":"largo"})
-        self.assertEqual(auditar_ui(r)["veredito"],"APROVADO")
+        self.assertEqual(auditar_ui(r)["veredito"],"DECLARADO_CONSISTENTE")
 
     def test_lista_de_estados_nao_aceita_objetos_nem_duplicacao(self):
         for val in ("erro",["  "],[{}],["erro","erro"]):
@@ -75,14 +75,14 @@ class DirecoesTest(unittest.TestCase):
         r = relatorio()
         r["direcoes"] = [direcao("A", "Fila", "Abrir", "#f30"),
                           direcao("B", "Sessão", "Focar", "#f30")]
-        self.assertEqual(auditar_ui(r)["veredito"], "APROVADO")
+        self.assertEqual(auditar_ui(r)["veredito"], "DECLARADO_CONSISTENTE")
         # Repetir os conceitos em "alternativas" afirma também que as paletas
         # são diferentes. Direções distintas não anulam o contrato cromático.
         r["alternativas"] = r["direcoes"]
         self.assertEqual([a["tipo"] for a in auditar_ui(r)["achados"]], ["clone_cromatico"])
         r["alternativas"] = [{"id": "Tema A", "paleta": {"cor": "#000"}},
                                {"id": "Tema B", "paleta": {"cor": "#fff"}}]
-        self.assertEqual(auditar_ui(r)["veredito"], "APROVADO")
+        self.assertEqual(auditar_ui(r)["veredito"], "DECLARADO_CONSISTENTE")
         r["direcoes"][1].update(composicao="Fila", acao_principal="Abrir")
         self.assertEqual([a["tipo"] for a in auditar_ui(r)["achados"]], ["direcao_repetida"])
 
@@ -108,4 +108,4 @@ class DirecoesTest(unittest.TestCase):
         r = relatorio()
         r["viewports"][0].update(nome="Δ", controles_declarados=["ação", "Ação", "✓"],
                                  controles_acionados=["ação", "Ação", "✓"])
-        self.assertEqual(auditar_ui(r)["veredito"], "APROVADO")
+        self.assertEqual(auditar_ui(r)["veredito"], "DECLARADO_CONSISTENTE")

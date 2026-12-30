@@ -16,6 +16,7 @@ import math
 import os
 import pathlib
 import re
+import shutil
 import stat
 import subprocess
 import sys
@@ -189,6 +190,29 @@ def _gravar_registro(registro_path: pathlib.Path, registro: dict[str, Any]) -> N
             pass
 
 
+def _marcar_python_atual(argv: list[str]) -> list[str]:
+    """Grava '@python' quando argv[0] e o interpretador atual, como proof_run.py."""
+    if argv[0] == "@python" or not sys.executable:
+        return list(argv)
+    try:
+        alvo = argv[0] if os.path.dirname(argv[0]) else shutil.which(argv[0])
+        if alvo and os.path.samefile(alvo, sys.executable):
+            return ["@python", *argv[1:]]
+    except OSError:
+        pass
+    return list(argv)
+
+
+def _resolver_python(argv: list[str]) -> list[str]:
+    """Troca o marcador '@python' pelo interpretador atual na hora de executar."""
+    if argv[0] != "@python":
+        return list(argv)
+    executavel = pathlib.Path(sys.executable or "")
+    if not executavel.is_absolute() or not executavel.is_file():
+        raise ErrataError("interpretador Python atual indisponível")
+    return [str(executavel), *argv[1:]]
+
+
 def registrar_errata(
     registro_path: str | os.PathLike[str],
     *,
@@ -212,6 +236,7 @@ def registrar_errata(
         raise ErrataError("status deve ser 'aberta' ou 'corrigida'")
     if not isinstance(argv, list) or not argv or not all(isinstance(x, str) and x for x in argv):
         raise ErrataError("argv deve ser lista não vazia de strings (sem shell=True)")
+    argv = _marcar_python_atual(argv)
 
     caminho_informado = pathlib.Path(registro_path)
     base = pathlib.Path(base_dir) if base_dir is not None else caminho_informado.parent
@@ -338,7 +363,7 @@ def executar_contraprova(
         raise ErrataError("argv inválido na contraprova")
     try:
         proc = subprocess.run(
-            argv,
+            _resolver_python(argv),
             cwd=str(cwd) if cwd is not None else None,
             shell=False,
             capture_output=True,

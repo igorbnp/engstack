@@ -6,6 +6,7 @@ Quando ausente, devolve estado `NAO_MEDIDO` — nunca simula `PASSOU`.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -47,6 +48,12 @@ def playwright_python(caminho_explicito: str | Path | None = None) -> str | None
     )
 
 
+def _versao(candidato: Path, base: Path) -> tuple[int, ...]:
+    """Numero de versao da pasta do Playwright (chromium-1100 > chromium-999)."""
+    pasta = candidato.relative_to(base).parts[0]
+    return tuple(int(n) for n in re.findall(r"\d+", pasta))
+
+
 def chromium(
     caminho_explicito: str | Path | None = None,
     *,
@@ -74,7 +81,8 @@ def chromium(
                 "chromium_headless_shell-*/chrome-linux*/headless_shell",
             )
             for padrao in padroes:
-                achados = sorted(c for c in base.glob(padrao) if c.is_file())
+                achados = sorted((c for c in base.glob(padrao) if c.is_file()),
+                                 key=lambda c: (_versao(c, base), str(c)))
                 if achados:
                     return str(achados[-1])
 
@@ -107,7 +115,7 @@ def estado(
     nav = chromium(chromium_bin, browsers_path=browsers_path)
     return {
         "status": "NAO_MEDIDO",
-        "descoberta_chromium": "PASSOU" if nav else "NAO_MEDIDO",
+        "descoberta_chromium": "LOCALIZADO" if nav else "NAO_MEDIDO",
         "motivo": ("Caminho localizado; execucao, render e jornada nao medidos" if nav
                    else "Chromium nao localizado por argumento, ambiente explicito ou PATH"),
         "node": node(node_bin),
