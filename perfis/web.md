@@ -14,7 +14,7 @@ Aplicações web estáticas, SPAs, painéis locais e experiências interativas e
 - Registrar SHA-256 do bundle e manifesto de ativos locais (origem e licença).
 
 ## Prova mínima
-- Servir `dist/` localmente sem rede externa e abrir em perfil limpo (`100%` e `150%`).
+- Servir `dist/` localmente sem rede externa e abrir em perfil limpo (`100%` e `150%`), inspecionando visualmente a página renderizada e suas interações reais ([prova-pratica-visual.md](../docs/provas/prova-pratica-visual.md)).
 - Exercitar ação principal, estados vazio/carregando/erro/recuperação e ausência de erros no console.
 - **Navegação por setas e foco (teclado):** percorrer listas, grades, menus e abas com `ArrowUp`/`ArrowDown`/`ArrowLeft`/`ArrowRight` (roving tabindex), confirmar com `Enter`/`Space`, fechar modais com `Escape` e comprovar retorno do foco ao gatilho original sem armadilha de foco.
 - **Segurança de fronteira web ([prontidao.md](../skills/seguranca/prontidao.md)):** confirmar ausência de segredos/tokens de backend no bundle `dist/`, variáveis públicas ou sourcemaps; validar CSP/security headers/CORS, proteção anti-XSS em entradas renderizadas e validação de uploads (tamanho e tipo no cliente e no servidor).

@@ -40,6 +40,7 @@ python engstack.py route --intencao pesquisar --risco alto --modo livre
 | `python engstack.py check [--repo .] [--staged] [--pii-config PATH]` | Verificacoes rapidas de seguranca, segredos e higiene de repositorio. |
 | `python engstack.py audit-skill <pasta>` | Audita uma skill externa antes de adota-la (alias: `audit`). |
 | `python engstack.py proof <inspect\|run\|verify> ...` | Executa, inspeciona e verifica provas funcionais e contraprovas. |
+| `python engstack.py errata <registrar\|verificar\|executar> ...` | Registra, valida integridade e executa contraprovas de Errata. |
 | `python engstack.py memoria <operacao> ...` | Motor local do Engstack. Veja [quando consultar](skills/memoria/SKILL.md) e `python engstack.py memoria --help` para as operacoes disponiveis. |
 | `python engstack.py publicar --repo . --destino PATH --allowlist PATH` | Exporta uma arvore limpa orientada por allowlist, sem force-push. |
 
@@ -102,7 +103,7 @@ engstack/
   engstack.py            # CLI unificada (stdlib + Git)
   skills/<nome>/SKILL.md # skills enxutas por assunto
   templates/             # 6 templates prontos (contrato, ADR, tarefa, errata, revisao, prova)
-  integracoes/           # 6 guias de integracao (principios, entrada minima, Codex, Claude, OpenCode, testes)
+  integracoes/           # 7 guias de integracao (principios, entrada minima, Codex, Claude, OpenCode, T3 Code, testes)
   perfis/                # Guias dos 8 perfis de plataforma
   ferramentas/           # Implementacoes de seguranca, qualidade e memoria
   testes/                # Suite de testes unittest offline
@@ -163,7 +164,7 @@ de prova e a invalidação de recibo após alterar um input em copia descartavel
 
 Leia [integracoes/entrada-minima.md](integracoes/entrada-minima.md) para adicionar apenas um `AGENTS.md` curto e um `engstack.lock` no projeto alvo, sem poluir seu `HOME`.
 
-Guias especificos por cliente: [Codex](integracoes/codex.md), [Claude](integracoes/claude.md), [OpenCode](integracoes/opencode.md) e os [8 testes comportamentais](integracoes/testar.md).
+Guias especificos por cliente: [Codex](integracoes/codex.md), [Claude](integracoes/claude.md), [OpenCode](integracoes/opencode.md), [T3 Code](integracoes/t3-code.md) e os [8 testes comportamentais](integracoes/testar.md).
 
 ## Licenca
 
