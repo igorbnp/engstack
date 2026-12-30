@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import pathlib
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -148,6 +150,139 @@ class TestProofRun(unittest.TestCase):
             self.assertFalse(res["spec_imutavel"])
             self.assertEqual(res["status"], "STALE")
             self.assertEqual(proof_run.verify_receipt(spec, recibo)["status"], "STALE")
+
+
+class TestProofRecibo(unittest.TestCase):
+    def setUp(self):
+        fixture = tempfile.TemporaryDirectory()
+        self.addCleanup(fixture.cleanup)
+        self.base = pathlib.Path(fixture.name)
+        self.spec = self.base / "spec.json"
+        self.recibo = self.base / "recibo.json"
+
+    def _spec(self, codigo):
+        self.spec.write_text(json.dumps({
+            "id": "p", "comando": ["@python", "-c", codigo],
+        }), encoding="utf-8")
+
+    def _cli(self, *args):
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = proof_run.cli_proof(list(args))
+        return rc, buf.getvalue()
+
+    def test_variaveis_de_utf8_passam_no_ambiente_filtrado(self):
+        self._spec("import os,sys; sys.exit(0 if os.environ.get('PYTHONUTF8')=='1' "
+                   "and os.environ.get('PYTHONIOENCODING')=='utf-8' else 1)")
+        with mock.patch.dict(os.environ, {"PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}):
+            token = proof_run.inspect_spec(self.spec)["token"]
+            self.assertEqual(proof_run.run_spec(self.spec, token)["status"], "PASS")
+
+    def test_recibo_ausente_e_nao_medido_rc_2(self):
+        self._spec("pass")
+        rc, saida = self._cli("verify", str(self.spec), "--receipt", str(self.recibo), "--json")
+        self.assertEqual((rc, json.loads(saida)["status"]), (2, "NAO_MEDIDO"))
+
+    def test_valid_diz_que_nada_foi_reexecutado(self):
+        self._spec("pass")
+        token = proof_run.inspect_spec(self.spec)["token"]
+        proof_run.run_spec(self.spec, token, receipt_path=self.recibo)
+        for extra in ([], ["--json"]):
+            rc, saida = self._cli("verify", str(self.spec), "--receipt", str(self.recibo), *extra)
+            self.assertEqual(rc, 0)
+            self.assertIn("VALID", saida)
+            self.assertIn("bytes conferem com o recibo; nada foi reexecutado", saida)
+            self.assertIn("proof run", saida)
+
+
+class TestErrataGit(unittest.TestCase):
+    """Repositorio sintetico: um commit com defeito e a correcao na arvore."""
+
+    def setUp(self):
+        fixture = tempfile.TemporaryDirectory()
+        self.addCleanup(fixture.cleanup)
+        self.base = pathlib.Path(fixture.name)
+        self.reg = self.base / "errata.json"
+        self._git("init", "-q")
+        (self.base / "codigo.py").write_text("VALOR = 1\n", encoding="utf-8")
+        self._git("add", "codigo.py")
+        self._commit("defeito")
+        self.defeito = self._git("rev-parse", "HEAD").strip()
+        (self.base / "codigo.py").write_text("VALOR = 2\n", encoding="utf-8")
+        self._commit("correcao", "-a")
+        self.correcao = self._git("rev-parse", "HEAD").strip()
+        # A contraprova nasce depois do defeito: nao existe naquele commit.
+        (self.base / "repro.py").write_text(
+            "import sys, codigo\nsys.exit(0 if codigo.VALOR == 2 else 1)\n", encoding="utf-8")
+
+    def _git(self, *args):
+        return subprocess.run(["git", "-C", str(self.base), *args],
+                              check=True, capture_output=True, text=True).stdout
+
+    def _commit(self, msg, *args):
+        self._git("-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                  "-c", "commit.gpgsign=false", "commit", "-q", *args, "-m", msg)
+
+    def _registrar(self, **extra):
+        dados = {"id": "E1", "titulo": "Valor errado", "commit_defeituoso": self.defeito,
+                 "teste_path": "repro.py", "argv": [sys.executable, "-B", "repro.py"]}
+        return errata.registrar_errata(self.reg, **{**dados, **extra})
+
+    def _cli(self, acao, *args):
+        buf = io.StringIO()
+        with redirect_stdout(buf), mock.patch.object(sys, "stderr", io.StringIO()):
+            rc = errata.cli_errata([acao, "--registro", str(self.reg), "--id", "E1", *args])
+        return rc, buf.getvalue()
+
+    def _sem_worktree_sobrando(self):
+        self.assertEqual(self._git("worktree", "list", "--porcelain").count("worktree "), 1)
+
+    def test_registrar_recusa_commit_inexistente(self):
+        for campo in ("commit_defeituoso", "commit_correcao"):
+            with self.subTest(campo=campo), self.assertRaises(errata.ErrataError):
+                self._registrar(**{campo: "abc1234"})
+        self.assertFalse(self.reg.exists())
+        self._registrar()
+
+    def test_antes_exige_falha_no_commit_defeituoso(self):
+        self._registrar()
+        rc, saida = self._cli("executar", "--json")
+        self.assertEqual((rc, json.loads(saida)["antes"]), (0, "NAO_MEDIDO"))
+        self.assertIn("antes: NAO_MEDIDO", self._cli("executar")[1])
+        rc, saida = self._cli("executar", "--antes", "--json")
+        res = json.loads(saida)
+        self.assertEqual((rc, res["antes"], res["resultado"]), (0, "fail", "pass"))
+        self._sem_worktree_sobrando()
+
+    def test_antes_recusa_contraprova_que_passa_no_defeito(self):
+        (self.base / "repro.py").write_text("print(1)\n", encoding="utf-8")
+        self._registrar()
+        rc, saida = self._cli("executar", "--antes", "--json")
+        self.assertEqual((rc, json.loads(saida)["antes"]), (1, "pass"))
+        self._sem_worktree_sobrando()
+
+    def test_antes_remove_worktree_quando_a_execucao_falha(self):
+        self._registrar(argv=["comando-inexistente-engstack"])
+        self.assertEqual(self._cli("executar", "--antes")[0], 2)
+        self._sem_worktree_sobrando()
+
+    def test_corrigir_so_marca_se_passa_e_guarda_historico(self):
+        original = self._registrar()
+        (self.base / "codigo.py").write_text("VALOR = 1\n", encoding="utf-8")
+        antes = self.reg.read_bytes()
+        self.assertEqual(self._cli("corrigir", "--commit-correcao", self.correcao)[0], 1)
+        self.assertEqual(self.reg.read_bytes(), antes)
+        (self.base / "codigo.py").write_text("VALOR = 2\n", encoding="utf-8")
+        self.assertEqual(self._cli("corrigir", "--commit-correcao", "abc1234")[0], 2)
+        self.assertEqual(self.reg.read_bytes(), antes)
+        rc, saida = self._cli("corrigir", "--commit-correcao", self.correcao, "--json")
+        entry = json.loads(saida)
+        self.assertEqual((rc, entry["status"], entry["commit_correcao"]), (0, "corrigida", self.correcao))
+        self.assertEqual(entry["historico"][0]["status"], "aberta")
+        self.assertEqual(entry["historico"][0]["digest"], original["digest"])
+        self.assertNotEqual(entry["digest"], original["digest"])
+        self.assertEqual(json.loads(self.reg.read_bytes())["entradas"], [entry])
+        self.assertEqual(errata.verificar_integridade_errata(self.reg)["veredito"], "INTEGRO")
 
 
 class TestUiAudit(unittest.TestCase):

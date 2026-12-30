@@ -40,9 +40,9 @@ def _canal_linear(c_255: int) -> float:
     return ((s + 0.055) / 1.055) ** 2.4
 
 
-def luminancia_relativa(color: str | tuple[int, int, int]) -> float:
+def luminancia_relativa(color: str) -> float:
     """Calcula luminância relativa WCAG 2.2 (0.0 a 1.0)."""
-    r, g, b = parse_hex_color(color) if isinstance(color, str) else color
+    r, g, b = parse_hex_color(color)
     return 0.2126 * _canal_linear(r) + 0.7152 * _canal_linear(g) + 0.0722 * _canal_linear(b)
 
 
@@ -255,6 +255,9 @@ def auditar_ui(
                 pal_b = b.get("paleta") if isinstance(b.get("paleta"), dict) else {}
                 chaves_comuns = sorted(set(pal_a) & set(pal_b))
                 if not chaves_comuns:
+                    # Sem nome de cor em comum nada foi comparado; calar pareceria diversidade provada.
+                    achados.append({"tipo": "paletas_nao_comparaveis", "alternativas": [id_a, id_b],
+                                    "detalhe": f"'{id_a}' e '{id_b}' não têm nome de cor em comum; use os mesmos nomes nas paletas"})
                     continue
                 dists: list[float] = []
                 for k in chaves_comuns:

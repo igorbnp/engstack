@@ -86,6 +86,14 @@ class DirecoesTest(unittest.TestCase):
         r["direcoes"][1].update(composicao="Fila", acao_principal="Abrir")
         self.assertEqual([a["tipo"] for a in auditar_ui(r)["achados"]], ["direcao_repetida"])
 
+    def test_cor_que_nao_e_texto_e_paletas_sem_nome_comum_nao_passam_caladas(self):
+        r = relatorio()
+        r["pares_contraste"][0]["fg"] = [0, 0, 0]
+        self.assertIn("cor_invalida", [a["tipo"] for a in auditar_ui(r)["achados"]])
+        r = relatorio()
+        r["alternativas"] = [{"id": "A", "paleta": {"fundo": "#fff"}}, {"id": "B", "paleta": {"background": "#fff"}}]
+        self.assertEqual(["paletas_nao_comparaveis"], [a["tipo"] for a in auditar_ui(r)["achados"]])
+
     def test_rotulos_invisiveis_nao_contam_e_rotulos_unicode_legitimos_passam(self):
         for invisivel in ("\u200b", "\u2060", "\u034f"):
             with self.subTest(invisivel=ascii(invisivel)):

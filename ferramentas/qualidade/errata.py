@@ -34,6 +34,10 @@ class ErrataError(ValueError):
     """Erro de validação ou integridade do registro de Errata."""
 
 
+class ContraprovaNaoPassou(ErrataError):
+    """A contraprova não passa agora; a errata não pode ser marcada corrigida."""
+
+
 def _canonical_bytes(obj: Any) -> bytes:
     return json.dumps(obj, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
@@ -213,6 +217,36 @@ def _resolver_python(argv: list[str]) -> list[str]:
     return [str(executavel), *argv[1:]]
 
 
+def _git(pasta: pathlib.Path, *args: str) -> subprocess.CompletedProcess[bytes]:
+    # Variaveis herdadas de um hook apontariam para outro repositorio.
+    env = {
+        k: v for k, v in os.environ.items()
+        if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR")
+    }
+    env["LC_ALL"] = "C"
+    try:
+        return subprocess.run(
+            ["git", "-C", str(pasta), *args], capture_output=True, env=env, timeout=60, shell=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ErrataError(f"falha ao executar git: {exc.__class__.__name__}") from exc
+
+
+def _raiz_git(pasta: pathlib.Path) -> pathlib.Path | None:
+    """Raiz do repositorio que contem `pasta`; None quando nao ha repositorio."""
+    proc = _git(pasta, "rev-parse", "--show-toplevel")
+    if proc.returncode == 0:
+        return pathlib.Path(proc.stdout.decode("utf-8", "replace").strip()).resolve()
+    if b"not a git repository" in proc.stderr:
+        return None
+    raise ErrataError("git nao conseguiu ler o repositorio")
+
+
+def _exigir_commit(raiz: pathlib.Path, sha: str, campo: str) -> None:
+    if _git(raiz, "cat-file", "-e", f"{sha}^{{commit}}").returncode != 0:
+        raise ErrataError(f"{campo} não existe no repositório atual: {sha}")
+
+
 def registrar_errata(
     registro_path: str | os.PathLike[str],
     *,
@@ -247,6 +281,12 @@ def registrar_errata(
     alvo_teste = tp if tp.is_absolute() else (base / tp)
     if not alvo_teste.is_file():
         raise ErrataError("arquivo de teste de contraprova não encontrado")
+
+    raiz = _raiz_git(base)
+    if raiz is not None:
+        _exigir_commit(raiz, commit_defeituoso, "commit_defeituoso")
+        if commit_correcao is not None:
+            _exigir_commit(raiz, commit_correcao, "commit_correcao")
 
     # Reusa a trava local ja adotada pelo EngStack (fcntl/msvcrt + RLock).
     # Importacao local: nao ativa nem consulta memoria e mantem leitura isolada.
@@ -379,6 +419,115 @@ def executar_contraprova(
     }
 
 
+def executar_no_commit_defeituoso(
+    entry: dict[str, Any],
+    *,
+    base: pathlib.Path,
+    cwd: str | os.PathLike[str],
+    timeout_s: float = 60.0,
+) -> dict[str, Any]:
+    """Executa a contraprova numa worktree temporaria do commit defeituoso.
+
+    O arquivo de teste atual (ja conferido pelo hash) e copiado para a worktree,
+    porque normalmente ele nasce depois do defeito. A worktree e sempre removida.
+    """
+    raiz = _raiz_git(base)
+    if raiz is None:
+        raise ErrataError("--antes exige um repositório git")
+    sha = entry["commit_defeituoso"]
+    _exigir_commit(raiz, sha, "commit_defeituoso")
+    try:
+        cwd_rel = pathlib.Path(cwd).resolve().relative_to(raiz)
+    except ValueError as exc:
+        raise ErrataError("--antes exige --cwd dentro do repositório") from exc
+    teste = pathlib.Path(entry["contraprova"]["teste_path"])
+    teste = (teste if teste.is_absolute() else base / teste).resolve()
+
+    pasta = pathlib.Path(tempfile.mkdtemp(prefix="engstack_antes_")).resolve()
+    wt = pasta / "wt"
+    criada = False
+    try:
+        if _git(raiz, "worktree", "add", "--detach", str(wt), sha).returncode != 0:
+            raise ErrataError("não foi possível criar a worktree do commit defeituoso")
+        criada = True
+        try:
+            if teste.is_relative_to(raiz):
+                destino = wt / teste.relative_to(raiz)
+                # Um link no commit antigo nao pode levar a copia para fora.
+                if not destino.parent.resolve().is_relative_to(wt):
+                    raise ErrataError("caminho do teste sai da worktree")
+                destino.parent.mkdir(parents=True, exist_ok=True)
+                destino.unlink(missing_ok=True)
+                shutil.copyfile(teste, destino)
+        except OSError as exc:
+            raise ErrataError("não foi possível copiar o teste para a worktree") from exc
+        dir_exec = wt / cwd_rel
+        if not dir_exec.is_dir():
+            raise ErrataError("diretório de execução não existe no commit defeituoso")
+        return executar_contraprova(entry, cwd=dir_exec, timeout_s=timeout_s)
+    finally:
+        falhou = criada and _git(raiz, "worktree", "remove", "--force", str(wt)).returncode != 0
+        shutil.rmtree(pasta, ignore_errors=True)
+        # Com a pasta ja apagada, o git ainda precisa esquecer esta worktree.
+        if falhou and _git(raiz, "worktree", "remove", "--force", str(wt)).returncode != 0:
+            print(f"aviso: worktree temporaria nao removida: {wt}", file=sys.stderr)
+
+
+def corrigir_errata(
+    registro_path: str | os.PathLike[str],
+    *,
+    id: str,
+    commit_correcao: str,
+    base_dir: str | os.PathLike[str] | None = None,
+    cwd: str | os.PathLike[str] | None = None,
+    timeout_s: float = 60.0,
+) -> dict[str, Any]:
+    """Marca a errata como corrigida somente se a contraprova passa agora."""
+    if not _HEX_SHA_RX.fullmatch(commit_correcao):
+        raise ErrataError("commit_correcao deve ser SHA hexadecimal (7-40 chars)")
+    caminho = pathlib.Path(registro_path)
+    base = pathlib.Path(base_dir) if base_dir is not None else caminho.parent
+    rp = caminho.resolve()
+
+    def ler_alvo() -> tuple[dict[str, Any], dict[str, Any]]:
+        reg, ver = _ler_e_verificar(rp, base)
+        if reg is None or ver["veredito"] != "INTEGRO":
+            raise ErrataError("registro ou contraprova falhou na verificacao de integridade")
+        alvo = next((e for e in reg["entradas"] if e.get("id") == id), None)
+        if alvo is None:
+            raise ErrataError(f"errata '{id}' nao encontrada")
+        return reg, alvo
+
+    _, alvo = ler_alvo()
+    raiz = _raiz_git(base)
+    if raiz is not None:
+        _exigir_commit(raiz, commit_correcao, "commit_correcao")
+    # A contraprova roda fora da trava; o digest e reconferido antes de gravar.
+    res = executar_contraprova(alvo, cwd=cwd if cwd is not None else base, timeout_s=timeout_s)
+    if res["resultado"] != "pass":
+        raise ContraprovaNaoPassou(
+            f"contraprova não passa agora ({res['resultado']}, rc={res['returncode']}); errata não alterada"
+        )
+
+    from ferramentas.memoria.modelo import ErroLock, trava_arquivo
+
+    try:
+        with trava_arquivo(rp.with_name(f".{rp.name}.lock"), timeout_s=_REGISTRY_LOCK_TIMEOUT_S):
+            reg, atual = ler_alvo()
+            if atual["digest"] != alvo["digest"]:
+                raise ErrataError("entrada mudou durante a contraprova; tente novamente")
+            anterior = {k: atual.get(k) for k in ("status", "commit_correcao", "digest")}
+            anterior["substituido_em"] = dt.datetime.now(dt.timezone.utc).isoformat()
+            atual["historico"] = [*atual.get("historico", []), anterior]
+            atual["status"] = "corrigida"
+            atual["commit_correcao"] = commit_correcao.lower()
+            atual["digest"] = _calcular_digest(atual)
+            _gravar_registro(rp, reg)
+            return atual
+    except ErroLock as exc:
+        raise ErrataError("registro ocupado; tente novamente sem alterar o ID") from exc
+
+
 def _emitir_errata(payload: dict[str, Any], em_json: bool) -> None:
     if em_json:
         print(json.dumps(payload, ensure_ascii=False, indent=2))
@@ -388,7 +537,12 @@ def _emitir_errata(payload: dict[str, Any], em_json: bool) -> None:
         for achado in payload.get("achados", []):
             print(f"  - {achado}")
     elif "resultado" in payload:
-        print(f"errata executar [{payload.get('id', '?')}]: {payload['resultado']} (rc={payload.get('returncode')})")
+        print(f"errata executar [{payload.get('id', '?')}]: {payload['resultado']} (rc={payload.get('returncode')})"
+              f" antes: {payload['antes']}")
+        if payload.get("motivo"):
+            print(f"  - {payload['motivo']}")
+    elif "historico" in payload:
+        print(f"errata corrigir: {payload.get('id', '?')} ({payload.get('status', '?')})")
     else:
         print(f"errata registrar: {payload.get('id', '?')} ({payload.get('status', '?')})")
 
@@ -435,7 +589,18 @@ def cli_errata(argv: list[str] | None = None) -> int:
     p_exe.add_argument("--base-dir", default=None, help="Diretorio base para validar teste_path.")
     p_exe.add_argument("--cwd", default=None, help="Diretorio de execucao do comando (padrao: --base-dir ou pasta do registro).")
     p_exe.add_argument("--timeout", type=_timeout_positivo, default=60.0, help="Timeout finito positivo em segundos.")
+    p_exe.add_argument("--antes", action="store_true",
+                       help="Exige que a contraprova falhe no commit defeituoso (worktree temporaria).")
     p_exe.add_argument("--json", action="store_true", dest="em_json")
+
+    p_cor = sub.add_parser("corrigir", help="Marca a errata como corrigida se a contraprova passa agora.")
+    p_cor.add_argument("--registro", required=True, help="Caminho do registro JSON de erratas.")
+    p_cor.add_argument("--id", required=True, help="ID da errata corrigida.")
+    p_cor.add_argument("--commit-correcao", required=True, help="SHA hexadecimal do commit corrigido.")
+    p_cor.add_argument("--base-dir", default=None, help="Diretorio base para validar teste_path.")
+    p_cor.add_argument("--cwd", default=None, help="Diretorio de execucao do comando (padrao: --base-dir ou pasta do registro).")
+    p_cor.add_argument("--timeout", type=_timeout_positivo, default=60.0, help="Timeout finito positivo em segundos.")
+    p_cor.add_argument("--json", action="store_true", dest="em_json")
 
     try:
         args = ap.parse_args(argv)
@@ -469,6 +634,25 @@ def cli_errata(argv: list[str] | None = None) -> int:
         _emitir_errata(res, args.em_json)
         return 0 if res["veredito"] == "INTEGRO" else 1
 
+    if args.acao == "corrigir":
+        try:
+            entry = corrigir_errata(
+                args.registro,
+                id=args.id,
+                commit_correcao=args.commit_correcao,
+                base_dir=args.base_dir,
+                cwd=args.cwd,
+                timeout_s=args.timeout,
+            )
+        except ContraprovaNaoPassou as exc:
+            print(f"erro: {exc}", file=sys.stderr)
+            return 1
+        except (ErrataError, safety.SafetyError) as exc:
+            print(f"erro: {exc}", file=sys.stderr)
+            return 2
+        _emitir_errata(entry, args.em_json)
+        return 0
+
     # acao == "executar": fail-closed antes de disparar o subprocesso.
     rp = pathlib.Path(args.registro)
     reg, ver = _ler_e_verificar(rp, args.base_dir)
@@ -482,11 +666,18 @@ def cli_errata(argv: list[str] | None = None) -> int:
         print(f"erro: errata '{args.id}' nao encontrada", file=sys.stderr)
         return 2
     cwd = args.cwd if args.cwd is not None else (args.base_dir if args.base_dir is not None else str(rp.parent))
+    antes = "NAO_MEDIDO"
     try:
+        if args.antes:
+            base = pathlib.Path(args.base_dir) if args.base_dir is not None else rp.parent
+            antes = executar_no_commit_defeituoso(alvo, base=base, cwd=cwd, timeout_s=args.timeout)["resultado"]
         res_exec = executar_contraprova(alvo, cwd=cwd, timeout_s=args.timeout)
     except ErrataError as exc:
         print(f"erro: {exc}", file=sys.stderr)
         return 2
-    payload = {"id": args.id, **res_exec}
+    payload = {"id": args.id, **res_exec, "antes": antes}
+    antes_recusado = args.antes and antes != "fail"
+    if antes_recusado:
+        payload["motivo"] = "contraprova nao falhou no commit defeituoso"
     _emitir_errata(payload, args.em_json)
-    return 0 if res_exec["resultado"] == "pass" else 1
+    return 0 if res_exec["resultado"] == "pass" and not antes_recusado else 1
