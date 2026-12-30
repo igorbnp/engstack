@@ -38,6 +38,7 @@ Os números e tabelas dos guias são pontos de partida. **Exemplo não é molde*
 
 ## Prova de pronto
 
-- UI aberta e exercitada de verdade (teclado, foco e contraste em pixels), ou marcada `NAO_MEDIDO` se nao houver navegador/display.
+- UI aberta e exercitada de verdade (teclado, foco e contraste dos pares declarados), ou marcada `NAO_MEDIDO` se nao houver navegador/display.
+- Com risco médio ou alto, revisão independente da mudança material.
 - Diagramas, fontes e assets carregam offline sem depender de CDN.
 - Prosa revisada sem jargao gratuito e som (se houver) desligado por padrao.
