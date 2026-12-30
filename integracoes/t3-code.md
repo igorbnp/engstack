@@ -22,7 +22,7 @@
    - Tarefa pequena e reversivel no repositorio atual: execute direto, sem delegar.
    - Pesquisa no mesmo provedor e checkout: use subagente nativo.
    - Fatia paralela, outro provedor (incluindo modelos economicos/OpenCode) ou escrita isolada: use `delegate_task` com `isolation: "worktree"` quando houver mais de um escritor.
-   - **Revisor Independente** (risco medio ou alto): abra novo `delegate_task` (`role: "review"`) em contexto limpo, preferindo provedor distinto do autor; para alteracoes nao enviadas ao remoto, inclua o `git diff --binary` completo e arquivos novos no `task`.
+   - **Revisor Independente** (sempre, salvo risco baixo dispensado pelo projeto): abra novo `delegate_task` (`role: "review"`) em contexto limpo, preferindo provedor distinto do autor; para alteracoes nao enviadas ao remoto, inclua o `git diff --binary` completo e arquivos novos no `task`.
    - Revisao dedicada de PR: use `t3_thread_launch` com `reviewPullRequest` (encerra automaticamente no merge).
    - Nova thread solicitada em outro repositorio: use `t3_thread_launch` com o `projectId` do repositorio alvo e `workspaceStrategy: { type: "worktree", ... }`.
    - Tirar a thread atual da raiz para um branch isolado: use `t3_worktree_handoff` por ultimo no turno.
