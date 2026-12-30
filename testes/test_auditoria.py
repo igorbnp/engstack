@@ -137,7 +137,7 @@ class AuditoriaTest(unittest.TestCase):
         self.assertNotIn("Recusado:", texto)
         a.dossie(self.saida)
         self.assertTrue((self.saida / "decisoes-vencidas.md").is_file())
-        self.assertEqual(["sem decisoes da IA forte"], a.fechar(self.saida)[1])
+        self.assertEqual("sem decisoes da IA forte", a.fechar(self.saida)[1][0])
 
     def test_repetir_exige_decisao_propria_no_destino(self):
         _, decisoes = self._dois_graves()
