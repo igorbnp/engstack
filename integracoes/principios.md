@@ -12,6 +12,6 @@ O Engstack foi desenhado para funcionar em qualquer agente de codigo (Codex, Cla
 
 ## O que NAO fazer ao integrar
 
-- Nao copiar todas as 10 skills para dentro do prompt global do sistema.
+- Nao copiar todas as skills para dentro do prompt global do sistema.
 - Nao sobrescrever regras proprias do produto; integre por referencia.
 - Nao configurar envio automatico de logs, memoria privada ou historico local para nuvem.

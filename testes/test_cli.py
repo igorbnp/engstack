@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import os
@@ -29,6 +30,7 @@ EXPECTED_SKILLS = [
     "provar",
     "memoria",
     "seguranca",
+    "enxugar",
     "otimizar-ia",
 ]
 
@@ -168,6 +170,7 @@ class TestEngstackCLI(unittest.TestCase):
             ("pesquisar", "baixo", 1),
             ("pesquisar", "alto", 2),
             ("auditar", "medio", 2),
+            ("enxugar", "medio", 1),
             ("otimizar-ia", "alto", 2),
         ]
         for intencao, risco, esperado in casos:
@@ -266,9 +269,14 @@ class TestEngstackDocumentos(unittest.TestCase):
     def test_license_mit_sem_nome_pessoal(self) -> None:
         texto = (ROOT / "LICENSE").read_text(encoding="utf-8")
         self.assertIn("MIT License", texto)
-        self.assertIn("Engstack Contributors", texto)
+        self.assertRegex(texto, r"\AMIT License\n\nCopyright \(c\) 2026 Engstack Contributors\n\n")
+        # Fixe o texto MIT aprovado inteiro: atribuicoes extras podem vir ate no rodape.
+        self.assertEqual(
+            hashlib.sha256(texto.encode("utf-8")).hexdigest(),
+            "52cb4eee23557906cfb856594197b3eafd48d3433d55899a599a2ad626a3460d",
+        )
 
-    def test_10_skills_validas(self) -> None:
+    def test_skills_validas(self) -> None:
         skills_dir = ROOT / "skills"
         encontradas = sorted(p.name for p in skills_dir.iterdir() if p.is_dir())
         self.assertEqual(encontradas, sorted(EXPECTED_SKILLS))

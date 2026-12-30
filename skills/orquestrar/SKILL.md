@@ -31,7 +31,11 @@ Papeis sao responsabilidades, nao quantidade minima de agentes. Em mudanca simpl
 
 ## Fluxo
 
-1. **Modelo forte planeja, worker economico executa** (padrao `shadcn/improve`): o Orquestrador/Arquiteto fecha o contrato curto, os arquivos permitidos e o criterio de pronto; workers economicos executam fatias bem especificadas.
+1. **Delegacao economica** (padrao `shadcn/improve`): o Orquestrador/Arquiteto define contrato curto, arquivos permitidos e criterio de pronto. Escolha modelo e esforco por fatia conforme qualidade e custo total por entrega aceita, incluindo retries e falhas caras. Na duvida, valide por A/B cego.
+   Adapte os niveis de esforco aos modelos e cotas disponiveis na sessao.
+   - **Baixo (`low`)**: leitura de digest, triagem, patches triviais e codigo linear bem especificado.
+   - **Medio (`medium`, padrao de melhor custo-beneficio)**: implementacao com multiplos requisitos, otimizacao de testes/CI e revisao cega adversarial.
+   - **Alto (`high`)**: concorrencia, locks, I/O, seguranca, migracoes ou investigacao profunda de desempenho.
 2. Declare explicitamente a **fronteira de arquivos** de cada worker para evitar sobrescrita silenciosa.
 3. Passe apenas o contexto necessario: resultado, limite/efeito proibido, arquivos alvo, provas e revisao. Referencie o mesmo registro existente; ficha/ADR/recibo separado so quando resolve continuidade, decisao ou verificacao adicional.
 4. Exija retorno objetivo com o que mudou e saidas reais (`PASSOU` / `FALHOU` / `NAO_MEDIDO`).
