@@ -302,6 +302,17 @@ class TestEngstackDocumentos(unittest.TestCase):
             self.assertGreaterEqual(linhas, 30, f"{nome} curta demais ({linhas} linhas)")
             self.assertLessEqual(linhas, 85, f"{nome} longa demais ({linhas} linhas)")
 
+    def test_doctor_avisa_da_versao_do_sqlite_com_defeito(self) -> None:
+        import engstack
+        for versao, avisa in (((3, 45, 1), True), ((3, 51, 2), True), ((3, 51, 3), False), ((3, 50, 7), False), ((3, 50, 6), True), ((3, 44, 6), False), ((3, 53, 0), False)):
+            self.assertEqual(avisa, bool(engstack._aviso_wal(versao)), versao)
+
+    def test_manifesto_do_repertorio_bate(self) -> None:
+        pasta = ROOT / "docs" / "repertorio" / "automacao-entrega"
+        for linha in (pasta / "MANIFEST.sha256").read_text(encoding="utf-8").splitlines():
+            esperado, nome = linha.split()
+            self.assertEqual(esperado, hashlib.sha256((pasta / nome).read_bytes().replace(b"\r\n", b"\n")).hexdigest(), nome)
+
     def test_6_templates_validos(self) -> None:
         tpl_dir = ROOT / "templates"
         encontrados = sorted(p.name for p in tpl_dir.iterdir() if p.is_file())

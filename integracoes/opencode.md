@@ -8,7 +8,7 @@
 
 ## Fluxo sugerido no OpenCode
 
-1. Rode `python <engstack>/engstack.py doctor` uma vez ao clonar o projeto.
-2. Antes de cada tarefa nao trivial, rode `route` e carregue apenas as skills devolvidas.
+1. Em tarefa nao trivial, rode `python <engstack>/engstack.py route --intencao ... --risco ... --perfil ...` e abra so o que ele indicar.
+2. Ao clonar o projeto, rode `python <engstack>/engstack.py doctor` uma vez.
 3. Para melhorar um modelo local no OpenCode, siga `skills/otimizar-ia/SKILL.md` (1 variavel por vez, controles intercalados, teto de memoria e gate de contexto longo).
 4. Ao receber pedido *"nao use a casa"*, desative metodo, memoria e orquestracao na tarefa mantendo seguranca basica e regras do Git.

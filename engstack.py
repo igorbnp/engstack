@@ -183,6 +183,14 @@ def _check_cli_tool(nome: str, cmd_args: list[str], obrigatorio: bool) -> dict[s
         }
 
 
+def _aviso_wal(versao: tuple[int, ...]) -> str:
+    """Defeito raro do SQLite com WAL e duas conexoes: https://sqlite.org/wal.html"""
+    corrigida = versao >= (3, 51, 3) or (versao[:2] == (3, 50) and versao >= (3, 50, 7)) or (versao[:2] == (3, 44) and versao >= (3, 44, 6))
+    if versao < (3, 7, 0) or corrigida:
+        return ""
+    return "; atencao: com WAL e mais de uma conexao, esta versao tem defeito raro de corrupcao (corrigido na 3.51.3)"
+
+
 def _check_sqlite_fts5() -> dict[str, str]:
     import sqlite3
 
@@ -202,7 +210,7 @@ def _check_sqlite_fts5() -> dict[str, str]:
             "item": "sqlite-fts5",
             "obrigatorio": "sim",
             "status": "PASSOU" if ok else "FALHOU",
-            "detalhe": f"SQLite {versao} com FTS5 ativo" if ok else f"SQLite {versao} sem consulta FTS5 valida",
+            "detalhe": f"SQLite {versao} com FTS5 ativo{_aviso_wal(sqlite3.sqlite_version_info)}" if ok else f"SQLite {versao} sem consulta FTS5 valida",
         }
     except sqlite3.OperationalError as exc:
         return {

@@ -7,7 +7,7 @@ Testes unitários, checagens estáticas e execuções `--headless` validam lógi
 1. **Abrir na prática:** execute a aplicação, página ou cena real (preferencialmente o build/pacote alvo ou a cena principal montada com renderer real, não apenas um stub ou teste `--headless`).
 2. **Inspecionar visualmente o que foi renderizado:** capture e examine a tela real nos estados críticos da mudança — no mínimo:
    - viewport padrão (ex.: desktop `1280×720`) e viewport estreita/compacta quando suportada (ex.: `320×500` ou mobile);
-   - modos visuais suportados (ex.: tema claro/escuro, alto contraste, texto ampliado `×1,3`/`150%`);
+   - modos visuais suportados (ex.: tema claro/escuro, alto contraste, texto ampliado: `200%` e largura de `320 px` na web; `150%` e `200%` da escala do sistema no desktop);
    - todos os renderers anunciados (ex.: Forward+ e Compatibility no Godot; WebGL e fallback na web).
 3. **Exercitar interação real:** clique, navegue por teclado/foco (`Tab`, setas, `Enter`, `Esc`), teste mouse/toque ou controle conforme prometido, verifique pausa, modais, redimensionamento e feedback visual imediato.
 4. **Procurar defeitos visíveis:** tela preta/chapada, estouro de luz/exposição entre renderers, texto cortado ou sobreposto, contraste insuficiente, foco invisível, elemento fora da viewport ou animação travando entrada.

@@ -39,7 +39,7 @@ Considere só os que pertencem ao degrau escolhido.
 - Segredo ou PII em código, log, erro HTTP ou linha de comando; serviço rodando como `root` sem necessidade.
 - Ausência de timeout/circuit breaker em chamadas externas, endpoint exposto sem rate limit/autorização por recurso (IDOR), query N+1 ou consulta sem `LIMIT`/paginação.
 - Perda silenciosa de mensagens/transações em queda, alerta sem runbook ou tratamento de dado ausente (`UNKNOWN`) como saudável/zero.
-- Recurso com API externa/LLM ou banco sem teto de custo/tokens ou tratamento de dados pessoais sem base legal/retenção/exclusão (LGPD).
+- Recurso com API externa/LLM ou banco sem teto de custo/tokens ou tratamento de dados pessoais sem base legal, retenção definida ou resposta a pedido de exclusão, atendendo ou recusando com o motivo legal (LGPD).
 
 ## Rollback
 - Manter imagem/binário anterior pronto para reversão imediata e esquema de banco compatível com ambas as versões durante a janela de deploy.
