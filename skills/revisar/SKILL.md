@@ -1,6 +1,6 @@
 ---
 name: revisar
-description: Revisao adversarial em contexto limpo, auditoria em fases com achados reproduziveis e discordancia com prova.
+description: Revisao adversarial de uma mudanca em contexto limpo, em fases, com achados reproduziveis e discordancia com prova.
 ---
 
 # Revisar
@@ -8,7 +8,9 @@ description: Revisao adversarial em contexto limpo, auditoria em fases com achad
 ## Quando usar
 
 - Antes de integrar mudancas de risco medio ou alto.
-- Auditorias de seguranca, arquitetura, qualidade ou regressao (padrao `cloudflare/security-audit-skill`).
+- Revisao de seguranca, arquitetura, qualidade ou regressao de uma mudanca (padrao `cloudflare/security-audit-skill`).
+
+Projeto, sistema ou processo inteiro: use [auditar](../auditar/SKILL.md).
 
 ## Quando NAO usar
 
@@ -17,6 +19,14 @@ description: Revisao adversarial em contexto limpo, auditoria em fases com achad
 ## Principio central
 
 **Discorde com prova.** Aponte defeitos reais, premissas quebradas ou riscos concretos com evidencia minima reproduzivel e alternativa mais segura. Elogios vagos nao sao revisao.
+
+| Achado fraco | Achado que da para agir |
+|---|---|
+| "O tratamento de erro pode melhorar" | "`salvar()` engole `OSError` na linha 88: com o disco cheio, a tela diz 'salvo' e o arquivo nao existe" |
+| "Falta teste" | "Troquei `>` por `>=` no limite de desconto e a suite continuou verde" |
+| "Acho a API confusa" | "Dois chamadores passam os argumentos invertidos (a.py:12, b.py:40); nomear os parametros resolve" (sugestao, nao bloqueio) |
+
+Os casos ilustram a forma do achado, nao o que procurar.
 
 ## Fluxo (em fases)
 

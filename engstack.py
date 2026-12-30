@@ -22,6 +22,7 @@ INTENCOES = (
     "planejar",
     "construir",
     "criar",
+    "depurar",
     "revisar",
     "auditar",
     "entregar",
@@ -61,6 +62,7 @@ _NIVEL_PESQUISA: dict[str, dict[str, int]] = {
     "planejar": {"baixo": 0, "medio": 1, "alto": 2},
     "construir": {"baixo": 0, "medio": 1, "alto": 2},
     "criar": {"baixo": 0, "medio": 1, "alto": 2},
+    "depurar": {"baixo": 0, "medio": 1, "alto": 2},
     "revisar": {"baixo": 0, "medio": 1, "alto": 2},
     "auditar": {"baixo": 1, "medio": 2, "alto": 2},
     "entregar": {"baixo": 0, "medio": 1, "alto": 2},
@@ -79,8 +81,9 @@ _SKILLS_POR_INTENCAO: dict[str, list[str]] = {
     "planejar": ["planejar", "pesquisar", "orquestrar"],
     "construir": ["construir", "provar", "seguranca"],
     "criar": ["criar", "construir", "provar"],
+    "depurar": ["depurar", "provar"],
     "revisar": ["revisar", "seguranca", "provar"],
-    "auditar": ["revisar", "seguranca", "pesquisar", "provar"],
+    "auditar": ["auditar", "revisar", "seguranca", "pesquisar", "provar"],
     "entregar": ["provar", "seguranca", "revisar"],
     "enxugar": ["enxugar", "revisar", "provar"],
     "otimizar-ia": ["otimizar-ia", "pesquisar", "provar"],
@@ -91,8 +94,9 @@ _SKILLS_RAPIDO: dict[str, list[str]] = {
     "planejar": ["planejar"],
     "construir": ["construir"],
     "criar": ["criar"],
+    "depurar": ["depurar"],
     "revisar": ["revisar"],
-    "auditar": ["revisar", "seguranca"],
+    "auditar": ["auditar", "revisar", "seguranca"],
     "entregar": ["provar"],
     "enxugar": ["enxugar"],
     "otimizar-ia": ["otimizar-ia"],
@@ -103,8 +107,9 @@ _PROVAS_POR_INTENCAO: dict[str, list[str]] = {
     "planejar": ["contrato curto (resultado/autoridade/efeito proibido)", "fatias reversiveis"],
     "construir": ["check de seguranca sem falhas", "prova funcional positiva e negativa"],
     "criar": ["inspecao real (teclado/contraste/pixels quando UI)", "lint de prosa ou ativos locais"],
+    "depurar": ["queixa reproduzida", "causa ligada e desligada", "teste que falha sem a correcao", "queixa original refeita"],
     "revisar": ["achados reproduziveis", "revisor independente diferente do autor"],
-    "auditar": ["auditoria em fases com contraprova", "relatorio de risco e severidade"],
+    "auditar": ["lista completa do alvo com evidencia por item", "auditoria em fases com contraprova", "relatorio de risco e severidade"],
     "entregar": ["check limpo (--staged ou repo)", "proof verify aprovado", "publicacao sem force-push"],
     "enxugar": [
         "comparacao antes/depois", "contraprova de comportamento preservado", "revisao cetica",
@@ -113,12 +118,28 @@ _PROVAS_POR_INTENCAO: dict[str, list[str]] = {
     "otimizar-ia": ["linha de base medida", "1 variavel por vez com controles intercalados", "teto de memoria"],
 }
 
+# Um arquivo por assunto: leva direto ao guia, sem passar por indice.
+_GUIA_POR_ASSUNTO: dict[str, str] = {
+    "tela": "skills/criar/tela.md",
+    "texto": "skills/criar/texto.md",
+    "3d": "skills/criar/3d.md",
+    "som": "skills/criar/som.md",
+    "arquitetura": "docs/repertorio/arquitetura/catalogo.md",
+    "dados": "docs/repertorio/dados/catalogo-dados.md",
+    "desempenho": "docs/repertorio/desempenho/catalogo.md",
+    "testes": "docs/repertorio/qualidade/catalogo.md",
+    "documentacao": "docs/repertorio/documentacao/README.md",
+    "entrega": "docs/repertorio/automacao-entrega/README.md",
+    "producao": "skills/seguranca/prontidao.md",
+}
+
 # Prova do efeito em Rapido, sem impor artefatos ou publicacao de Casa.
 _PROVAS_RAPIDO: dict[str, list[str]] = {
     "pesquisar": ["fonte primaria e limite da evidencia"],
     "planejar": ["resultado, limite e proximo passo verificaveis"],
     "construir": ["check de seguranca sem falhas", "prova funcional positiva e negativa"],
     "criar": ["inspecao real do resultado (teclado/contraste/pixels quando UI)"],
+    "depurar": ["causa provada e queixa original refeita"],
     "revisar": ["achados reproduziveis e limite da revisao"],
     "auditar": ["achado com contraprova e limite de escopo"],
     "entregar": ["check limpo (--staged ou repo)", "prova do resultado entregue (reusar a existente)"],
@@ -262,6 +283,7 @@ def build_route(
     perfil: str | None = None,
     modo: str = "casa",
     impactos: list[str] | None = None,
+    assuntos: list[str] | None = None,
 ) -> dict[str, Any]:
     if modo == "livre":
         return {
@@ -345,6 +367,12 @@ def build_route(
         "perfil": perfil_info,
         "provas_minimas": provas,
     }
+    if assuntos:
+        payload["guias"] = [_GUIA_POR_ASSUNTO[a] for a in dict.fromkeys(assuntos)]
+    if modo == "casa" and intencao == "entregar":
+        payload["contrato_entrega"] = "perfis/entrega.md"
+    if modo == "casa":
+        payload["comando_memoria"] = 'python engstack.py memoria contexto "<a tarefa em uma frase>"'
     # Mantenha a saida comum concisa e compativel (novos campos so quando
     # explicam efeitos informados ou mudanca da rota pedida).
     if impactos or escalonamentos:
@@ -364,6 +392,7 @@ def run_route(args: argparse.Namespace) -> int:
         perfil=args.perfil,
         modo=args.modo,
         impactos=getattr(args, "impacto", None),
+        assuntos=getattr(args, "assunto", None),
     )
     if args.json:
         print(json.dumps(payload, ensure_ascii=False, indent=2))
@@ -379,8 +408,15 @@ def run_route(args: argparse.Namespace) -> int:
     if payload.get("impactos"):
         print(f"efeitos declarados: {', '.join(payload['impactos'])}")
     print(f"nivel de pesquisa: {payload['nivel_pesquisa']} - {payload['descricao_pesquisa']}")
-    print(f"memoria ativa: {'sim' if payload['memoria_ativa'] else 'nao'}")
+    if payload.get("comando_memoria"):
+        print(f"memoria ativa: sim (se o historico puder mudar a decisao: {payload['comando_memoria']})")
+    else:
+        print("memoria ativa: nao")
     print(f"skills: {', '.join(payload['skills_caminhos'])}")
+    if payload.get("guias"):
+        print(f"guias do assunto: {', '.join(payload['guias'])}")
+    if payload.get("contrato_entrega"):
+        print(f"contrato de entrega: {payload['contrato_entrega']}")
     if payload["perfil"]:
         p = payload["perfil"]
         estado = "disponivel" if p["presente"] else "ausente"
@@ -430,6 +466,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_route.add_argument(
         "--risco", choices=RISCOS, default=None,
         help="Risco declarado; omitido: baixo em Rapido, medio em Casa. Impactos elevam o piso.",
+    )
+    p_route.add_argument(
+        "--assunto", choices=tuple(_GUIA_POR_ASSUNTO), action="append", default=[],
+        help="Assunto da tarefa (repetivel): acrescenta o guia certo a rota.",
     )
     p_route.add_argument("--perfil", choices=PERFIS, default=None)
     p_route.add_argument("--modo", choices=MODOS, default="casa")

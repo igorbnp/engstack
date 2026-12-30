@@ -13,7 +13,7 @@ if str(ROOT) not in sys.path:
 
 import engstack  # noqa: E402
 
-INTENCOES = ("pesquisar", "planejar", "construir", "criar", "revisar", "auditar", "entregar", "enxugar", "otimizar-ia")
+INTENCOES = ("pesquisar", "planejar", "construir", "criar", "depurar", "revisar", "auditar", "entregar", "enxugar", "otimizar-ia")
 
 
 def rota(*args: str, intencao: str = "construir") -> dict:
@@ -25,6 +25,7 @@ def rota(*args: str, intencao: str = "construir") -> dict:
         parsed.perfil,
         modo=parsed.modo,
         impactos=parsed.impacto,
+        assuntos=parsed.assunto,
     )
 
 
@@ -49,6 +50,29 @@ class RoteamentoProporcional(unittest.TestCase):
         livre = rota("--modo", "livre", intencao="enxugar")
         self.assertFalse(livre["skills"])
         self.assertFalse(livre["provas_minimas"])
+
+    def test_assunto_leva_direto_a_um_guia_que_existe(self):
+        for assunto, guia in engstack._GUIA_POR_ASSUNTO.items():
+            with self.subTest(assunto=assunto):
+                self.assertTrue((ROOT / guia).is_file(), guia)
+                self.assertEqual(rota("--assunto", assunto)["guias"], [guia])
+        self.assertNotIn("guias", rota())
+        dois = rota("--assunto", "3d", "--assunto", "texto", "--assunto", "3d", intencao="criar")
+        self.assertEqual(dois["guias"], ["skills/criar/3d.md", "skills/criar/texto.md"])
+
+    def test_auditar_e_depurar_abrem_o_proprio_guia_nos_dois_modos(self):
+        for intencao in ("auditar", "depurar"):
+            for modo in ("casa", "rapido"):
+                self.assertEqual(rota("--modo", modo, "--risco", "baixo", intencao=intencao)["skills"][0], intencao)
+        self.assertIn("queixa original refeita", rota(intencao="depurar")["provas_minimas"])
+        self.assertEqual(rota(intencao="entregar")["contrato_entrega"], "perfis/entrega.md")
+
+    def test_memoria_ativa_diz_como_consultar(self):
+        self.assertIn("memoria contexto", rota()["comando_memoria"])
+        self.assertNotIn("comando_memoria", rota("--modo", "rapido"))
+        texto = subprocess.check_output([sys.executable, str(ROOT / "engstack.py"), "route", "--intencao", "construir"],
+                                        text=True, encoding="utf-8", timeout=10)
+        self.assertIn("memoria contexto", texto)
 
     def test_cli_json_equivale_a_build_route(self):
         self.assertEqual(

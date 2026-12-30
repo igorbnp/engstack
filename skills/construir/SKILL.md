@@ -33,6 +33,10 @@ Leia apenas o perfil da plataforma alvo antes de editar:
 
 Opcional, quando a decisão envolver CI, repetição de jobs, empacotamento ou publicação: consulte o [repertório de automação e entrega](../../docs/repertorio/automacao-entrega/README.md) para comparar o mínimo local com alternativas; ele não exige instalar nada.
 
+## Quando o teste falha
+
+Leia a primeira falha, nao a ultima. Se a causa nao estiver evidente em uma leitura, pare de ajustar por tentativa e use [depurar](../depurar/SKILL.md). Nunca enfraqueca o teste para ele passar; se o teste esta errado, diga por que e mude-o em separado.
+
 ## Regras de fronteira
 
 - Edite somente os arquivos necessarios para a tarefa (evite refatoracao oportuna fora do escopo).

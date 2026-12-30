@@ -111,11 +111,13 @@ engstack/
 
 ## Skills disponiveis (`skills/`)
 
-`orquestrar`, `pesquisar`, `planejar`, `construir`, `criar`, `revisar`, `provar`, `memoria`, `seguranca`, `otimizar-ia`, [`enxugar`](skills/enxugar/SKILL.md).
+`orquestrar`, `pesquisar`, `planejar`, `construir`, `criar`, `depurar`, `auditar`, `revisar`, `provar`, `memoria`, `seguranca`, `otimizar-ia`, [`enxugar`](skills/enxugar/SKILL.md).
 
 Para otimizar codigo, testes, CI ou o [fluxo da Casa](skills/enxugar/fluxo.md), use `python engstack.py route --intencao enxugar --risco medio` ajustando o risco aos efeitos. A rota orienta o trabalho, sem coletar telemetria. Para ajustar inferencia e modelos, use `otimizar-ia`.
 
 Para escolhas estéticas e de interação, a skill `criar` aponta para o [repertório visual](skills/criar/repertorio/README.md): referências por finalidade, catálogo técnico, exercícios e protocolo de comparação. É consulta sob demanda, não dependência obrigatória nem tema do Engstack.
+
+Para ir direto ao guia de um assunto, use `route --intencao criar --assunto 3d`. Ha guias de tela, texto, 3D, som, dados, desempenho, testes, arquitetura, documentacao, entrega e producao (`route --help`).
 
 Guias modulares sob demanda (carregados apenas quando a superficie ou o risco exige):
 - [skills/seguranca/prontidao.md](skills/seguranca/prontidao.md) — checklist modular por superficie (AppSec/headers/CORS/SSRF, Auth/MFA/IDOR, webhooks, rate limit, SQLi/XSS/uploads, supply chain, dados, resiliencia/circuit breaker, memoria/streams, N+1/indices, CPU vs I/O, logs assincronos, APM/Golden Signals/alertas trash, budgets cloud/DB/IA, arquitetura e LGPD).
