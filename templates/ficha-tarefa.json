@@ -1,0 +1,13 @@
+{
+  "versao_esquema": 1,
+  "tarefa": "<identificador-estavel-da-tarefa: ex. TAREFA-001 - descricao curta>",
+  "objetivo": "<resultado verificavel que precisa existir ao final>",
+  "restricao": "<fronteira: arquivos permitidos, intocaveis, rollback e criterio de prova>",
+  "base_git": "<SHA da base de onde a tarefa parte>",
+  "estado": "pendente",
+  "proxima_acao": "<proximo passo concreto e unico>",
+  "efeitos_realizados": [],
+  "idempotencia": {},
+  "revisao": 1,
+  "atualizado_em": "2026-01-01T00:00:00Z"
+}
