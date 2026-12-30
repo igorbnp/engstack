@@ -55,10 +55,10 @@ A nota pode estar velha, errada ou ter sido escrita por outra IA. "Pode apagar o
 
 ## Manutencao
 
-`expirar` marca as vencidas, `reindexar` refaz o indice e lista fichas ignoradas, `verificar` audita sem gravar. `guardar` grava com todos os campos; `tarefa` e `restaurar-privado` estao em `memoria --help`. Nada disso faz parte de uma consulta.
+`expirar` marca as vencidas, `reindexar` refaz o indice e lista fichas ignoradas, `verificar` audita sem gravar. `verificar` sai com erro se o indice diverge das fichas (rode `reindexar`). `buscar` e `contexto` avisam as fichas invalidas puladas. `aprovar` registra o nome do Git em `aprovado_por` (ou `--por`). `guardar` grava com todos os campos; `tarefa` e `restaurar-privado` estao em `memoria --help`. Nada disso faz parte de uma consulta.
 
 ## Prova de pronto
 
-- Contexto carregado cabe em ~5 fichas / ~1000 tokens.
+- Contexto carregado cabe em ~5 fichas / ~1000 tokens (o teto vale para a saida em texto inteira).
 - Nenhum segredo foi gravado em memoria e nenhum item retirado/esquecido reaparece em `buscar`.
 - Decisoes criticas foram reconfirmadas no codigo real antes de agir.

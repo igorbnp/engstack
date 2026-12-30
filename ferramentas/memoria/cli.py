@@ -8,6 +8,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 from dataclasses import asdict
 from pathlib import Path
@@ -28,7 +29,7 @@ from .modelo import (
     parse_iso_utc,
 )
 from .indice import tokenizar
-from .motor import MotorMemoria
+from .motor import MotorMemoria, formatar_texto
 
 
 def _raiz_projeto(inicio: Path) -> Path:
@@ -60,14 +61,23 @@ def _imprimir(dados: Any, como_json: bool) -> None:
     if como_json:
         print(json.dumps(dados, ensure_ascii=False, indent=2))
         return
-    if isinstance(dados, dict):
-        for k, v in dados.items():
-            if isinstance(v, (list, dict)):
-                print(f"{k}: {json.dumps(v, ensure_ascii=False)}")
-            else:
-                print(f"{k}: {v}")
-    else:
-        print(dados)
+    print(formatar_texto(dados) if isinstance(dados, dict) else dados)
+
+
+def _avisar_ignoradas(itens: list[str]) -> None:
+    for item in itens:
+        print(f"IGNORADA: {item}", file=sys.stderr)
+
+
+def _nome_git(raiz: Path) -> str:
+    """Nome configurado no Git; vazio se nao houver ou se for um e-mail."""
+    try:
+        res = subprocess.run(["git", "-C", str(raiz), "config", "user.name"],
+                             capture_output=True, text=True, encoding="utf-8", timeout=10)
+    except (OSError, UnicodeDecodeError, subprocess.TimeoutExpired):
+        return ""
+    nome = res.stdout.strip() if res.returncode == 0 else ""
+    return "" if "@" in nome else nome
 
 
 def _construir_parser() -> argparse.ArgumentParser:
@@ -114,6 +124,7 @@ def _construir_parser() -> argparse.ArgumentParser:
     sp.add_argument("--id", required=True)
     sp.add_argument("--escopo", choices=ESCOPOS, default="projeto")
     sp.add_argument("--revisao-esperada", type=int, default=None)
+    sp.add_argument("--por", default=None, help="Quem aprovou (padrao: nome do usuario do Git, sem e-mail)")
     sp.add_argument("--agora", default=None)
 
     sp = sub.add_parser("buscar", help="Procura e mostra as fichas inteiras")
@@ -276,7 +287,10 @@ def cli_memoria(argv: list[str] | None = None) -> int:
             _imprimir(_ficha_para_dict(f), args.json)
             return 0
         if args.cmd == "aprovar":
-            f = motor.aprovar(args.id, args.escopo, revisao_esperada=args.revisao_esperada, agora=agora_dt)
+            f = motor.aprovar(
+                args.id, args.escopo, revisao_esperada=args.revisao_esperada,
+                por=_nome_git(motor.raiz_projeto) if args.por is None else args.por, agora=agora_dt,
+            )
             _imprimir(_ficha_para_dict(f), args.json)
             return 0
         if args.cmd == "buscar":
@@ -289,6 +303,7 @@ def cli_memoria(argv: list[str] | None = None) -> int:
                 agora=agora_dt,
             )
             _imprimir(res, args.json)
+            _avisar_ignoradas(res["ignoradas"])
             return 0
         if args.cmd == "contexto":
             res = motor.contexto(
@@ -300,6 +315,7 @@ def cli_memoria(argv: list[str] | None = None) -> int:
                 agora=agora_dt,
             )
             _imprimir(res, args.json)
+            _avisar_ignoradas(res["ignoradas"])
             return 0
         if args.cmd == "substituir":
             res = motor.substituir(
@@ -340,8 +356,7 @@ def cli_memoria(argv: list[str] | None = None) -> int:
             _imprimir(res, args.json)
             if not res["arquivo_removido"] and not res["ja_esquecida"]:
                 print(
-                    f"ATENCAO: nao havia ficha privada '{args.id}'. Nada foi apagado; confira o id com 'listar --escopo privado'. "
-                    "O id informado ficou bloqueado.",
+                    f"ATENCAO: nao havia ficha privada '{args.id}'. Nada foi apagado; confira o id com 'listar --escopo privado'.",
                     file=sys.stderr,
                 )
                 return 1
@@ -358,8 +373,7 @@ def cli_memoria(argv: list[str] | None = None) -> int:
         if args.cmd == "reindexar":
             res = motor.reindexar(args.escopo)
             _imprimir(res, args.json)
-            for item in res["ignoradas"]:
-                print(f"IGNORADA: {item}", file=sys.stderr)
+            _avisar_ignoradas(res["ignoradas"])
             return 1 if res["ignoradas"] else 0
         if args.cmd == "verificar":
             res = motor.verificar(args.escopo, agora=agora_dt)

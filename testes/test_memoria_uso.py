@@ -20,6 +20,7 @@ if str(ROOT) not in sys.path:
 from ferramentas.memoria import ErroConflitoCAS, ErroSegredo, ErroValidacao, MotorMemoria, cli_memoria
 from ferramentas.memoria import motor as modulo_motor
 from ferramentas.memoria.indice import radical
+from ferramentas.memoria.motor import formatar_texto
 
 # Dados ficticios montados aos pedacos: o proprio `check` varre este arquivo.
 MAIL = "ana.souza" + "@" + "gmail.com"
@@ -121,7 +122,7 @@ class TestContexto(_Base):
             self.motor.guardar(nome, "projeto", "decisao", "x" * 5000, "zebra " * 50, titulo="zebra zebra")
         for i in range(3):
             self.motor.guardar(f"z{i}", "projeto", "decisao", "s", f"zebra pequena {i}")
-        ctx = self.motor.contexto("zebra", "projeto", max_tokens=200)
+        ctx = self.motor.contexto("zebra", "projeto", max_tokens=300)
         ids = {i["id"] for i in ctx["itens"]}
         self.assertEqual((len(ids), ids - {"grande-a", "grande-b"}), (4, {"z0", "z1", "z2"}))
         self.assertTrue(ctx["truncado"])
@@ -133,11 +134,10 @@ class TestContexto(_Base):
         for i in range(60):
             self.motor.guardar(f"girafa-{i:02}", "projeto", "decisao", "s", f"girafa {i}", titulo="Mesmo titulo")
         ctx = self.motor.contexto("girafa", "projeto", max_fichas=5, max_tokens=300)
-        itens = len(json.dumps(ctx["itens"], ensure_ascii=False)) / 4
+        saida = len(formatar_texto(ctx)) / 4
         self.assertEqual(ctx["fichas"], 5)
         self.assertLessEqual(ctx["tokens_estimados"], 300)
-        self.assertLess(abs(itens - ctx["tokens_estimados"]), 15)
-        self.assertLess(len(json.dumps(ctx, ensure_ascii=False)) / 4, 500)
+        self.assertLess(abs(saida - ctx["tokens_estimados"]), 2)
         self.assertEqual((len(ctx["conflitos"][0]["ids"]), ctx["conflitos"][0]["total_ids"]), (5, 60))
         self.assertIn("nao autoriza", ctx["uso"])
 

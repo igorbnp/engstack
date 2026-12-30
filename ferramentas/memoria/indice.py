@@ -6,6 +6,7 @@ projeto e privado nunca dividem o mesmo arquivo SQLite.
 from __future__ import annotations
 
 import hashlib
+import json
 import math
 import os
 import re
@@ -251,6 +252,7 @@ class IndiceMemoria:
         *,
         geracao: int = 0,
         impressao: str = "",
+        ignoradas: list[str] | None = None,
     ) -> dict[str, Any]:
         """Reconstroi o indice do zero em arquivo temporario limpo e substitui atomicamente.
 
@@ -282,6 +284,7 @@ class IndiceMemoria:
                         ("geracao", str(geracao)),
                         ("geracao_tombstones", str(geracao)),
                         ("impressao_fichas", impressao),
+                        ("ignoradas", json.dumps(ignoradas or [])),
                     ],
                 )
                 for ficha in sorted(fichas, key=lambda f: f.id):

@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from ..seguranca.pii import tem_cpf
 from .indice import VERSAO_ESQUEMA, IndiceMemoria, remover_arquivos_indice
 from .modelo import (
     ESCOPOS,
@@ -57,6 +58,15 @@ def _estimar_tokens(texto: str) -> int:
     if not texto:
         return 0
     return max(1, (len(texto) + 3) // 4)
+
+
+def formatar_texto(dados: dict[str, Any]) -> str:
+    """Saida em texto da CLI. 'ignoradas' fica de fora porque ja vai para o stderr."""
+    return "\n".join(
+        f"{k}: {json.dumps(v, ensure_ascii=False) if isinstance(v, (list, dict)) else v}"
+        for k, v in dados.items()
+        if k != "ignoradas"
+    )
 
 
 def _recusar_dado_pessoal(ficha: Ficha) -> None:
@@ -433,6 +443,8 @@ class MotorMemoria:
                 self._carregar_tombstones_privado()["geracao"]
             ):
                 return True  # idem para indice anterior a um esquecimento
+        if "ignoradas" not in meta:
+            return False  # indice de versao anterior nao guardou o que pulou
         return meta.get("impressao_fichas") == self._impressao_fichas(escopo)
 
     def _reindexar_sem_lock(self, escopo: str) -> dict[str, Any]:
@@ -445,7 +457,11 @@ class MotorMemoria:
             bloqueados = _hashes_tombstone(tombs)
             geracao = int(tombs["geracao"])
             fichas = [f for f in fichas if hash_id(f.id) not in bloqueados]
-        info = self._indice(escopo).reconstruir(fichas, caminhos, geracao=geracao, impressao=impressao)
+        if escopo == "privado":
+            erros = [e for e in erros if hash_id(e.split(".md: ", 1)[0]) not in bloqueados]
+        info = self._indice(escopo).reconstruir(
+            fichas, caminhos, geracao=geracao, impressao=impressao, ignoradas=erros
+        )
         return {**info, "ignoradas": erros}
 
     def _estado_em_disco(self, escopo: str, ficha_id: str) -> str | None:
@@ -559,10 +575,14 @@ class MotorMemoria:
         escopo: str,
         *,
         revisao_esperada: int | None = None,
+        por: str = "",
         agora: datetime | None = None,
     ) -> Ficha:
         _validar_escopo(escopo)
         validar_id(id)
+        por = por.strip()
+        if "@" in por or tem_cpf(por):
+            raise ErroValidacao("'por' aceita apenas o nome, sem e-mail ou CPF")
         self._exigir_nao_quarentena(escopo)
         with trava_arquivo(self._caminho_lock(escopo)):
             self._exigir_nao_quarentena(escopo)
@@ -580,6 +600,12 @@ class MotorMemoria:
             instante = agora or agora_utc()
             if atual.expirada_em(instante):
                 raise ErroValidacao(f"ficha '{id}' ja esta expirada em {formatar_iso_utc(instante)}")
+            if atual.substitui:
+                self._recusar_ja_substituida(escopo, atual.substitui, id)
+            extras = {**atual.extras, "aprovado_em": formatar_iso_utc(instante)}
+            extras.pop("aprovado_por", None)
+            if por:
+                extras["aprovado_por"] = por
             aprovada = Ficha(
                 id=atual.id,
                 escopo=atual.escopo,
@@ -593,7 +619,7 @@ class MotorMemoria:
                 titulo=atual.titulo,
                 tags=atual.tags,
                 corpo=atual.corpo,
-                extras={**atual.extras, "aprovado_em": formatar_iso_utc(instante)},
+                extras=extras,
             )
             escrever_atomico(self._caminho_ficha(escopo, id), aprovada.para_markdown())
             if atual.substitui and self._estado_em_disco(escopo, atual.substitui) == "ativa":
@@ -603,6 +629,28 @@ class MotorMemoria:
                 )
             self._reindexar_sem_lock(escopo)
         return aprovada
+
+    def _recusar_ja_substituida(self, escopo: str, alvo: str, proposta: str) -> None:
+        """Duas propostas para a mesma ficha: a segunda nao pode deixar as duas novas valendo."""
+        atual, vistos = alvo, {alvo}
+        estado = self._estado_em_disco(escopo, atual)
+        while estado == "substituida":
+            seguinte = self._ler_ficha_disco(escopo, atual).extras.get("substituida_por")
+            if not isinstance(seguinte, str) or seguinte == proposta or seguinte in vistos:
+                break
+            estado_seguinte = self._estado_em_disco(escopo, seguinte)
+            if estado_seguinte is None:
+                break
+            atual, estado = seguinte, estado_seguinte
+            vistos.add(atual)
+        if atual == alvo:
+            return
+        revisao = self._ler_ficha_disco(escopo, atual).revisao
+        raise ErroValidacao(
+            f"'{alvo}' ja foi substituida; a atual e '{atual}' (estado '{estado}'). Para trocar, use: "
+            f"substituir --antigo {atual} --novo <id-novo> --escopo {escopo} "
+            f"--revisao-esperada {revisao} --origem <origem> --corpo <texto>"
+        )
 
     def obter(self, id: str, escopo: str) -> Ficha:
         _validar_escopo(escopo)
@@ -655,7 +703,10 @@ class MotorMemoria:
         indice = self._indice(escopo)
         if escopo == "projeto" and not indice.existe() and self._impressao_fichas(escopo) == "vazio":
             # Consultar um projeto sem memoria nao deixa trava nem indice para tras.
-            return {"escopo": escopo, "agora": formatar_iso_utc(instante), **indice.buscar(consulta, agora=instante)}
+            return {
+                "escopo": escopo, "agora": formatar_iso_utc(instante),
+                **indice.buscar(consulta, agora=instante), "ignoradas": [],
+            }
         if not self._indice_atual(escopo):
             if escopo == "privado":
                 self._reindexar_sem_lock(escopo)
@@ -694,6 +745,7 @@ class MotorMemoria:
             "escopo": escopo,
             "agora": formatar_iso_utc(instante),
             **res,
+            "ignoradas": json.loads(indice.ler_meta().get("ignoradas", "[]")),
         }
 
     def contexto(
@@ -706,16 +758,45 @@ class MotorMemoria:
         tipos: tuple[str, ...] | list[str] | None = None,
         agora: datetime | None = None,
     ) -> dict[str, Any]:
-        """Devolve apenas id, tipo, origem e resumo dentro do orcamento de fichas e tokens."""
+        """Devolve apenas id, tipo, origem e resumo dentro do orcamento de fichas e tokens.
+
+        O teto de tokens vale para a saida em texto inteira: itens, conflitos e campos fixos.
+        Os campos fixos nao sao cortados; teto menor que eles devolve zero itens.
+        """
         if max_fichas < 0 or max_tokens < 0:
             raise ErroValidacao("orcamento de fichas e tokens deve ser >= 0")
         busca = self.buscar(consulta, escopo, tipos=tipos, limite=max(max_fichas * 3, 20), agora=agora)
+
+        def montar(itens: list[dict[str, str]]) -> dict[str, Any]:
+            entregues = {item["id"] for item in itens}
+            conflitos = [
+                {**c, "ids": c["ids"][:5], "total_ids": len(c["ids"])}
+                for c in busca["conflitos"]
+                if entregues.intersection(c["ids"])
+            ][:3]
+            saida = {
+                "escopo": escopo,
+                "agora": busca["agora"],
+                "modo_indice": busca["modo_indice"],
+                "correspondencia": busca["correspondencia"],
+                "uso": AVISO_USO,
+                "itens": itens,
+                "fichas": len(itens),
+                # Provisorio com o maior numero de digitos possivel, para medir por cima.
+                "tokens_estimados": max_tokens,
+                "orcamento_fichas": max_fichas,
+                "orcamento_tokens": max_tokens,
+                "truncado": busca["total"] > len(itens),
+                "conflitos": conflitos,
+                "ignoradas": busca["ignoradas"],
+            }
+            saida["tokens_estimados"] = _estimar_tokens(formatar_texto(saida) + "\n")
+            return saida
+
+        def excesso(saida: dict[str, Any]) -> int:
+            return len(formatar_texto(saida)) + 1 - max_tokens * 4
+
         itens: list[dict[str, str]] = []
-        tokens_usados = 0
-
-        def custo_de(item: dict[str, str]) -> int:
-            return _estimar_tokens(json.dumps(item, ensure_ascii=False))
-
         for r in busca["resultados"]:
             if len(itens) >= max_fichas:
                 break
@@ -724,38 +805,15 @@ class MotorMemoria:
             if len(origem) > MAX_ORIGEM_CONTEXTO:
                 origem = origem[: MAX_ORIGEM_CONTEXTO - 1].rstrip() + "…"
             item = {"id": ficha.id, "tipo": ficha.tipo, "origem": origem, "resumo": ficha.resumo(240)}
-            custo = custo_de(item)
-            if tokens_usados + custo > max_tokens and not itens:
+            sobra = excesso(montar([*itens, item]))
+            if sobra > 0 and not itens and len(item["resumo"]) - sobra >= 8:
                 # O primeiro item cede resumo antes de sumir.
-                excesso = (tokens_usados + custo - max_tokens) * 4
-                if len(item["resumo"]) - excesso >= 8:
-                    item["resumo"] = ficha.resumo(len(item["resumo"]) - excesso)
-                    custo = custo_de(item)
-            if tokens_usados + custo > max_tokens:
+                item["resumo"] = ficha.resumo(len(item["resumo"]) - sobra)
+                sobra = excesso(montar([item]))
+            if sobra > 0:
                 continue  # uma nota grande nao esconde as menores
             itens.append(item)
-            tokens_usados += custo
-
-        entregues = {item["id"] for item in itens}
-        conflitos = [
-            {**c, "ids": c["ids"][:5], "total_ids": len(c["ids"])}
-            for c in busca["conflitos"]
-            if entregues.intersection(c["ids"])
-        ][:3]
-        return {
-            "escopo": escopo,
-            "agora": busca["agora"],
-            "modo_indice": busca["modo_indice"],
-            "correspondencia": busca["correspondencia"],
-            "uso": AVISO_USO,
-            "itens": itens,
-            "fichas": len(itens),
-            "tokens_estimados": tokens_usados,
-            "orcamento_fichas": max_fichas,
-            "orcamento_tokens": max_tokens,
-            "truncado": busca["total"] > len(itens),
-            "conflitos": conflitos,
-        }
+        return montar(itens)
 
     def substituir(
         self,
@@ -793,15 +851,22 @@ class MotorMemoria:
             self._validar_nao_esquecida(escopo, id_novo)
 
             antiga = self._ler_ficha_disco(escopo, id_antigo)
-            if antiga.revisao != revisao_esperada:
+            # Repeticao de uma troca ja gravada por inteiro (queda antes de reindexar).
+            concluida = (
+                antiga.estado == "substituida"
+                and antiga.extras.get("substituida_por") == id_novo
+                and antiga.revisao == revisao_esperada + 1
+                and self._caminho_ficha(escopo, id_novo).exists()
+            )
+            if not concluida and antiga.revisao != revisao_esperada:
                 raise ErroConflitoCAS(
                     f"conflito CAS em '{id_antigo}': esperada revisao {revisao_esperada}, atual {antiga.revisao}"
                 )
-            if antiga.estado != "ativa":
+            if not concluida and antiga.estado != "ativa":
                 raise ErroConflitoCAS(
                     f"ficha '{id_antigo}' nao esta ativa (estado atual: '{antiga.estado}')"
                 )
-            if antiga.expirada_em(instante):
+            if not concluida and antiga.expirada_em(instante):
                 raise ErroValidacao(
                     f"ficha '{id_antigo}' expirou em {antiga.revisar_em}; reavalie antes de substituir"
                 )
@@ -830,6 +895,9 @@ class MotorMemoria:
                 if not retomada:
                     raise ErroConflitoCAS(f"ficha nova '{id_novo}' ja existe")
                 nova = gravada
+            if concluida:
+                self._reindexar_sem_lock(escopo)
+                return {"antiga": antiga, "nova": nova}
 
             antiga_atualizada = self._aposentar(antiga, id_novo, instante)
             if not retomada:
@@ -975,8 +1043,19 @@ class MotorMemoria:
             # uma falha na limpeza posterior deve ser recuperavel por retry
             # sem nunca voltar a disponibilizar o conteudo.
             tombs = self._carregar_tombstones_privado()
-            nova_geracao = int(tombs["geracao"]) + 1
             ih = hash_id(id)
+            # Id que nunca existiu (erro de digitacao) nao grava nada nem fica bloqueado.
+            if not caminho_ficha.is_file() and ih not in _hashes_tombstone(tombs):
+                return {
+                    "escopo": "privado",
+                    "id_hash": ih,
+                    "geracao": int(tombs["geracao"]),
+                    "arquivo_removido": False,
+                    "ja_esquecida": False,
+                    "arquivos_indice_removidos": [],
+                    "indice_reconstruido": False,
+                }
+            nova_geracao = int(tombs["geracao"]) + 1
             entradas = [e for e in tombs["entradas"] if e["id_hash"] != ih]
             ja_esquecida = len(entradas) != len(tombs["entradas"])
             entradas.append(
@@ -1341,6 +1420,7 @@ class MotorMemoria:
                 # Cache anterior ao compromisso de esquecimento nao pode
                 # fornecer conteudo ou conflitos, nem em auditoria read-only.
                 avisos.append("indice SQLite com geracao de tombstones divergente (rode 'reindexar')")
+                problemas.append("indice SQLite dessincronizado com o registro de esquecimento")
             else:
                 hashes_idx = indice.listar_hashes()
                 hashes_disco = {
@@ -1349,7 +1429,8 @@ class MotorMemoria:
                     if hash_id(f.id) not in tomb_hashes
                 }
                 if hashes_idx != hashes_disco:
-                    avisos.append("indice SQLite dessincronizado com as fichas em disco (a proxima busca o refaz)")
+                    # Tamanho e mtime iguais enganam a busca; so o hash daqui ve, e so 'reindexar' refaz.
+                    problemas.append("indice SQLite dessincronizado com as fichas em disco (rode 'reindexar')")
                 conflitos = indice.buscar(
                     "", agora=instante, incluir_inativas=False, limite=1000,
                     geracao_tombstones_esperada=tombs["geracao"] if tombs is not None else None,

@@ -59,14 +59,35 @@ _REGRAS_SEGREDO: tuple[tuple[str, re.Pattern[str]], ...] = (
         # Exige letra e digito juntos, para nao recusar "senha: minimo de 12 caracteres".
         "senha_em_prosa",
         re.compile(
-            r"(?i)\b(?:senha|password|passwd|pwd)\b[^\n:=]{0,30}?(?:[:=]|\b(?:e|é|eh|is)\b)\s*['\"`]?"
+            r"(?i)\b(?:senha|password|passwd|pwd)\b[^\n:=]{0,30}?(?:[:=]|\b(?:e|é|eh|era|is)\b)\s*['\"`]?"
             r"(?=[^\s'\"`]*[a-z])(?=[^\s'\"`]*\d)[^\s'\"`]{6,}"
+        ),
+    ),
+    (
+        # "a senha: Casa 2024!": duas partes que fecham a frase ou as aspas.
+        "senha_com_espaco",
+        re.compile(
+            r"(?im)\b(?:senha|password|passwd|pwd)\b[^\n:=]{0,30}?[:=][^\S\n]*['\"`]?"
+            r"[a-z]{3,}[^\S\n]+(?=[^\s'\"`]*\d{3})[^\s'\"`]+['\"`]?[^\S\n]*[.;]?$"
+        ),
+    ),
+    (
+        "senha_numerica",
+        re.compile(
+            r"(?i)\b(?:senha|pin)\b(?:[^\n:=\d]{0,30}?(?:[:=]|\b(?:e|é|eh|era|is)\b))?\s*['\"`]?\d{6,}\b"
+        ),
+    ),
+    (
+        # "api key X" sem separador: exige letra e digito, para nao recusar "API key authentication".
+        "api_key_em_prosa",
+        re.compile(
+            r"(?i)\bapi[ _-]?key\b[^\S\n]+['\"`]?(?=[a-z0-9/+=._-]*[a-z])(?=[a-z0-9/+=._-]*\d)[a-z0-9/+=._-]{8,}"
         ),
     ),
     (
         "atribuicao_segredo",
         re.compile(
-            r"(?i)\b(?:password|passwd|senha|api[_-]?key|secret|client[_-]?secret|access[_-]?token|auth[_-]?token)\b"
+            r"(?i)\b(?:password|passwd|senha|api[ _-]?key|secret|client[_-]?secret|access[_-]?token|auth[_-]?token)\b"
             r"\s*[:=]\s*['\"]?[A-Za-z0-9/+=._-]{12,}['\"]?"
         ),
     ),
