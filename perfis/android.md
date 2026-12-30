@@ -9,6 +9,8 @@ Aplicativos Android. Tudo vale para os dois tipos; o que é só de **web empacot
 - Emulador ou dispositivo Android alvo conectado; na ausência, reportar `NAO_MEDIDO`.
 
 ## Build
+
+Conferência manual: sem verificador no núcleo; item não feito sai como NAO_MEDIDO.
 - **Nativo:** `./gradlew assembleRelease` com versões travadas no projeto.
 - **Web empacotada:** sincronizar artefato web no projeto Android (`cap sync android`).
 - **APK vs AAB:** usar **APK** para instalação direta e QA local; usar **AAB** (Android App Bundle) apenas para distribuição em loja que assina e gera splits por ABI/densidade.
@@ -16,6 +18,8 @@ Aplicativos Android. Tudo vale para os dois tipos; o que é só de **web empacot
 - Antes de publicar, confira na data os requisitos da loja: [nível alvo](https://developer.android.com/google/play/requirements/target-sdk), [páginas de 16 KB](https://developer.android.com/guide/practices/page-sizes) e [verificação de desenvolvedor](https://developer.android.com/developer-verification). Informe o valor encontrado com o link; ele muda todo ano.
 
 ## Prova mínima
+
+Conferência manual: sem verificador no núcleo; item não feito sai como NAO_MEDIDO.
 - Instalar o APK de teste em perfil limpo (sem dados prévios) e verificar na prática abertura fria, inspeção visual em tela real ([prova-pratica-visual.md](../docs/provas/prova-pratica-visual.md)), ação principal, suspensão/retomada, fechamento e reabertura.
 - Em automação local via `adb` (emulador ou dispositivo USB, sem nuvem obrigatória), priorizar inspeção pela **árvore de acessibilidade** (determinística e barata) antes de depender apenas de coordenadas/screenshots, coletando `logcat` e relatórios de crash na mesma rodada.
 - **Nativo:** conferir rotação, processo morto pelo sistema e volta, texto grande, TalkBack e, em widget, atualização, tamanhos e toque.

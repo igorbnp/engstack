@@ -14,6 +14,8 @@ Jogos 2D/3D, simulações interativas ou aplicações gráficas em tempo real fe
 - Registrar versão do engine, commit, flags de export e SHA-256 do executável/PCK gerado.
 
 ## Prova mínima
+
+Conferência manual: sem verificador no núcleo; item não feito sai como NAO_MEDIDO.
 - Executar o pacote exportado (não apenas o editor) em diretório limpo e instanciar a **cena real**.
 - **Prova prática e visual obrigatória ([prova-pratica-visual.md](../docs/provas/prova-pratica-visual.md)):** abrir/renderizar a cena real com GPU (nos renderers suportados, ex.: Forward+ e Compatibility), capturar e inspecionar visualmente os estados críticos (layout padrão, compacto e alto contraste) — `--headless` sozinho não aprova entrega visual.
 - Testar **input real** (teclado, mouse/toque ou controle), transições de cena, pausa/retomada e resposta a redimensionamento.

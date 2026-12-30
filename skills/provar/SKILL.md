@@ -17,7 +17,7 @@ description: Separa check de proof, exige Errata executavel, provas positivas/ne
 
 - **`check`** (`engstack.py check`): verificacao rapida e barata de higiene, segredos, PII e regras estaticas.
 - **`proof`** (`engstack.py proof inspect|run|verify`): prova funcional executada do comportamento real prometido (`templates/prova.json`). Um `check` verde **nao** substitui uma `proof` verde.
-- **`doctor`**: preflight barato e de escopo declarado. Versao de CLI nao prova o runtime/servico/driver exigido pela tarefa. Antes de investir no produto, rode uma sonda curta pela entrada real relevante (ex.: abrir e fechar navegador local, executar cena minima, ler/escrever banco descartavel), sem efeitos no ambiente real. Se a sonda nao for possivel, declare `NAO_MEDIDO` e nao promova versao a prontidao funcional.
+- **`doctor`**: preflight barato e de escopo declarado. Versao de CLI nao prova o runtime/servico/driver exigido pela tarefa. Antes de investir no produto, rode uma sonda curta pela entrada real relevante (ex.: abrir e fechar navegador local, executar cena minima, ler/escrever banco descartavel), sem efeitos no ambiente real. Se a sonda nao for possivel, declare `NAO_MEDIDO` e nao promova versao a prontidao funcional. Limite do preflight: [preflight-escopo](../../docs/provas/preflight-escopo.md).
 
 ## Fluxo
 

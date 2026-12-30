@@ -29,11 +29,11 @@ O relato [Monolith First, Fowler](https://martinfowler.com/bliki/MonolithFirst.h
 Na pasta deste documento, Python com SQLite da biblioteca padrão. Sem internet, contas, relógio externo, dependências opcionais nem dados reais. O processo usa apenas diretório temporário do sistema para fixtures. Usa somente recursos presentes desde Python 3.11; a matriz efetivamente executada deve constar na descrição do PR.
 
 ```sh
-python3 -B -m unittest discover -s ensaios -v
-python3 -B ensaios/arquitetura.py
+python -B -m unittest discover -s ensaios -v
+python -X utf8 -B ensaios/arquitetura.py
 ```
 
-**Conferência do recibo:** o JSON impresso deve coincidir com [a fixture de resultado esperado](ensaios/resultado.json); pode comparar com `python3 -B ensaios/arquitetura.py | diff -u ensaios/resultado.json -`. A suíte compara expectativas literais, não recalcula a resposta esperada com a implementação. Seis casos afirmam resultados distintos; passar na suíte **não mede qualidade arquitetural**.
+**Conferência do recibo:** o JSON impresso deve coincidir com [a fixture de resultado esperado](ensaios/resultado.json); compare o JSON parseado dos dois lados (`json.loads`), porque o texto pode trazer CRLF no Windows; não use `diff` por bytes. A suíte compara expectativas literais, não recalcula a resposta esperada com a implementação. Seis casos afirmam resultados distintos; passar na suíte **não mede qualidade arquitetural**.
 
 **1 · Fronteira estrutural não é função do retorno.** Foram executadas em três processos reais pequenas variantes do mesmo cliente que calcula uma tarifa. Todas retornaram **12**. O núcleo limpo não alcança o adaptador, a mutação direta importa-o e a transitiva passa por um auxiliar. A checagem de aresta direta aprovou limpo e transitivo; percorrer o grafo detectou as duas mutações e não marcou o adaptador lícito fora do núcleo. Um teste só de retorno não distingue nenhuma. O interpretador usa somente imports absolutos simples na fixture; o ensaio não detecta plugins, reflexão, imports relativos, contratos entre processos nem acoplamento de dados. Não é um linter distribuível nem benchmark do Import Linter.
 

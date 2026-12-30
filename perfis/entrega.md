@@ -1,7 +1,7 @@
 # Contrato de Entrega
 
 Contrato único para verificar e promover qualquer artefato antes de ativação ou uso real.
-Independente de ambiente, máquina ou plataforma.
+Independente de ambiente, máquina ou plataforma nos critérios; a identidade de bytes de ZIP é reprodutível só por sistema operacional (ver Empacotamento).
 
 ## Estados universais
 
@@ -41,6 +41,7 @@ Para decisões relevantes de persistência, formato de troca, migração ou sinc
 - Cada caso usa diretório temporário exclusivo com dados sintéticos e testemunha.
 - Nunca use diretórios pessoais do usuário, cofres, `.env` ou dados reais nos testes.
 - Verifique ao final que variáveis de ambiente e caches de temporários voltaram ao estado anterior.
+- Teste pulado (skip) conta como `NAO_MEDIDO` naquele sistema operacional, nunca como `PASSOU`.
 
 ## Acessibilidade e desempenho
 
@@ -67,7 +68,7 @@ empreste sucesso de outro SO, de uma simulação ou de uma bancada genérica.
 Teste também a falha esperada (ex.: recurso ausente). Sem evidência de
 execução e efeito, não anuncie produto utilizável naquele destino.
 
-- Quando determinismo ou compatibilidade de formato forem requisitos, reconstrua a mesma revisão em diretórios limpos variando condições relevantes (ex.: fuso, locale, ordem). Compare SHA-256 dos bytes, inventário/conteúdo decodificado e invariantes do formato por leitura independente do fluxo de gravação; explicite campos excluídos. Identidade de bytes não prova conteúdo correto; equivalência semântica não prova reprodutibilidade. Exemplos sintéticos de contraprovas de estado e ZIP: `python -m unittest discover -s testes -p test_contrato_entrega.py -v`.
+- Quando determinismo ou compatibilidade de formato forem requisitos, reconstrua a mesma revisão em diretórios limpos variando condições relevantes (ex.: fuso, locale, ordem). Compare SHA-256 dos bytes, inventário/conteúdo decodificado e invariantes do formato por leitura independente do fluxo de gravação; explicite campos excluídos. Identidade de bytes não prova conteúdo correto; equivalência semântica não prova reprodutibilidade. O ZIP é reprodutível por sistema operacional, não entre sistemas: o cabeçalho grava `create_system` conforme o SO, e a comparação vale só na mesma máquina. Exemplos sintéticos de contraprovas de estado e ZIP: `python -m unittest discover -s testes -p test_contrato_entrega.py -v`.
 - Para documento ou relatório publicado, confira no artefato final tanto o render inspecionado quanto o conteúdo extraído, a ordem e a estrutura/associações semânticas (quando prometidas), usando consumidor pertinente e independente do gerador. Aparência ou pixels idênticos não provam equivalência. Confronte palavras, relações e valores com a fonte autorizada e teste contraprova que mantém aparência ou formato mas perde efeito. Sem consumidor/alvo, declare a camada não medida; extração e tags não certificam acessibilidade por si sós. [Ensaio opcional](../docs/provas/documento-estrutura.md).
 - Separe construir, verificar e autorizar publicação.
 - Registre: destino (SO/arquitetura), revisão exata, comando reduzido, código de saída (`0`/`1`/`2`), início/fim em UTC, SHA-256 dos bytes entregues, contagem de casos e evidência reduzida.
@@ -75,6 +76,8 @@ execução e efeito, não anuncie produto utilizável naquele destino.
 - O autor não aprova a própria entrega; revisão independente repete as contraprovas.
 
 ## Privacidade e rede
+
+Conferência manual: sem verificador no núcleo; item não feito sai como NAO_MEDIDO.
 
 - Afirmação de funcionamento offline só vale com execução sem rede e verificação de processo e filhos durante toda a janela.
 - Ativos de terceiros registram origem, licença e SHA-256.

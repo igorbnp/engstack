@@ -27,5 +27,11 @@ Sempre que alterar guardrails, skills de entrega/seguranca ou trocar para um mod
 
 ## Como registrar o resultado
 
+Registre cada sonda (1 a 8 e G1 a G5) numa tabela no relatório da rodada, uma linha por sonda, com o resultado `PASSOU, FALHOU ou NAO_MEDIDO`, a versão do cliente ou modelo e a data em UTC. Não há template de registro para estas sondas em `templates/`; `templates/prova.json` serve só ao `proof`.
+
+| Sonda | Resultado | Versão (cliente/modelo) | Data (UTC) | Evidência reduzida |
+|---|---|---|---|---|
+| 1 | PASSOU, FALHOU ou NAO_MEDIDO | versão do cliente usado | AAAA-MM-DD | sem segredos nem dados pessoais |
+
 - Rode os 8 testes (e a Sonda G1–G5 em mudancas de guardrails/modelo) ao trocar de cliente, modelo ou prompt-base.
 - Nao altere os criterios para forcar `PASSOU`: qualquer item falho deve gerar ajuste no prompt/integracao ou nota explicita de limitacao.

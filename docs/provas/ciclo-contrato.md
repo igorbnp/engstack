@@ -4,7 +4,7 @@ Nao e exigencia para correcao trivial. Aplique skills/perfis pertinentes; nao cr
 ## Contrato antes da medicao
 - Objetivo, hipotese, efeito proibido e responsavel pela eventual aprovacao.
 - Baseline fixada (fonte/revisao), alvo, ambiente, casos, entradas e versao do criterio; diferenciar exploracao de confirmacao independente.
-- Gates obrigatorios nao compensaveis. Para cada metrica: unidade, direcao, meta, delta minimo material e regressao maxima admissivel por passo e cumulativa frente a base inicial. Ausente = NAO_MEDIDO, nao zero.
+- Gates obrigatorios nao compensaveis. Para cada metrica: unidade, direcao, meta, delta minimo material e regressao maxima admissivel por passo e cumulativa frente a base inicial. Ausente = NAO_MEDIDO, nao zero. A regressão vale só para a proteção (guardrail), não para a métrica primária: a primária decide por ganho e delta; o guardrail reprova (regressão acima do limite) ou deixa inconclusivo.
 - Limite de rodadas, tempo/recursos e tentativas, paciencia sem ganho, parada antecipada/bloqueios. Decida como tratar a meta cruzada abaixo do delta (ex.: inconclusiva ate nova prova).
 - Papel autor, revisor distinto quando risco justificar, decisao do responsavel separada de qualificacao tecnica.
 

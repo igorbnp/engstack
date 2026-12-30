@@ -8,11 +8,15 @@ Pacotes reutilizáveis, SDKs internos e módulos importados por outras ferrament
 - Suíte de testes unitários e de contrato executável sem rede.
 
 ## Build
+
+Conferência manual: sem verificador no núcleo; item não feito sai como NAO_MEDIDO.
 - Gerar artefato de distribuição (wheel/sdist, tarball ou pacote compilado) em ambiente limpo.
 - Conferir lista explícita de exports públicos (`__all__`/tipos/headers), metadados e licença.
 - Registrar versão semântica e SHA-256 do pacote construído.
 
 ## Prova mínima
+
+Conferência manual: sem verificador no núcleo; item não feito sai como NAO_MEDIDO.
 - Instalar o artefato construído em ambiente virtual/isolado vazio (fora da árvore-fonte) e importar os módulos públicos.
 - Confirmar ausência de efeitos colaterais no `import` (zero I/O de rede, zero escrita em disco, zero leitura de segredo).
 - Rodar testes de contrato cobrindo tipos, valores de borda, exceções documentadas e compatibilidade retroativa da versão menor.

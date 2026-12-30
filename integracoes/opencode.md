@@ -1,5 +1,7 @@
 # Integracao com OpenCode
 
+`python` é o Python 3.11 ou mais novo. No Windows, se `python` não funcionar (alias da Store), use o caminho completo do interpretador com `-X utf8`.
+
 ## Configuracao minima (por repositorio)
 
 1. Mantenha `AGENTS.md` enxuto na raiz do projeto conforme [entrada-minima.md](entrada-minima.md).

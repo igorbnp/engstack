@@ -8,7 +8,7 @@ O metodo e **opcional** e pode ser escolhido por tarefa:
 
 - **Modo Casa** (padrao): aplica roteamento (`engstack.py route`), skills aplicaveis, memoria curada e provas minimas.
 - **Modo Rapido**: risco baixo e reversivel; reduz leitura/cerimonia, nao as provas do resultado. Risco omitido em Rapido assume baixo; risco efetivo medio/alto recomenda Casa. Provas exigidas pelo projeto permanecem.
-- **Modo Livre** (*"nao use a casa"*): desativa metodo, memoria e orquestracao **naquela tarefa**. Restricoes fisicas de ambiente e regras do servidor Git continuam valendo sempre.
+- **Modo Livre** (*"nao use a casa"*): desativa metodo, memoria e orquestracao **naquela tarefa**. Restricoes fisicas de ambiente e regras do servidor Git continuam valendo sempre. Modo Livre não desliga a proteção de segredos (nada de abrir ou imprimir `.env`, chaves ou dados pessoais) nem a honestidade do relato (`PASSOU`, `FALHOU`, `NAO_MEDIDO`).
 
 Classifique pelos efeitos, nao por linhas de diff. `route --impacto` pode elevar risco; nao executa nem autoriza. Reavalie ao descobrir efeito novo. Para tarefa simples, resultado/limite, revisao e prova (alvo/comando/resultado) no registro existente bastam; nao duplique em contrato, ADR, ficha e recibo sem finalidade.
 
@@ -20,7 +20,7 @@ Classifique pelos efeitos, nao por linhas de diff. `route --impacto` pode elevar
 4. **Regua de pesquisa de 3 niveis**:
    - **Nivel 0 (agir)**: escopo conhecido, baixo risco e reversivel.
    - **Nivel 1 (pesquisa curta)**: incerteza pontual ou risco medio; consulte fontes primarias e pare ao responder.
-   - **Nivel 2 (pesquisa profunda)**: alto risco, decisao estrutural ou auditoria; 4 canais complementares + passagem cega antes de concluir.
+   - **Nivel 2 (pesquisa profunda)**: alto risco, decisao estrutural ou auditoria; 4 canais complementares + passagem cega antes de concluir. Os 4 canais e a passagem cega são conferidos por quem revisa, sem comando mecânico.
 5. **Orquestracao por papeis**: a IA principal planeja e orquestra; workers executam fatias isoladas; o revisor independente **nunca** e quem escreveu o codigo.
 6. **Memoria informa, nunca autoriza**. Em Casa, consulte sob demanda o motor local do projeto com `python engstack.py memoria` (ver [skill](skills/memoria/SKILL.md)). A presenca de uma skill global nao muda o motor nem concede permissoes. Reconfirme os fatos no codigo.
 7. **Discorde com prova**: diante de risco real ou premissa falsa, aponte o problema antes de executar, com evidencia e alternativa.

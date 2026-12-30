@@ -23,6 +23,8 @@ description: Regua mecanica de pesquisa em 3 niveis (0/1/2), 4 canais complement
 | **1 (pesquisa curta)** | Duvida pontual, risco medio ou sintaxe/API especifica | Consulte 1 a 2 fontes primarias, confirme e pare. |
 | **2 (pesquisa profunda)** | Alto risco, auditoria, escolha estrutural ou tema conflitante | Execute os **4 canais complementares** + **passagem cega**. |
 
+Os 4 canais e a passagem cega são conferidos por quem revisa, sem comando mecânico.
+
 ## Fluxo (Nivel 2)
 
 1. **Canal 1 — Codigo e docs locais**: leia o codigo real, testes e contratos do proprio projeto.

@@ -16,7 +16,7 @@
 
 ## Fluxo sugerido no T3 Code
 
-1. **Manejo pela IA:** toda operacao suportada por ferramentas T3 (projetos, worktrees, lancamento/renomeacao/organizacao de threads, layout da sidebar, rotinas agendadas e handoff remoto) deve ser executada pela propria IA — sem empurrar cliques manuais ao usuario, pedindo aprovacao apenas em acoes irreversiveis ou credenciais (`request_secret`).
+1. **Manejo pela IA:** toda operacao suportada por ferramentas T3 (projetos, worktrees, lancamento/renomeacao/organizacao de threads, layout da sidebar, rotinas agendadas e handoff remoto) deve ser executada pela propria IA — sem empurrar cliques manuais ao usuario, pedindo aprovacao apenas em acoes irreversiveis ou credenciais (`request_secret`). Única exceção: mover a própria thread para outro projeto é um clique na interface, porque não há ferramenta para isso.
 2. Antes da primeira delegacao na thread (e por `environmentId` remoto), consulte `orchestrator_capabilities` para ler provedores ativos (Codex, Claude, Antigravity, OpenCode, Cursor), modelos e `options` validos — nunca chute nomes de modelo.
 3. Mapeie os 7 papeis de `skills/orquestrar/SKILL.md` para as primitivas do T3 Code:
    - Tarefa pequena e reversivel no repositorio atual: execute direto, sem delegar.

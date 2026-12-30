@@ -38,9 +38,9 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Diagnóstico (preflight)
         run: python -B engstack.py doctor --json
-      - name: Testes unitários e de integração
-        run: python -B -m unittest discover -s testes -v
       - name: Contraprovas do repertório
         run: |
           python -B docs/repertorio/documentacao/experimentos/test_regressao.py
           python -B docs/repertorio/qualidade/testar_oraculo.py
+      - name: Testes unitários e de integração
+        run: python -B -m unittest discover -s testes -v

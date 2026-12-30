@@ -22,6 +22,8 @@ Cada degrau soma ao anterior. Não cobre o de cima para quem está embaixo.
 - Registrar versão, commit, migrações incluídas e SHA-256 do artefato/imagem.
 
 ## Prova mínima
+
+Conferência manual: sem verificador no núcleo; item não feito sai como NAO_MEDIDO.
 - Subir o serviço em ambiente isolado com dados sintéticos: startup confirma inicialização; liveness detecta um processo incapaz de recuperar, sem reiniciar por falha temporária de dependência; readiness recusa tráfego quando a operação útil não é possível. Prove saúde funcional com consulta real, não apenas HTTP 200.
 - Exercitar operação principal ponta a ponta (criar, consultar, atualizar, erro de validação e idempotência), timeouts, retry com backoff+jitter/circuit breaker, rate limit, limite de payload por camada e logs estruturados assíncronos sem segredos/PII.
 - Conferir fronteira AppSec aplicável ([prontidao.md](../skills/seguranca/prontidao.md)): security headers/CORS/SSRF, Auth/MFA/IDOR por recurso e tenant, assinatura + anti-replay em webhooks, anti-SQLi e validação de uploads.

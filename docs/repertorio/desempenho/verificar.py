@@ -81,7 +81,11 @@ def main():
     if not __debug__:
         raise SystemExit('modo otimizado (-O) não permitido')
     folder=Path(__file__).resolve().parent
-    data=json.loads((Path(sys.argv[1]) if len(sys.argv)>1 else folder/'recibo.json').read_text())
+    recibo=Path(sys.argv[1]) if len(sys.argv)>1 else folder/'recibo.json'
+    if not recibo.is_file():
+        print(f'uso: verificar.py RECIBO.json (arquivo ausente: {recibo.name})',file=sys.stderr)
+        raise SystemExit(2)
+    data=json.loads(recibo.read_text(encoding='utf-8'))
     logic=(folder/'experimentos.py').read_bytes()
     verify(data,logic)
     def reject(bad,expected):
@@ -118,7 +122,7 @@ def main():
     for args in ([str(folder/'experimentos.py')],
                  [str(folder/'experimentos.py'),'worker','stream','0'],
                  [str(folder/'verificar.py')]):
-        proc=subprocess.run([sys.executable,'-I','-B','-O',*args],capture_output=True,text=True)
+        proc=subprocess.run([sys.executable,'-X','utf8','-I','-B','-O',*args],capture_output=True,text=True,encoding='utf-8',errors='replace')
         check(proc.returncode!=0 and not proc.stdout and 'modo otimizado (-O) não permitido' in proc.stderr,'falso verde: CLI otimizada')
     probe=(
         "import importlib.util,sys;"
@@ -126,7 +130,7 @@ def main():
         "bench=importlib.util.module_from_spec(spec);spec.loader.exec_module(bench);"
         "bench.values=lambda:iter([0]);bench.memchild('stream',False)"
     )
-    proc=subprocess.run([sys.executable,'-I','-B','-O','-c',probe,str(folder/'experimentos.py')],capture_output=True,text=True)
+    proc=subprocess.run([sys.executable,'-X','utf8','-I','-B','-O','-c',probe,str(folder/'experimentos.py')],capture_output=True,text=True,encoding='utf-8',errors='replace')
     check(proc.returncode!=0 and not proc.stdout and 'ValueError: soma incorreta' in proc.stderr,'falso verde: oráculo otimizado')
     print('PASS: recibo consistente; 11 mutações recusadas, dois casos positivos (empates/null), quatro contraprovas com -O.')
 

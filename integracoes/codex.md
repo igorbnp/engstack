@@ -1,5 +1,7 @@
 # Integracao com Codex
 
+`python` é o Python 3.11 ou mais novo. No Windows, se `python` não funcionar (alias da Store), use o caminho completo do interpretador com `-X utf8`.
+
 ## Configuracao minima (por repositorio)
 
 1. Copie o modelo de [entrada-minima.md](entrada-minima.md) para o `AGENTS.md` na raiz do repositorio alvo.
