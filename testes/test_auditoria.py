@@ -115,8 +115,8 @@ class AuditoriaTest(unittest.TestCase):
         self.assertEqual([], buracos)
         self.assertIn("(mesmo defeito: A04 `README.md:1`)", texto)
         self.assertNotIn("- A04 ", texto)
-        with (self.saida / "decisoes.md").open("a", encoding="utf-8") as f:
-            f.write("A03 | repete | A99\n")
+        p = self.saida / "decisoes.md"
+        p.write_text(p.read_text(encoding="utf-8").replace("A03 | recusa | comando existe", "A03 | repete | A99"), encoding="utf-8")
         texto, buracos = a.fechar(self.saida)
         self.assertIn("A03: repete precisa apontar", buracos[0])
         self.assertIn("cita comando velho", texto)
@@ -188,6 +188,27 @@ class AuditoriaTest(unittest.TestCase):
             with self.subTest(novo=novo):
                 p.write_text(original.replace(velho, novo), encoding="utf-8")
                 self.assertIn("respostas mudaram", " ".join(a.fechar(self.saida)[1]))
+
+    def test_enfeite_de_markdown_nao_some_com_achado(self):
+        plano = a.preparar(self.alvo, self.saida)
+        resto = "| a.py:1 | perde venda | rodou | guardar"
+        for linha in (f"**GRAVE** {resto}", f"* GRAVE {resto}", f"1. **Grave** {resto}", f"> `GRAVE` {resto}", f"| GRAVE {resto} |", f"- __grave__ {resto}"):
+            with self.subTest(linha=linha):
+                self.responder(plano, f"PECA | x | manter | bom\n{linha}\n")
+                _, respostas, buracos = a.ler(self.saida)
+                self.assertEqual([], buracos)
+                self.assertEqual(("GRAVE", "guardar"), (respostas["parte-01"]["achados"][0]["grau"], respostas["parte-01"]["achados"][0]["conserto"]))
+        for linha in ("GRAVE: a.py perde venda", "Achei um problema grave em a.py.", "CRITICO | a.py:1 | x | y | z", "| Grau | Onde |"):
+            with self.subTest(linha=linha):
+                self.responder(plano, f"PECA | x | manter | bom\n{linha}\n")
+                self.assertIn("linha ilegivel", " ".join(a.ler(self.saida)[2]))
+        self.responder(plano, "# Parte\n\nNADA: li tudo e rodei os testes\n")
+        self.assertEqual([], a.ler(self.saida)[2])
+
+    def test_duas_decisoes_para_o_mesmo_achado_nao_fecham(self):
+        _, decisoes = self._dois_graves()
+        decisoes.write_text("CONCLUSAO | x\n**A01** | confirma | vi\nA02 | confirma | vi\nA01 | recusa | nao\n", encoding="utf-8")
+        self.assertEqual(["duas decisoes para o mesmo achado: A01"], a.fechar(self.saida)[1])
 
     def test_veredito_duplo_vale_o_que_pede_acao(self):
         self.responder(a.preparar(self.alvo, self.saida), "PECA | x | manter, melhorar | bom, mas falta teste\n")
