@@ -91,6 +91,8 @@ class TestErrataConcorrencia(unittest.TestCase):
         aceitos = sum(resultado == "ok" for resultado, _ in res)
         # O resumo da linha de base preserva se a perda foi silenciosa.
         diagnostico = f"aceitos={aceitos}/80 entradas={len(dados)}/82 ausentes={len(esperados-achados)}"
+        # "recusado" = trava ocupada alem do prazo; "io" = falha do sistema de arquivos.
+        diagnostico += f" motivos={sorted({r for r, _ in res if r != 'ok'})}"
         self.assertEqual(aceitos, 80, diagnostico)
         self.assertEqual(achados, esperados, diagnostico)
         self.assertEqual(len(dados), 82, diagnostico)

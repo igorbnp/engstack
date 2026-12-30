@@ -171,7 +171,9 @@ def _gravar_registro(registro_path: pathlib.Path, registro: dict[str, Any]) -> N
             os.fsync(arquivo.fileno())
         # Ponto de publicacao: antes, falhas nao alteram o arquivo antigo;
         # depois, o registro novo ja pode estar visivel aos leitores.
-        os.replace(tmp, registro_path)
+        from ferramentas.memoria.modelo import trocar_arquivo
+
+        trocar_arquivo(tmp, registro_path)
         try:
             _sincronizar_diretorio(registro_path.parent)
         except OSError as exc:

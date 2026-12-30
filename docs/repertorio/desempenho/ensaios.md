@@ -1,6 +1,6 @@
 # Três ensaios de decisão, não três promessas para produção
 
-**Receita:** Python 3 stdlib e armazenamento temporário privado. Não instalar ferramentas. Para apenas conferir o histórico: `python3 -I -B verificar.py`. Para refazer **sem sobrescrever** o recibo, a partir desta pasta:
+**Receita:** Python 3 stdlib e armazenamento temporário privado. Não instalar ferramentas. O recibo da execução original não está no repositório: gere um novo, a partir desta pasta, e confira:
 
 ```sh
 D=$(mktemp -d /var/tmp/engstack-perf.XXXXXXXX)

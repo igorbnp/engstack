@@ -65,11 +65,13 @@ def chromium(
         base = Path(str(base_env))
         if base.is_dir():
             padroes = (
-                "chromium-*/chrome-win/chrome.exe",
-                "chromium-*/chrome-linux/chrome",
+                "chromium-*/chrome-win*/chrome.exe",
+                "chromium-*/chrome-linux*/chrome",
                 "chromium-*/chrome-mac/Chromium.app/Contents/MacOS/Chromium",
-                "chromium_headless_shell-*/chrome-win/headless_shell.exe",
-                "chromium_headless_shell-*/chrome-linux/headless_shell",
+                "chromium_headless_shell-*/chrome-*-win*/chrome-headless-shell.exe",
+                "chromium_headless_shell-*/chrome-*-linux*/chrome-headless-shell",
+                "chromium_headless_shell-*/chrome-win*/headless_shell.exe",
+                "chromium_headless_shell-*/chrome-linux*/headless_shell",
             )
             for padrao in padroes:
                 achados = sorted(c for c in base.glob(padrao) if c.is_file())

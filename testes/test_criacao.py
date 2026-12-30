@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import os
 import shutil
 import struct
@@ -18,6 +19,8 @@ if str(RAIZ_ENGSTACK) not in sys.path:
     sys.path.insert(0, str(RAIZ_ENGSTACK))
 
 from ferramentas.criacao import plataforma, prosa, som, tokens, valor
+
+ROOT = Path(__file__).resolve().parents[1]
 
 TOKENS_CSS_VALIDO = """
 :root {
@@ -83,6 +86,54 @@ class TestTokens(unittest.TestCase):
 
         # Determinismo byte a byte
         self.assertEqual(artefatos, tokens.gerar_de_css(TOKENS_CSS_VALIDO))
+
+    def test_tokens_tema_escuro_em_media_nao_troca_o_claro(self) -> None:
+        claro, escuro = tokens.parse_temas_css(TOKENS_CSS_VALIDO)
+        corpo = "".join(f"{k}:{v};" for k, v in escuro.items() if claro.get(k) != v)
+        base = ":root{" + "".join(f"{k}:{v};" for k, v in claro.items()) + "}"
+        for seletor in (":root", ':root:not([data-tema="claro"])', ":root:not([data-tema='claro'])"):
+            css = f"{base}@media (prefers-color-scheme: dark) {{ {seletor} {{ {corpo} }} }}"
+            with self.subTest(seletor=seletor):
+                self.assertEqual(tokens.parse_temas_css(css), (claro, escuro))
+        estreita = base + "@media (max-width: 400px) { :root { --cor-fundo: #000000; } }" + f':root[data-tema="escuro"]{{{corpo}}}'
+        self.assertEqual(tokens.parse_temas_css(estreita), (claro, escuro))
+        for ruim in (base, base + "@media (prefers-color-scheme: dark) { :root { --cor-fundo: #000000;"):
+            with self.assertRaises(ValueError):
+                tokens.parse_temas_css(ruim)
+
+    def test_tokens_css_gerado_segue_o_sistema_e_volta_a_ser_lido(self) -> None:
+        css = tokens.gerar_de_css(TOKENS_CSS_VALIDO)["tokens.css"]
+        self.assertIn("@media (prefers-color-scheme: dark)", css)
+        self.assertEqual((css.count("color-scheme: light;"), css.count("color-scheme: dark;")), (1, 2))
+        self.assertEqual(tokens.parse_temas_css(css), tokens.parse_temas_css(TOKENS_CSS_VALIDO))
+
+    def test_ferramentas_rodam_pelo_comando_do_readme_sem_aviso(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            pasta = Path(tmp)
+            (pasta / "base.css").write_text(TOKENS_CSS_VALIDO, encoding="utf-8")
+            (pasta / "t.md").write_text("O app organiza as fotos.", encoding="utf-8")
+            for args, rc, trecho in (
+                (["tokens", "--css", str(pasta / "base.css"), "--saida", str(pasta / "d")], 0, "gerado em"),
+                (["tokens", "--raiz", str(pasta)], 1, "--css"),
+                (["prosa", "lint", str(pasta / "t.md")], 0, ""),
+            ):
+                proc = subprocess.run([sys.executable, "-B", "-m", f"ferramentas.criacao.{args[0]}", *args[1:]],
+                                      cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+                self.assertEqual(proc.returncode, rc, proc.stderr)
+                self.assertIn(trecho, proc.stdout + proc.stderr)
+                self.assertNotIn("Warning", proc.stderr)
+
+    def test_chromium_nas_pastas_novas_e_antigas_do_playwright(self) -> None:
+        for rel in ("chromium-1248/chrome-win64/chrome.exe", "chromium-1100/chrome-win/chrome.exe",
+                    "chromium-1248/chrome-linux64/chrome", "chromium-1100/chrome-linux/chrome",
+                    "chromium_headless_shell-1248/chrome-headless-shell-win64/chrome-headless-shell.exe",
+                    "chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell"):
+            with self.subTest(rel=rel), tempfile.TemporaryDirectory() as tmp, \
+                    mock.patch.dict(os.environ, {"ENGSTACK_CHROMIUM_BIN": "", "PLAYWRIGHT_BROWSERS_PATH": ""}):
+                alvo = Path(tmp) / rel
+                alvo.parent.mkdir(parents=True)
+                alvo.write_bytes(b"x")
+                self.assertEqual(Path(plataforma.chromium(browsers_path=tmp)), alvo)
 
     def test_tokens_comparam_limiar_antes_de_arredondar(self) -> None:
         # Protege o outro calculador de contraste: texto e controles.
@@ -177,6 +228,16 @@ class TestProsaENota(unittest.TestCase):
         with mock.patch.object(prosa, "_padrao", wraps=prosa._padrao) as compilar:
             self.assertEqual(prosa.lint_prosa("", listas=listas), [])
             compilar.assert_not_called()
+
+    def test_lint_prosa_pega_expressao_com_ou_sem_acento_e_mostra_o_original(self) -> None:
+        for texto, achado in (
+            ("O app não apenas organiza.", "não apenas"), ("O app nao apenas organiza.", "nao apenas"),
+            ("O app na\u0303o apenas organiza.", "não apenas"), ("Sem dúvida, é bom.", "Sem dúvida"),
+            ("Naquela manhã chuvosa, saiu.", "Naquela manha chuvosa"), ("Uma tapeçaria de sons.", "tapeçaria de"),
+        ):
+            with self.subTest(texto=texto):
+                self.assertIn(achado, [a[3] for a in prosa.lint_prosa(texto)])
+        self.assertEqual(prosa.lint_prosa("O app organiza as fotos por data."), [])
 
     def test_lint_prosa_pega_sinais_e_ignora_cercas(self) -> None:
         texto = (

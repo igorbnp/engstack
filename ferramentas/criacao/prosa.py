@@ -68,6 +68,13 @@ NAO_ADJ = {
 }
 
 
+def _sem_acento(texto: str) -> str:
+    """Tira acento mantendo uma letra por letra, para as posicoes continuarem valendo."""
+    return "".join(
+        unicodedata.normalize("NFD", c)[0] if ord(c) > 127 else c for c in unicodedata.normalize("NFC", texto)
+    )
+
+
 def norm(texto: str) -> str:
     s = unicodedata.normalize("NFD", texto.strip().lower())
     return "".join(c for c in s if unicodedata.category(c) != "Mn")
@@ -154,7 +161,7 @@ def _palavras(frase: str) -> list[str]:
 
 def _padrao(item: str, nome: bool) -> re.Pattern[str]:
     fim = r"(?!\w)" if nome else ""
-    return re.compile(r"(?<!\w)" + re.escape(item) + fim, re.I | re.U)
+    return re.compile(r"(?<!\w)" + re.escape(_sem_acento(item)) + fim, re.I | re.U)
 
 
 def lint_prosa(
@@ -180,8 +187,10 @@ def lint_prosa(
     padroes = [(_padrao(item, tipo == "nome"), tipo) for item, tipo in itens] if pars else []
     for inicio, par in pars:
         usados: list[tuple[int, int]] = []
+        par = unicodedata.normalize("NFC", par)
+        chao = _sem_acento(par)
         for padrao, tipo in padroes:
-            for m in padrao.finditer(par):
+            for m in padrao.finditer(chao):
                 if any(a < m.end() and m.start() < b for a, b in usados):
                     continue
                 usados.append((m.start(), m.end()))
@@ -190,13 +199,13 @@ def lint_prosa(
                     "forte": ("expressao de IA", "forte"),
                     "comum": ("expressao comum", "fraco"),
                 }[tipo]
-                achados.append((_linha(inicio, par, m.start()), grau, sinal, m.group(0)))
+                achados.append((_linha(inicio, par, m.start()), grau, sinal, par[m.start() : m.end()]))
 
     if pars:
         inicio, par = pars[0]
         primeira = par.lstrip()
         for ab in cfg.get("aberturas", ()):
-            if re.match(re.escape(ab) + r"(?!\w)", primeira, re.I | re.U):
+            if re.match(re.escape(_sem_acento(ab)) + r"(?!\w)", _sem_acento(primeira), re.I | re.U):
                 achados.append((inicio, "fraco", "abertura fraca", ab))
                 break
 

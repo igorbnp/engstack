@@ -10,8 +10,8 @@ Use estes dois ensaios quando um **estado antigo continua válido**, mas a próx
 **Reprodução offline**, na raiz (Python 3.11+, stdlib):
 
 ```sh
-python -B testes/test_durabilidade.py --controle-defeituoso -v
-python -B testes/test_durabilidade.py -v
+python -B docs/provas/exemplos/test_durabilidade.py --controle-defeituoso -v
+python -B docs/provas/exemplos/test_durabilidade.py -v
 ```
 
 O primeiro comando **deve sair com 1**: a oficina emite B com duas práticas de gravura quando são exigidas três; a rota segue incompleta, mas a terceira visita é bloqueada após preencher as duas posições de histórico. O segundo **deve sair com 0**: mantém o certificado A, emite B só ao cumprir a condição, avança até a quarta parada e não duplica o último efeito. Em ambos, dois controles confirmam que os mutantes são reprovados pelo desvio específico, não por simples erro de execução.

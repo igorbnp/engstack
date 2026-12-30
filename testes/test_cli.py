@@ -374,6 +374,17 @@ class TestEngstackDocumentos(unittest.TestCase):
         for g in range(1, 6):
             self.assertIn(f"| G{g} |", testar)
 
+    def test_arquivos_citados_em_comandos_da_documentacao_existem(self) -> None:
+        """Instrucao que aponta para arquivo removido so aparece quando alguem tenta seguir."""
+        faltam = []
+        for doc in [*ROOT.glob("**/*.md")]:
+            texto = doc.read_text(encoding="utf-8")
+            for bloco in re.findall(r"```(?:sh|bash|powershell)?\n(.*?)```", texto, re.S):
+                for alvo in re.findall(r"^\s*python[\d.]*\s+(?:-[A-Za-z]+\s+)*([\w./-]+\.py)", bloco, re.M):
+                    if not ((ROOT / alvo).exists() or (doc.parent / alvo).exists()):
+                        faltam.append(f"{doc.relative_to(ROOT).as_posix()} -> {alvo}")
+        self.assertEqual(faltam, [])
+
     def test_guias_modulares_sob_demanda_e_audit_skill_limpo(self) -> None:
         prontidao = (ROOT / "skills" / "seguranca" / "prontidao.md").read_text(encoding="utf-8")
         for bloco in ("Bloco A", "Bloco B", "Bloco C", "Bloco D", "Bloco E", "Bloco F"):

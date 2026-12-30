@@ -9,7 +9,7 @@ O contrato já separa construção, verificação, destino e efeito. O repertór
 ## Contraprova opcional reproduzível
 
 ```sh
-python -B -m unittest discover -s testes -p test_documento_estrutura.py -v
+python -B -m unittest discover -s docs/provas/exemplos -p test_documento_estrutura.py -v
 ```
 
 Fixture original, mínima, PDF 1.4 sem tags, criada em diretório temporário só com stdlib; três trechos ASCII em posições fixas. O oráculo literal requer “Amostra ficticia”, “Item Azul: 7” e “Item Ouro: 9” nessa ordem. O defeito de reordenar operadores mantém as coordenadas e o PPM renderizado por `pdftoppm` byte a byte idêntico, mas `pdftotext -raw` lê em ordem distinta. O controle de valor (7→8) quebra render e extração. O correto satisfaz ambos. O modo raw é intencional: outros modos podem inferir a mesma ordem pelo layout; nenhum destes substitui leitura por tags. A prova não usa documento real de terceiros nem representa conformidade PDF/UA, WCAG ou tecnologia assistiva. Sem Poppler, skip explícito `NAO_MEDIDO`; não instalar automaticamente para qualificar a suíte core.

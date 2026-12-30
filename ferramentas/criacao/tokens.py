@@ -1,6 +1,10 @@
 """Validacao de contraste WCAG e exportacao deterministica de tokens (CSS, JSON e QML).
 
 Apenas biblioteca padrao Python 3.11+, sem rede, saida LF sem BOM.
+
+Entrada: um CSS com variaveis `--cor-*` em `#rrggbb` no `:root` (tema claro) e o
+tema escuro em `:root[data-tema="escuro"]` ou em
+`@media (prefers-color-scheme: dark)`. Com os dois, precisam ser iguais.
 """
 from __future__ import annotations
 
@@ -28,36 +32,66 @@ _REGRA = re.compile(r"([^{}]+)\{([^{}]*)\}")
 _DECL = re.compile(r"(--[\w-]+)\s*:\s*([^;]+);")
 
 
-def _blocos(css: str) -> dict[str, dict[str, str]]:
-    """Extrai declaracoes de seletores exatos; a ultima declaracao vence."""
-    limpo = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+_ESCURO = ':root[data-tema="escuro"]'
+_AUTOMATICO = ':root:not([data-tema="claro"])'
+
+
+def _separar_media(css: str) -> tuple[str, str]:
+    """``(regras soltas, regras dentro de prefers-color-scheme: dark)``.
+
+    Outras ``@media`` ficam de fora: um ``:root`` de tela estreita nao e tema.
+    """
+    soltas: list[str] = []
+    escuras: list[str] = []
+    pos = 0
+    while (ini := css.find("@media", pos)) >= 0:
+        soltas.append(css[pos:ini])
+        abre = css.find("{", ini)
+        if abre < 0:
+            raise ValueError("tokens CSS: @media sem bloco")
+        nivel, fim = 1, abre + 1
+        while fim < len(css) and nivel:
+            nivel += {"{": 1, "}": -1}.get(css[fim], 0)
+            fim += 1
+        if nivel:
+            raise ValueError("tokens CSS: chave de @media nao fechada")
+        if re.search(r"prefers-color-scheme\s*:\s*dark", css[ini:abre]):
+            escuras.append(css[abre + 1 : fim - 1])
+        pos = fim
+    soltas.append(css[pos:])
+    return "".join(soltas), "".join(escuras)
+
+
+def _declaracoes(css: str, seletores: tuple[str, ...]) -> dict[str, dict[str, str]]:
+    """Declaracoes por seletor exato; a ultima vence."""
     out: dict[str, dict[str, str]] = {}
-    for m in _REGRA.finditer(limpo):
-        seletor = m.group(1).strip()
-        if seletor not in (":root", ':root[data-tema="escuro"]', ':root:not([data-tema="claro"])'):
-            continue
-        destino = out.setdefault(seletor, {})
-        for nome, valor in _DECL.findall(m.group(2)):
-            destino[nome] = valor.strip()
+    for m in _REGRA.finditer(css):
+        for seletor in (s.strip().replace("'", '"') for s in m.group(1).split(",")):
+            if seletor in seletores:
+                out.setdefault(seletor, {}).update((n, v.strip()) for n, v in _DECL.findall(m.group(2) + ";"))
     return out
 
 
 def parse_temas_css(css_texto: str) -> tuple[dict[str, str], dict[str, str]]:
     """Le temas claro e escuro de uma string CSS."""
-    blocos = _blocos(css_texto.lstrip("\ufeff").replace("\r\n", "\n"))
+    limpo = re.sub(r"/\*.*?\*/", "", css_texto.lstrip("\ufeff").replace("\r\n", "\n"), flags=re.S)
+    soltas, media = _separar_media(limpo)
+    blocos = _declaracoes(soltas, (":root", _ESCURO, _AUTOMATICO))
     claro = dict(blocos.get(":root", {}))
     if not claro:
         raise ValueError("tokens CSS: bloco :root ausente ou vazio")
-    bloco_escuro = blocos.get(':root[data-tema="escuro"]')
-    bloco_media = blocos.get(':root:not([data-tema="claro"])')
-    if bloco_escuro is None:
-        raise ValueError("tokens CSS: bloco :root[data-tema=\"escuro\"] ausente")
-    escuro = {**claro, **bloco_escuro}
-    if bloco_media is not None:
-        media = {**claro, **bloco_media}
-        if escuro != media:
-            raise ValueError("tokens CSS: tema escuro divergente do @media prefers-color-scheme")
-    return claro, escuro
+    # O seletor automatico solto e aceito por compatibilidade com arquivos antigos.
+    automaticos = {**blocos.get(_AUTOMATICO, {})}
+    for bloco in _declaracoes(media, (":root", _AUTOMATICO)).values():
+        automaticos.update(bloco)
+    explicito = blocos.get(_ESCURO)
+    if explicito is None and not automaticos:
+        raise ValueError(
+            "tokens CSS: tema escuro ausente; use :root[data-tema=\"escuro\"] ou @media (prefers-color-scheme: dark)"
+        )
+    if explicito is not None and automaticos and {**claro, **explicito} != {**claro, **automaticos}:
+        raise ValueError("tokens CSS: tema escuro divergente do @media prefers-color-scheme")
+    return claro, {**claro, **(explicito if explicito is not None else automaticos)}
 
 
 def temas(raiz: Path) -> tuple[dict[str, str], dict[str, str]]:
@@ -105,11 +139,12 @@ def conferir(
 
 
 def exportar_css(claro: dict[str, str], escuro: dict[str, str]) -> str:
-    linhas = ["/* Gerado por ferramentas/criacao/tokens.py. Nao editar a mao. */", "", ":root {"]
+    linhas = ["/* Gerado por ferramentas/criacao/tokens.py. Nao editar a mao. */", "", ":root {", "  color-scheme: light;"]
     linhas += [f"  {k}: {v};" for k, v in claro.items()]
-    linhas += ["}", "", ':root[data-tema="escuro"] {']
-    linhas += [f"  {k}: {v};" for k, v in escuro.items() if v != claro.get(k)]
-    linhas += ["}", ""]
+    mudancas = ["color-scheme: dark;"] + [f"{k}: {v};" for k, v in escuro.items() if v != claro.get(k)]
+    linhas += ["}", "", f"{_ESCURO} {{", *(f"  {m}" for m in mudancas), "}"]
+    # Sem isto, quem usa o sistema no escuro via o tema claro ate escolher.
+    linhas += ["", "@media (prefers-color-scheme: dark) {", f"  {_AUTOMATICO} {{", *(f"    {m}" for m in mudancas), "  }", "}", ""]
     return "\n".join(linhas)
 
 
@@ -182,13 +217,17 @@ def escrever(destino: Path, artefatos: dict[str, str]) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--raiz", type=Path, default=Path.cwd())
-    ap.add_argument("--saida", type=Path, default=None)
-    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--raiz", type=Path, default=Path.cwd(), help="pasta que contem tokens/base.css (padrao: atual)")
+    ap.add_argument("--css", type=Path, default=None, help="arquivo CSS de entrada, em vez de <raiz>/tokens/base.css")
+    ap.add_argument("--saida", type=Path, default=None, help="pasta de saida (padrao: <raiz>/dist)")
+    ap.add_argument("--check", action="store_true", help="so confere se a saida esta em dia")
     a = ap.parse_args(argv)
     destino = a.saida or (a.raiz / "dist")
     try:
-        artefatos = gerar(a.raiz)
+        artefatos = gerar_de_css(a.css.read_text(encoding="utf-8-sig")) if a.css else gerar(a.raiz)
+    except FileNotFoundError as exc:
+        print(f"FALHA: nao achei {exc.filename}. Informe --css <arquivo> (formato em --help).", file=sys.stderr)
+        return 1
     except (OSError, ValueError) as exc:
         print(f"FALHA: {exc}", file=sys.stderr)
         return 1

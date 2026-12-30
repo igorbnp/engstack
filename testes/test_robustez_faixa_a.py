@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import sys
 import tempfile
@@ -132,6 +133,40 @@ class TestRobustezFaixaA(unittest.TestCase):
                     res = verify_receipt(spec, recibo)
                     self.assertEqual(res["status"], "STALE")
                     self.assertTrue(res["motivos"])
+
+
+class TestTrocaDeArquivo(unittest.TestCase):
+    """No Windows, antivirus ou indexador segura o arquivo por milissegundos."""
+
+    def test_espera_o_arquivo_ser_solto_e_nao_esconde_falha_permanente(self) -> None:
+        from unittest import mock
+
+        from ferramentas.memoria import modelo
+
+        real, chamadas = os.replace, []
+
+        def preso_duas_vezes(origem, destino):
+            chamadas.append(origem)
+            if len(chamadas) < 3:
+                raise PermissionError(5, "em uso")
+            return real(origem, destino)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            novo, alvo = Path(tmp) / "novo", Path(tmp) / "alvo"
+            novo.write_text("2", encoding="utf-8")
+            alvo.write_text("1", encoding="utf-8")
+            with mock.patch.object(modelo.sys, "platform", "win32"), \
+                    mock.patch.object(modelo.os, "replace", preso_duas_vezes):
+                modelo.trocar_arquivo(novo, alvo)
+            self.assertEqual((len(chamadas), alvo.read_text(encoding="utf-8")), (3, "2"))
+            for plataforma, minimo in (("win32", 2), ("linux", 1)):
+                sempre = mock.Mock(side_effect=PermissionError(13, "negado"))
+                with mock.patch.object(modelo.sys, "platform", plataforma), \
+                        mock.patch.object(modelo.os, "replace", sempre), self.assertRaises(PermissionError):
+                    modelo.trocar_arquivo(novo, alvo, prazo_s=0.1)
+                self.assertGreaterEqual(sempre.call_count, minimo)
+                if plataforma == "linux":
+                    self.assertEqual(sempre.call_count, 1)
 
 
 if __name__ == "__main__":

@@ -109,6 +109,18 @@ engstack/
   testes/                # Suite de testes unittest offline
 ```
 
+## Ferramentas de criacao
+
+Sem dependencia externa. Rode da raiz do Engstack:
+
+| Comando | Para que serve |
+|---|---|
+| `python -m ferramentas.criacao.prosa lint texto.md` | Aponta cliche, frase longa e fechos repetidos |
+| `python -m ferramentas.criacao.prosa nota critica.md` | Confere a nota dada por um critico que nao e o autor |
+| `python -m ferramentas.criacao.tokens --css base.css --saida dist` | Mede contraste e gera CSS, JSON e QML com tema claro e escuro |
+
+`som.py`, `valor.py` e `plataforma.py` sao bibliotecas: `from ferramentas.criacao import som`.
+
 ## Skills disponiveis (`skills/`)
 
 `orquestrar`, `pesquisar`, `planejar`, `construir`, `criar`, `revisar`, `provar`, `memoria`, `seguranca`, `otimizar-ia`, [`enxugar`](skills/enxugar/SKILL.md).
