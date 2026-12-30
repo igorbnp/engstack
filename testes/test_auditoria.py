@@ -113,13 +113,70 @@ class AuditoriaTest(unittest.TestCase):
             f.write("A04 | repete | A01\n")
         texto, buracos = a.fechar(self.saida)
         self.assertEqual([], buracos)
-        self.assertIn("(mesmo defeito: A04)", texto)
+        self.assertIn("(mesmo defeito: A04 `README.md:1`)", texto)
         self.assertNotIn("- A04 ", texto)
         with (self.saida / "decisoes.md").open("a", encoding="utf-8") as f:
             f.write("A03 | repete | A99\n")
         texto, buracos = a.fechar(self.saida)
         self.assertIn("A03: repete precisa apontar", buracos[0])
         self.assertIn("cita comando velho", texto)
+
+    def _dois_graves(self):
+        plano = a.preparar(self.alvo, self.saida)
+        self.responder(plano, "GRAVE | app/caixa.py:9 | perde venda | rodou | guardar\nGRAVE | app/loja.py:2 | some estoque | rodou | travar\nMEDIO | README.md:1 | cita velho | leu | trocar\n")
+        a.dossie(self.saida)
+        return plano, self.saida / "decisoes.md"
+
+    def test_numero_fica_preso_ao_achado_que_a_forte_leu(self):
+        plano, decisoes = self._dois_graves()
+        decisoes.write_text("A01 | confirma | vi\nA02 | recusa | nao acontece\n", encoding="utf-8")
+        self.assertEqual([], a.fechar(self.saida)[1])
+        self.responder(plano, "GRAVE | app/loja.py:2 | some estoque | rodou | travar\nGRAVE | app/caixa.py:9 | perde venda | rodou | guardar\nMEDIO | README.md:1 | cita velho | leu | trocar\n")
+        texto, buracos = a.fechar(self.saida)
+        self.assertIn("respostas mudaram depois do dossie", buracos[0])
+        self.assertNotIn("Recusado:", texto)
+        a.dossie(self.saida)
+        self.assertTrue((self.saida / "decisoes-vencidas.md").is_file())
+        self.assertEqual(["sem decisoes da IA forte"], a.fechar(self.saida)[1])
+
+    def test_repetir_exige_decisao_propria_no_destino(self):
+        _, decisoes = self._dois_graves()
+        decisoes.write_text("A01 | repete | A03\nA02 | confirma | vi\n", encoding="utf-8")
+        texto, buracos = a.fechar(self.saida)
+        self.assertIn("A01: repete precisa apontar", buracos[0])
+        self.assertIn("perde venda", texto)
+        decisoes.write_text("A01 | repete | A03\nA02 | confirma | vi\nA03 | recusa | ja mudou\n", encoding="utf-8")
+        self.assertIn("app/caixa.py:9", a.fechar(self.saida)[0])
+
+    def test_linha_torta_e_falta_de_decisao_deixam_parcial(self):
+        plano = a.preparar(self.alvo, self.saida)
+        self.responder(plano, "PECA | x | manter | bom\nGRAVE | app/caixa.py:9 | perde venda | rodou\n")
+        self.assertIn("linha ilegivel: GRAVE", " ".join(a.ler(self.saida)[2]))
+        self.responder(plano, "MÉDIO | README.md:1 | cita velho | leu | trocar\n")
+        a.dossie(self.saida)
+        self.assertEqual(["sem decisoes da IA forte"], a.fechar(self.saida)[1])
+        (self.saida / "decisoes.md").write_text("A01 | confirma | vi\nNOVO | MÉDIO | a.py:1 | outro defeito | leu | arrumar\nNOVO | GRAVE | faltou campo\n", encoding="utf-8")
+        texto, buracos = a.fechar(self.saida)
+        self.assertIn("outro defeito", texto)
+        self.assertEqual(1, len(buracos))
+        self.assertIn("decisao ilegivel: NOVO | GRAVE", buracos[0])
+
+    def test_arquivo_apagado_e_arquivo_novo_nao_passam_calados(self):
+        self.git("init", "-q")
+        self.git("add", "app", "docs", "README.md", "testes")
+        self.git("commit", "-qm", "base")
+        (self.alvo / "testes/test_caixa.py").unlink()
+        plano = a.preparar(self.alvo, self.saida, base="HEAD", testes=f'"{sys.executable}" -c "raise SystemExit(1)"')
+        self.assertEqual(["testes/test_caixa.py"], plano["removidos"])
+        self.assertIn("APAGADOS", (self.saida / "pedidos/geral-caminho.md").read_text(encoding="utf-8"))
+        self.responder(plano, "LEVE | README.md:1 | x | leu | y\n")
+        a.dossie(self.saida)
+        (self.saida / "decisoes.md").write_text("A01 | confirma | vi\n", encoding="utf-8")
+        texto, buracos = a.fechar(self.saida)
+        self.assertEqual([], buracos)
+        self.assertIn("terminou com codigo 1", texto)
+        (self.alvo / "app/novo.py").write_text("x", encoding="utf-8")
+        self.assertIn("arquivo criado depois do preparo (app/novo.py)", a.fechar(self.saida)[1])
 
     def test_saida_dentro_do_projeto_e_recusada_e_cli_responde(self):
         with self.assertRaises(ValueError):
