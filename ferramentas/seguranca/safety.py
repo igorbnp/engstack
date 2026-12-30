@@ -24,27 +24,28 @@ RX_CHAVE = re.compile(
 
 RX_CRED_URL = re.compile(r"\b[a-zA-Z][a-zA-Z0-9+.-]{0,63}://[^/:\s@]*:[^/\s@]+@")
 
+# Compartilhe a fronteira de palavra só entre alternativas consecutivas que a exigem.
 RX_SEGREDO = re.compile(
-    r"(?:\bgh[oprsu]_[A-Za-z0-9]{20,}"
-    r"|\bgithub_pat_[A-Za-z0-9_]{20,}"
-    r"|\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"
-    r"|\bxox[baprs]-[A-Za-z0-9-]{10,}"
-    r"|\b\d{8,10}:AA[A-Za-z0-9_-]{30,}"
-    r"|\bsk-ant-[A-Za-z0-9_-]{20,}"
-    r"|\bsk-proj-[A-Za-z0-9_-]{20,}"
-    r"|\bsk-(?:svcacct-)?[A-Za-z0-9_-]{20,}"
-    r"|\bAIza[A-Za-z0-9_-]{20,}"
-    r"|\b[sr]k_live_[A-Za-z0-9]{16,}"
-    r"|\beyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,}"
-    r"|\b[a-zA-Z][a-zA-Z0-9+.-]{0,63}://[^/:\s@]*:[^/\s@]+@"
+    r"(?:\b(?:gh[oprsu]_[A-Za-z0-9]{20,}"
+    r"|github_pat_[A-Za-z0-9_]{20,}"
+    r"|(?:AKIA|ASIA)[0-9A-Z]{16}\b"
+    r"|xox[baprs]-[A-Za-z0-9-]{10,}"
+    r"|\d{8,10}:AA[A-Za-z0-9_-]{30,}"
+    r"|sk-ant-[A-Za-z0-9_-]{20,}"
+    r"|sk-proj-[A-Za-z0-9_-]{20,}"
+    r"|sk-(?:svcacct-)?[A-Za-z0-9_-]{20,}"
+    r"|AIza[A-Za-z0-9_-]{20,}"
+    r"|[sr]k_live_[A-Za-z0-9]{16,}"
+    r"|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,}"
+    r"|[a-zA-Z][a-zA-Z0-9+.-]{0,63}://[^/:\s@]*:[^/\s@]+@)"
     r"""|(?i:(?:^|[{,\s])['"]?(?:[\w.-]*(?:password|passwd|senha|secret|token|api_key|apikey|_pass)|pwd)['"]?\s*[:=]\s*['"][^'"\s]{4,}['"])"""
     r"""|(?m:^[ \t]*(?:export[ \t]+)?[A-Z0-9_.-]*(?:PASSWORD|PASSWD|SENHA|SECRET|TOKEN|API_KEY|APIKEY|_PASS|PWD)[ \t]*=[ \t]*(?!(?:None|True|False|null|undefined|\$)\b)[^\s'"#;,(){}\[\]]{6,})"""
     r"|\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{20,}"
     r"|https?://(?:ptb\.|canary\.)?discord(?:app)?\.com/api/webhooks/\d{16,}/[A-Za-z0-9_-]{20,}"
     r"|https?://hooks\.slack\.com/services/T[A-Z0-9]{8,}/B[A-Z0-9]{8,}/[A-Za-z0-9]{20,}"
-    r"|\bglpat-[A-Za-z0-9_-]{16,}"
-    r"|\bhf_[A-Za-z0-9]{20,}"
-    r"|\bnpm_[A-Za-z0-9]{20,})"
+    r"|\b(?:glpat-[A-Za-z0-9_-]{16,}"
+    r"|hf_[A-Za-z0-9]{20,}"
+    r"|npm_[A-Za-z0-9]{20,}))"
 )
 
 # Caracteres invisíveis / bidi / formatadores explícitos (complementam categoria Unicode Cf)
