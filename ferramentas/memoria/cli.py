@@ -14,6 +14,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from ferramentas.seguranca import staged_audit
 from .ficha_tarefa import (
     FichaTarefa, atualizar_ficha_tarefa, carregar_ficha_tarefa, registrar_efeito_ficha_tarefa,
     salvar_ficha_tarefa,
@@ -74,9 +75,10 @@ def _avisar_ignoradas(itens: list[str]) -> None:
 def _nome_git(raiz: Path) -> str:
     """Nome configurado no Git; vazio se nao houver ou se for um e-mail."""
     try:
-        res = subprocess.run(["git", "-C", str(raiz), "config", "user.name"],
-                             capture_output=True, text=True, encoding="utf-8", timeout=10)
-    except (OSError, UnicodeDecodeError, subprocess.TimeoutExpired):
+        res = subprocess.run([staged_audit.caminho_git(), "-C", str(raiz), "config", "user.name"],
+                             capture_output=True, text=True, encoding="utf-8", timeout=10,
+                             env=staged_audit.git_env())
+    except (OSError, UnicodeDecodeError, subprocess.TimeoutExpired, staged_audit.GitNaoMedido):
         return ""
     nome = res.stdout.strip() if res.returncode == 0 else ""
     return "" if "@" in nome else nome

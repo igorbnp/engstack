@@ -149,7 +149,7 @@ Guias modulares sob demanda (carregados apenas quando a superficie ou o risco ex
 
 ## Templates (`templates/`)
 
-`contrato.md`, `adr.md`, `ficha-tarefa.json`, `errata.md`, `revisao.md`, `prova.json`.
+`contrato.md`, `adr.md`, `ficha-tarefa.json`, `errata.md`, `revisao.md`, `prova.json`, `critica.md`.
 
 O modelo `ficha-tarefa.json` e o unico formato de ficha de tarefa; `memoria tarefa ler --arquivo templates/ficha-tarefa.json` o aceita.
 

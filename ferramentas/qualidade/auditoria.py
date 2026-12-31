@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import unicodedata
@@ -86,8 +87,11 @@ GERAIS = {
 
 def _git(alvo: Path, *args: str) -> str | None:
     try:
-        r = subprocess.run(["git", "-C", str(alvo), "-c", "core.quotepath=false", *args], capture_output=True, timeout=60, check=False)
-    except (OSError, subprocess.TimeoutExpired):
+        r = subprocess.run(
+            [staged_audit.caminho_git(), "-C", str(alvo), "-c", "core.quotepath=false", *staged_audit.GUARDA_GIT, *args],
+            capture_output=True, timeout=60, check=False, env=staged_audit.git_env(),
+        )
+    except (OSError, subprocess.TimeoutExpired, staged_audit.GitNaoMedido):
         return None
     return r.stdout.decode("utf-8", "replace") if r.returncode == 0 else None
 
@@ -199,11 +203,16 @@ def _sha(p: Path) -> str:
 
 def _rodar_testes(alvo: Path, comando: str, limite: int) -> dict[str, Any]:
     try:
-        r = subprocess.run(comando, shell=True, cwd=alvo, capture_output=True, timeout=limite, check=False, stdin=subprocess.DEVNULL)
+        argv = shlex.split(comando, posix=True)
+        if not argv:
+            return {"comando": comando, "codigo": None, "fim": "comando de teste vazio"}
+        r = subprocess.run(argv, shell=False, cwd=alvo, capture_output=True, timeout=limite, check=False, stdin=subprocess.DEVNULL)
         texto = (r.stdout + r.stderr).decode("utf-8", "replace")
         return {"comando": comando, "codigo": r.returncode, "fim": "\n".join("<linha com segredo>" if safety.contem_segredo(x) else x for x in texto[-1500:].splitlines())}
     except subprocess.TimeoutExpired:
         return {"comando": comando, "codigo": None, "fim": f"passou de {limite} s"}
+    except (OSError, ValueError) as exc:
+        return {"comando": comando, "codigo": None, "fim": f"nao executou: {type(exc).__name__}"}
 
 
 def preparar(alvo: Path, saida: Path, *, pedido: str = "", base: str = "", testes: str = "", limite: int = 600) -> dict[str, Any]:

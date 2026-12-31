@@ -65,6 +65,14 @@ class AuditoriaTest(unittest.TestCase):
         self.assertEqual(1, len(partes))
         self.assertIn("app/loja.py", partes[0])
 
+    def test_comando_de_teste_nao_passa_por_shell(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            alvo = Path(tmp)
+            comando = f'"{sys.executable}" -c "print(1)" & echo tocou > marcador.txt'
+            r = a._rodar_testes(alvo, comando, 30)
+            self.assertEqual(0, r["codigo"])
+            self.assertFalse((alvo / "marcador.txt").exists())
+
     def test_buraco_nao_passa_calado(self):
         plano = a.preparar(self.alvo, self.saida)
         self.assertEqual(len(plano["partes"]), len(a.ler(self.saida)[2]))
