@@ -234,6 +234,19 @@ class TestStagedAudit(unittest.TestCase):
             self.assertTrue(res["flags_ocultas"])
 
 
+class TestColisaoArquivoPasta(unittest.TestCase):
+    def test_arquivo_e_pasta_que_so_mudam_na_caixa(self) -> None:
+        for nomes in (("Docs", "docs/b.txt"), ("docs", "DOCS/b.txt")):
+            with self.subTest(nomes=nomes), tempfile.TemporaryDirectory() as tmp:
+                repo = _init_repo(pathlib.Path(tmp) / "repo")
+                (repo / "x").write_text("limpo\n", encoding="utf-8")
+                _git(repo, "add", "x")
+                sha = subprocess.run(["git", "-C", str(repo), "rev-parse", ":x"], capture_output=True, text=True, check=True).stdout.strip()
+                for nome in nomes:
+                    _git(repo, "update-index", "--add", "--cacheinfo", f"100644,{sha},{nome}")
+                self.assertIn("colisao_case", {a["tipo"] for a in staged_audit.auditar_staged(repo)["achados"]})
+
+
 class TestHistoricoEPacoteGit(unittest.TestCase):
     def test_detecta_hook_ativo_e_config_perigosa(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -568,7 +581,7 @@ class TestPublicar(unittest.TestCase):
 
             with mock.patch.object(staged_audit, "auditar_staged", side_effect=medicao_incompleta):
                 resultado = publicar.exportar_copia_limpa(
-                    repo, dest, permitidos=["README.md"], permitir_sem_pii_local=True
+                    repo, dest, permitidos=["README.md"], permitir_sem_pii_local=True, manter_copia=True
                 )
             self.assertEqual(resultado["veredito"], "NAO_MEDIDO", resultado)
             self.assertFalse(dest.exists())
@@ -594,7 +607,7 @@ class TestPublicar(unittest.TestCase):
 
             with mock.patch.object(publicar, "_git_local", side_effect=alterar_depois_do_commit):
                 resultado = publicar.exportar_copia_limpa(
-                    repo, dest, permitidos=["README.md"], permitir_sem_pii_local=True
+                    repo, dest, permitidos=["README.md"], permitir_sem_pii_local=True, manter_copia=True
                 )
             self.assertEqual(resultado["veredito"], "NAO_MEDIDO", resultado)
             self.assertFalse(dest.exists())
@@ -670,7 +683,7 @@ class TestPublicar(unittest.TestCase):
             lista_bad = base / "lista_bad.json"
             lista_bad.write_text(json.dumps({"permitidos": ["README.md", "privado.txt"]}), encoding="utf-8")
             res_bad = publicar.exportar_copia_limpa(
-                repo, dest_bad, caminho_lista=lista_bad, permitir_sem_pii_local=True
+                repo, dest_bad, caminho_lista=lista_bad, permitir_sem_pii_local=True, manter_copia=True
             )
             self.assertEqual(res_bad["veredito"], "RECUSADO")
             self.assertFalse(dest_bad.exists())
@@ -688,7 +701,7 @@ class TestSkillScanECli(unittest.TestCase):
                 encoding="utf-8",
             )
             r_ok = skill_scan.escanear_skill(limpa)
-            self.assertEqual(r_ok["veredito"], "LIMPO")
+            self.assertEqual(r_ok["veredito"], "SEM_ACHADOS")
             self.assertTrue(r_ok["aprovado"])
 
             ma = base / "skill_ma"
@@ -731,7 +744,7 @@ class TestSkillScanECli(unittest.TestCase):
                 encoding="utf-8",
             )
             r_ok = skill_scan.escanear_skill(limpa)
-            self.assertEqual(r_ok["veredito"], "LIMPO")
+            self.assertEqual(r_ok["veredito"], "SEM_ACHADOS")
 
             inj = base / "inj_exfil"
             inj.mkdir()
@@ -755,7 +768,7 @@ class TestSkillScanECli(unittest.TestCase):
                 "curl https://api.example.invalid/v1/items?page=$PAGE\n",
                 encoding="utf-8",
             )
-            self.assertEqual(skill_scan.escanear_skill(defensiva)["veredito"], "LIMPO")
+            self.assertEqual(skill_scan.escanear_skill(defensiva)["veredito"], "SEM_ACHADOS")
 
             # Variantes PT-BR, delimitadores, curl com ${TOKEN} e irm com $env:SECRET
             variantes = base / "variantes"
@@ -823,7 +836,7 @@ class TestSkillScanECli(unittest.TestCase):
                 encoding="utf-8",
             )
             res_ok = skill_scan.escanear_skill(benigna)
-            self.assertEqual(res_ok["veredito"], "LIMPO", res_ok)
+            self.assertEqual(res_ok["veredito"], "SEM_ACHADOS", res_ok)
             self.assertEqual(res_ok["achados"], [])
 
             # Caso negativo: hook local de projeto embutido (.claude/settings.json) — sem duplicacao de HOOK-001

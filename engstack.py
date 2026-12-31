@@ -149,7 +149,17 @@ def _check_cli_tool(nome: str, cmd_args: list[str], obrigatorio: bool) -> dict[s
     import shutil
     import subprocess
 
-    exe = shutil.which(nome)
+    if nome == "git":
+        # Nome nu ou which() no Windows rodariam um git.exe plantado na pasta atual.
+        _ensure_root_on_path()
+        try:
+            from ferramentas.seguranca import staged_audit
+
+            exe = staged_audit.caminho_git()
+        except (ImportError, RuntimeError):
+            exe = None
+    else:
+        exe = shutil.which(nome)
     if not exe:
         return {
             "item": nome,
@@ -450,6 +460,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="Audita uma skill externa antes da adocao.",
     )
     p_audit.add_argument("pasta", help="Caminho da pasta da skill.")
+    p_audit.add_argument("--estrito", action="store_true", help="Recusa tambem achado de severidade media.")
+    p_audit.add_argument("--json", action="store_true", help="Saida em JSON.")
 
     p_pub = sub.add_parser("publicar", help="Exporta versao limpa por allowlist.")
     p_pub.add_argument("--repo", default=".", help="Repositorio de origem.")
@@ -461,6 +473,16 @@ def build_parser() -> argparse.ArgumentParser:
         dest="permitir_sem_pii_local",
         action="store_true",
         help="Permite exportar mesmo sem lista local de PII (ex.: CI/testes sinteticos).",
+    )
+
+    p_pub.add_argument("--manter-copia", action="store_true", help="Nao apaga a copia isolada quando bloquear.")
+    p_pub.add_argument(
+        "--aceitar-nao-lido",
+        dest="aceitar_nao_lido",
+        action="append",
+        default=[],
+        metavar="CAMINHO",
+        help="Arquivo que a varredura nao abre (PDF, DOCX, imagem) e voce ja conferiu por fora (repetivel).",
     )
 
     p_proof = sub.add_parser(

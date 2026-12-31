@@ -14,11 +14,19 @@ from typing import Iterable
 
 from . import pii, safety, staged_audit
 
+MAX_BUSCAS_DE_COMMIT = 50
 _RX_GIT_CONFIG_PERIGOSO = re.compile(
     r"(?im)^\s*(?:(?:core\.)?(?:hookspath|fsmonitor|sshcommand|pager|editor|askpass|"
-    r"(?:credential\.)?helper|alias\.[^=\s]+)|(?:diff\.)?external|filter\.[^=\s]+)\s*="
-    r"|^\s*\[(?:filter\s+|alias\s*\])"
+    r"(?:credential\.)?helper|alias\.[^=\s]+)|(?:diff\.)?external|textconv|driver|filter\.[^=\s]+)\s*="
+    r"|^\s*\[(?:filter\s+|alias\s*\]|include(?:if\b[^\]]*)?\s*\])"
 )
+# Chaves que só executam comando dentro da seção certa (diff.*.command, gpg.*.program...).
+_RX_SECAO = re.compile(r'^\s*\[\s*([A-Za-z0-9-]+)(?:\.[^\]\s]*|\s+"(?:\\.|[^"\\])*")?\s*\](.*)$')
+_RX_CHAVE_CONFIG = re.compile(r"^\s*([A-Za-z][A-Za-z0-9-]*)\s*=")
+_CHAVES_QUE_EXECUTAM = frozenset({
+    ("diff", "command"), ("gpg", "program"), ("uploadpack", "packobjectshook"), ("core", "gitproxy"),
+    ("url", "insteadof"), ("url", "pushinsteadof"),  # desviam o destino do clone e do push
+})
 
 
 def _eh_atalho_fs(p: pathlib.Path) -> bool:
@@ -80,9 +88,20 @@ def varrer_pacote_git(raiz: str | os.PathLike[str], rel_base: str = "") -> list[
         except OSError:
             bruto = b""
         texto = bruto.decode("utf-8", errors="replace")
+        secao = ""
         for numero, linha in enumerate(texto.splitlines(), start=1):
-            if _RX_GIT_CONFIG_PERIGOSO.search(linha):
+            resto = linha
+            cabecalho = _RX_SECAO.match(linha)
+            if cabecalho:
+                secao, resto = cabecalho[1].lower(), cabecalho[2]
+            chave = _RX_CHAVE_CONFIG.match(resto)
+            # [alias "x"] command = !... roda shell; alias sem "!" é só atalho de Git.
+            alias_de_shell = secao == "alias" and chave and resto[chave.end():].lstrip(' \t"').startswith("!")
+            if (_RX_GIT_CONFIG_PERIGOSO.search(linha) or alias_de_shell
+                    or (chave and (secao, chave[1].lower()) in _CHAVES_QUE_EXECUTAM)):
                 achados.append(_achado("config_git_perigosa", f"{rel_base}.git/config", numero, bruto))
+            for tipo in safety.achar_tipos_segredo(linha):
+                achados.append(_achado(tipo, f"{rel_base}.git/config", numero, bruto))
 
     return achados
 
@@ -105,7 +124,7 @@ def _varrer_metadados(
 ) -> list[dict]:
     achados: list[dict] = []
     proc = staged_audit.run_git(
-        repo, "log", "--all", "--format=%h%x00%an%x00%ae%x00%cn%x00%ce%x00%B%x00",
+        repo, "log", "--all", "--no-ext-diff", "--no-textconv", "--format=%h%x00%an%x00%ae%x00%cn%x00%ce%x00%B%x00",
         check=True,
     )
     partes = proc.stdout.decode("utf-8", errors="replace").split("\x00")
@@ -202,6 +221,27 @@ def varrer_historico(
         elif partes and partes[0]:
             caminhos.setdefault(partes[0], [])
 
+    # rev-list dá um caminho só por conteúdo: um .env igual a outro arquivo sumia da conferência.
+    try:
+        nomes_log = staged_audit.run_git(repo_path, "log", "--all", "-m", "--no-ext-diff", "--no-textconv", "--format=", "--raw", "--no-abbrev", "--no-renames", "-z").stdout
+    except staged_audit.GitNaoMedido as exc:
+        return {
+            "veredito": "NAO_MEDIDO" if not achados else "RECUSADO", "motivo": str(exc), "achados": achados,
+            "lidos": 0, "pulados": 0, "nomes_pessoais_status": status_nomes,
+        }
+    registros = nomes_log.decode("utf-8", errors="replace").split("\0")
+    i = 0
+    while i + 1 < len(registros):
+        meta = registros[i].lstrip("\n").split()
+        if len(meta) >= 5 and meta[0].startswith(":"):
+            nome = registros[i + 1]
+            todos_caminhos.append(nome)
+            if meta[3] in caminhos and nome not in caminhos[meta[3]]:
+                caminhos[meta[3]].append(nome)
+            i += 2
+        else:
+            i += 1
+
     if not caminhos:
         return {
             "veredito": "NAO_MEDIDO" if not achados else "RECUSADO",
@@ -250,7 +290,9 @@ def varrer_historico(
                 "pulados": 0,
                 "nomes_pessoais_status": status_nomes,
             }
-        blobs = staged_audit._ler_blobs_batch(repo_path, blobs_shas)
+        # So com nome proibido, o achado ja existe: o conteudo nem e pedido ao Git.
+        protegidos = {s for s in blobs_shas if caminhos.get(s) and all(staged_audit.verificar_arquivo_proibido(c) for c in caminhos[s])}
+        blobs = staged_audit._ler_blobs_batch(repo_path, [s for s in blobs_shas if s not in protegidos])
     except staged_audit.GitNaoMedido as exc:
         return {
             "veredito": "NAO_MEDIDO" if not achados else "RECUSADO",
@@ -264,15 +306,27 @@ def varrer_historico(
     nomes_rx = pii.compilar_nomes(nomes_list)
     lidos = 0
     pulados = 0
+    nao_lidos: list[dict] = []
+    impedidos = 0
     try:
         for sha in blobs_shas:
+            if sha in protegidos:
+                nao_lidos.append({"caminho": caminhos[sha][0], "motivo": "protegido"})
+                continue
             conteudo = blobs.get(sha)
             if conteudo is None:
                 raise staged_audit.GitNaoMedido(f"blob não pôde ser lido: {sha[:12]}")
             caminho_principal = (caminhos.get(sha) or ["?"])[0]
             if staged_audit._eh_so_por_fora(caminho_principal, conteudo):
                 pulados += 1
+            impedidos += staged_audit.pacote_impedido(caminho_principal, conteudo)
+            motivo_nao_lido = staged_audit.conteudo_nao_lido(caminho_principal, conteudo)
+            if motivo_nao_lido:
+                nao_lidos.append({"caminho": caminho_principal, "motivo": motivo_nao_lido})
             lidos += 1
+            for caminho in caminhos.get(sha, []):
+                if staged_audit.tem_credencial_de_pacote(caminho, conteudo):
+                    achados.append(_achado("arquivo_proibido", caminho, 1, conteudo, blob=sha))
             encontrados = staged_audit._varrer_conteudo_blob(
                 caminho_principal, conteudo, nomes_list, nomes_rx, emails_list
             )
@@ -282,13 +336,23 @@ def varrer_historico(
                 achados.append(item)
 
         # Mapeia commits para achados vindos de blobs (fail-closed em erro Git)
+        commits_por_blob: dict[str, list[str]] = {}
         for item in achados:
             if "blob" in item and "commits" not in item:
+                if item["blob"] in commits_por_blob:
+                    item["commits"] = commits_por_blob[item["blob"]]
+                    continue
+                if len(commits_por_blob) >= MAX_BUSCAS_DE_COMMIT:
+                    # Uma consulta ao Git por arquivo: com centenas, o recado ja esta dado.
+                    item["commits"] = []
+                    item["commits_nao_buscados"] = True
+                    continue
                 proc = staged_audit.run_git(
-                    repo_path, "log", "--all", "--format=%h", f"--find-object={item['blob']}",
+                    repo_path, "log", "--all", "--no-ext-diff", "--no-textconv", "--format=%h", f"--find-object={item['blob']}",
                     check=True,
                 )
                 item["commits"] = sorted(set(proc.stdout.decode("utf-8", errors="replace").split()))
+                commits_por_blob[item["blob"]] = item["commits"]
 
         achados.extend(_varrer_metadados(repo_path, nomes_rx, emails_list, todos_caminhos))
     except staged_audit.GitNaoMedido as exc:
@@ -301,11 +365,14 @@ def varrer_historico(
             "nomes_pessoais_status": status_nomes,
         }
 
-    veredito = "RECUSADO" if achados else "LIMPO"
+    veredito = "RECUSADO" if achados else "NAO_MEDIDO" if impedidos else "LIMPO"
     return {
         "veredito": veredito,
+        **({"pacote_sem_leitura": True, "motivo": f"{impedidos} pacote(s) sem leitura (teto, cifra ou ilegível)"}
+           if veredito == "NAO_MEDIDO" else {}),
         "achados": achados,
         "lidos": lidos,
         "pulados": pulados,
+        "nao_lidos": nao_lidos,
         "nomes_pessoais_status": status_nomes,
     }
