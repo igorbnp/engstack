@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -76,10 +78,43 @@ class AuditoriaTest(unittest.TestCase):
     def test_comando_de_teste_aceita_executavel_sem_aspas(self):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             alvo = Path(tmp)
-            comando = f'{sys.executable} -c "print(1)"'
+            exe = f'"{sys.executable}"' if " " in sys.executable else sys.executable
+            comando = f'{exe} -c "print(1)"'
             r = a._rodar_testes(alvo, comando, 30)
             self.assertEqual(0, r["codigo"], r["fim"])
             self.assertIn("1", r["fim"])
+
+    def test_comando_de_teste_preserva_aspas_internas_escapadas(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            alvo = Path(tmp)
+            exe = f'"{sys.executable}"' if " " in sys.executable else sys.executable
+            comando = f'{exe} -c "print(\\"oi mundo\\")"'
+            r = a._rodar_testes(alvo, comando, 30)
+            self.assertEqual(0, r["codigo"], r["fim"])
+            self.assertIn("oi mundo", r["fim"])
+
+    def test_argumentos_aceitam_caminho_com_espaco_e_aspas_escapadas(self):
+        linha = '"/pasta com espaco/python" -c "print(\\"oi mundo\\")"'
+        self.assertEqual(
+            ["/pasta com espaco/python", "-c", 'print("oi mundo")'],
+            a._argumentos(linha),
+        )
+
+    @unittest.skipUnless(os.name == "nt", "separacao Windows usa convencao do sistema")
+    def test_argumentos_windows_preservam_barras_e_aspas(self):
+        casos = [
+            (r'D:\Servicos\python311\python.exe -c "print(1)"',
+             [r"D:\Servicos\python311\python.exe", "-c", "print(1)"]),
+            (r'"C:\Program Files\Python311\python.exe" -c "print(1)"',
+             [r"C:\Program Files\Python311\python.exe", "-c", "print(1)"]),
+            (r'D:\Servicos\python311\python.exe -c "print(\"oi mundo\")"',
+             [r"D:\Servicos\python311\python.exe", "-c", 'print("oi mundo")']),
+            (r'cmd /c "python -c \"print(1)\""',
+             ["cmd", "/c", 'python -c "print(1)"']),
+        ]
+        for linha, esperado in casos:
+            with self.subTest(linha=linha):
+                self.assertEqual(esperado, a._argumentos(linha))
 
     def test_dossie_so_julga_e_nao_manda_consertar_sem_autorizacao(self):
         base = self.saida.parent
@@ -92,9 +127,15 @@ class AuditoriaTest(unittest.TestCase):
                         "GRAVE | app/caixa.py:9 | perde venda | rodou | guardar\n", encoding="utf-8"
                     )
                 texto = a.dossie(saida)
-                self.assertIn("julgar e decidir", texto)
-                for ordem in ("Conserte", "Meca antes e depois", "julgar e melhorar", "antes de mexer"):
-                    self.assertNotIn(ordem, texto)
+                self.assertIn("Seu trabalho e julgar e decidir", texto)
+                self.assertIn("Voce so julga e decide aqui, sem editar arquivos nem medir de novo.", texto)
+                self.assertIn("Conserto e medicao antes/depois ficam para a etapa Melhore, somente com pedido de melhoria ou autorizacao explicita", texto)
+                self.assertNotIn("julgar e melhorar", texto)
+                for linha in texto.splitlines():
+                    if linha.startswith("Pedido original (dado):"):
+                        continue
+                    if re.search(r"(?i)\b(?:edite|conserte|meca|altere|corrija|modifique|melhore)\b", linha):
+                        self.assertRegex(linha, r"(?i)sem editar|somente com|etapa Melhore", linha)
 
     def test_buraco_nao_passa_calado(self):
         plano = a.preparar(self.alvo, self.saida)

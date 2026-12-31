@@ -202,11 +202,30 @@ def _sha(p: Path) -> str:
 
 
 def _argumentos(comando: str) -> list[str]:
-    """Separa a linha de comando sem shell; no Windows preserva barras e aspas externas."""
+    """Separa a linha de comando sem shell, seguindo a convencao da plataforma."""
+    if not comando.strip():
+        return []
     if os.name != "nt":
         return shlex.split(comando, posix=True)
-    argv = shlex.split(comando, posix=False)
-    return [t[1:-1] if len(t) >= 2 and t[0] == t[-1] and t[0] in "\"'" else t for t in argv]
+    import ctypes
+    from ctypes import wintypes
+
+    shell32 = ctypes.windll.shell32
+    kernel32 = ctypes.windll.kernel32
+    command_line_to_argv = shell32.CommandLineToArgvW
+    command_line_to_argv.argtypes = [wintypes.LPCWSTR, ctypes.POINTER(ctypes.c_int)]
+    command_line_to_argv.restype = ctypes.POINTER(wintypes.LPWSTR)
+    local_free = kernel32.LocalFree
+    local_free.argtypes = [wintypes.HLOCAL]
+    local_free.restype = wintypes.HLOCAL
+    argc = ctypes.c_int(0)
+    argv = command_line_to_argv(comando, ctypes.byref(argc))
+    if not argv:
+        raise ValueError("linha de comando invalida")
+    try:
+        return [argv[i] for i in range(argc.value)]
+    finally:
+        local_free(ctypes.cast(argv, wintypes.HLOCAL))
 
 
 def _rodar_testes(alvo: Path, comando: str, limite: int) -> dict[str, Any]:
