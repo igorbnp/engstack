@@ -36,7 +36,7 @@ DECISAO = re.compile(_INICIO + r"(A\d+)[ \t]*\|[ \t]*(confirma|recusa|repete|gra
 NOVO = re.compile(_INICIO + r"NOVO[ \t]*\|" + _GRAU + r"\|" + _C + r"\|" + _C + r"\|" + _C + r"\|" + _FIM, re.M)
 CAMPO = re.compile(_INICIO + r"(DUVIDA|CONCLUSAO|ORDEM|FALTA|DONO)[ \t]*\|" + _FIM, re.M)
 # Enfeite de Markdown que IA costuma por: marcador, numero, citacao, tabela e negrito na palavra-chave.
-_ENFEITE = re.compile(r"^[ \t]*(?:(?:[-*+>]|\d+[.)])[ \t]+)*\|?[ \t]*[*_`]*([^\W\d_]+\d*)[*_`]*[ \t]*[*_`]*(?=[ \t]*\|)")
+_ENFEITE = re.compile(r"^[ \t]*(?:(?:[-*+>]|#{1,6}|\d+[.)])[ \t]+)*\|?[ \t]*[*_`]*([^\W\d_]+\d*)[*_`]*[ \t]*[*_`]*(?=[ \t]*\|)")
 _PALAVRAS = {"PECA", "GRAVE", "MEDIO", "LEVE", "DUVIDA", "NOVO", "CONCLUSAO", "ORDEM", "FALTA", "DONO"}
 
 REGRAS = """Trabalhe so nesta tarefa. Nao altere o projeto, nao use rede, nao abra segredos e nao chame outras IAs. Para testar, use pasta temporaria.
@@ -165,8 +165,15 @@ def _normalizar(texto: str) -> str:
 
 def _tortas(texto: str, formatos: tuple[re.Pattern[str], ...]) -> list[str]:
     """Tudo o que nao e item, titulo ou NADA. Achado mal escrito tem de aparecer, nunca sumir."""
-    return [x.strip()[:80] for x in texto.splitlines()
-            if x.strip() and not re.match(r"[ \t]*(#|```|NADA\b|\|?[-: |]+\|?[ \t]*$)", x) and not any(f.match(x) for f in formatos)]
+    def neutra(linha: str) -> bool:
+        if re.match(r"[ \t]*(```\w*|\|?[-: |]+\|?)[ \t]*$", linha):
+            return True
+        # Titulo e NADA nao carregam item: com barra ou palavra-chave, algo se perderia.
+        titulo = re.match(r"[ \t]*#{1,6}[ \t]", linha) and not re.search(r"\b(grave|critic[oa]|m[eé]dio|leve|novo|A\d+)\b", linha, re.I)
+        nada = re.match(r"[ \t]*NADA\b", linha) and not re.search(r"\|[ \t*_`]*(grave|critic[oa]|m[eé]dio|leve|novo|pe[cç]a)[ \t*_`]*\|", linha, re.I)
+        return bool(nada or (titulo and "|" not in linha))
+
+    return [x.strip()[:80] for x in texto.splitlines() if x.strip() and not neutra(x) and not any(f.match(x) for f in formatos)]
 
 
 def _e_teste(nome: str) -> bool:
