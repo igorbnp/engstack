@@ -104,6 +104,23 @@ class RoteamentoProporcional(unittest.TestCase):
                 texto = (ROOT / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
                 self.assertIn("(../../perfis/entrega.md)", texto)
 
+    def test_entrada_traz_os_textos_e_falta_de_um_e_erro(self):
+        import engstack
+        cmd = [sys.executable, str(ROOT / "engstack.py"), "route", "--intencao", "criar", "--assunto", "tela", "--perfil", "web", "--entrada"]
+        dados = json.loads(subprocess.check_output([*cmd, "--json"], text=True, encoding="utf-8", timeout=20))
+        self.assertEqual({*dados["skills_caminhos"], *dados["guias"], "perfis/web.md"}, set(dados["entrada"]))
+        for caminho, texto in dados["entrada"].items():
+            self.assertEqual((ROOT / caminho).read_text(encoding="utf-8"), texto)
+        texto = subprocess.check_output(cmd, text=True, encoding="utf-8", timeout=20)
+        self.assertIn("===== perfis/web.md =====", texto)
+        self.assertIn(f"textos a seguir: {texto.count(chr(10) + '===== ')}", texto)
+        alto = json.loads(subprocess.check_output([*cmd, "--risco", "alto", "--json"], text=True, encoding="utf-8", timeout=20))
+        self.assertIn("perfis/entrega.md", alto["entrada"])
+        livre = subprocess.check_output([*cmd[:5], "--modo", "livre", "--entrada"], text=True, encoding="utf-8", timeout=20)
+        self.assertNotIn("=====", livre)
+        with self.assertRaises(OSError):
+            engstack._textos_da_rota({"skills_caminhos": ["skills/nao-existe/SKILL.md"]})
+
     def test_cli_json_equivale_a_build_route(self):
         self.assertEqual(
             rota_cli("--modo", "rapido", "--impacto", "dados-duraveis", intencao="enxugar"),

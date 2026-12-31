@@ -80,22 +80,28 @@ def norm(texto: str) -> str:
     return "".join(c for c in s if unicodedata.category(c) != "Mn")
 
 
-def normalizar_md(texto: str) -> str:
-    """Remove BOM, normaliza LF e descarta blocos cercados."""
+def normalizar_md(texto: str, *, preservar_linhas: bool = False) -> str:
+    """Remove BOM, normaliza LF e descarta blocos cercados.
+
+    Para diagnosticos, conserva linhas descartadas como linhas vazias, sem
+    deslocar a posicao do texto original. Cercas de fechamento precisam ter
+    o mesmo marcador, comprimento suficiente e nenhum texto posterior.
+    """
     limpo = texto.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
     saida: list[str] = []
     marca = ""
     for linha in limpo.split("\n"):
         m = _CERCA.match(linha)
-        if m:
-            atual = m.group(1)[0]
-            if not marca:
-                marca = atual
-            elif atual == marca:
+        if marca:
+            if m and m.group(1)[0] == marca[0] and len(m.group(1)) >= len(marca) and not linha[m.end():].strip():
                 marca = ""
-            continue
-        if not marca:
+        elif m and not (m.group(1)[0] == "`" and "`" in linha[m.end():]):
+            marca = m.group(1)
+        else:
             saida.append(linha)
+            continue
+        if preservar_linhas:
+            saida.append("")
     return "\n".join(saida)
 
 
@@ -176,7 +182,7 @@ def lint_prosa(
     """Devolve [(linha, 'forte'|'fraco', sinal, trecho)] ordenado por linha."""
     cfg = listas if listas is not None else LISTAS_PADRAO
     achados: list[tuple[int, str, str, str]] = []
-    pars = paragrafos(normalizar_md(texto))
+    pars = paragrafos(normalizar_md(texto, preservar_linhas=True))
 
     itens = (
         [(i, "nome") for i in cfg.get("nomes", ())]

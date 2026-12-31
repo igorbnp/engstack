@@ -1,0 +1,32 @@
+"""Casos funcionais reais do CLI editorial: cercas Markdown e linhas originais."""
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+CASOS = json.loads((ROOT / 'testes/casos_prosa_cercas.json').read_text(encoding='utf-8'))
+
+
+class ProsaCercas(unittest.TestCase):
+    def test_codigo_numa_linha_so_nao_abre_cerca(self):
+        from ferramentas.criacao.prosa import normalizar_md
+        self.assertEqual("```a``` texto\nfica", normalizar_md("```a``` texto\nfica"))
+        self.assertEqual("antes\ndepois", normalizar_md("antes\n```py\nx\n```\ndepois"))
+
+    def test_cli_cercas_e_linhas(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for c in CASOS:
+                with self.subTest(caso=c['id']):
+                    arquivo = Path(tmp) / (c['id'] + '.md')
+                    arquivo.write_text(c['md'], encoding='utf-8')
+                    p = subprocess.run([sys.executable, '-B', '-m', 'ferramentas.criacao.prosa', 'lint', str(arquivo)],
+                                       cwd=ROOT, capture_output=True, encoding='utf-8', timeout=5)
+                    achados = [list(x) for x in re.findall(r':(\d+): \[forte\] nome generico: (\w+)', p.stdout)]
+                    achados = [[int(linha), trecho] for linha, trecho in achados]
+                    # Não basta comparar rc: posição e número de diagnósticos também importam.
+                    self.assertEqual((p.returncode, achados), (c['rc'], c['achados']), p.stdout)
+                    self.assertEqual(len(p.stdout.splitlines()), len(c['achados']), p.stdout)

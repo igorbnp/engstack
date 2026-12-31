@@ -10,7 +10,7 @@ O metodo e **opcional** e pode ser escolhido por tarefa:
 - **Modo Rapido**: risco baixo e reversivel; reduz leitura/cerimonia, nao as provas do resultado. Risco omitido em Rapido assume baixo; risco efetivo medio/alto recomenda Casa. Provas exigidas pelo projeto permanecem.
 - **Modo Livre** (*"nao use a casa"*): desativa metodo, memoria e orquestracao **naquela tarefa**. Restricoes fisicas de ambiente e regras do servidor Git continuam valendo sempre. Modo Livre não desliga a proteção de segredos (nada de abrir ou imprimir `.env`, chaves ou dados pessoais) nem a honestidade do relato (`PASSOU`, `FALHOU`, `NAO_MEDIDO`).
 
-Classifique pelos efeitos, nao por linhas de diff. `route --impacto` pode elevar risco; nao executa nem autoriza. Reavalie ao descobrir efeito novo. Para tarefa simples, resultado/limite, revisao e prova (alvo/comando/resultado) no registro existente bastam; nao duplique em contrato, ADR, ficha e recibo sem finalidade.
+Classifique pelos efeitos, nao por linhas de diff. `route --impacto` pode elevar risco; nao executa nem autoriza. Reavalie ao descobrir efeito novo. Para tarefa simples, resultado/limite, revisao e prova (alvo/comando/resultado) no registro existente bastam; nao duplique em contrato, ADR, ficha e recibo sem finalidade. Se for ler as skills, use `route ... --entrada`: rota e textos em uma chamada; nao releia o que ja esta no contexto.
 
 ## Regras de ouro
 

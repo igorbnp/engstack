@@ -1,6 +1,6 @@
 ---
 name: otimizar-ia
-description: Hill-climbing cientifico de IA local (1 variavel, controles intercalados, teto de memoria, gate de contexto longo) e destilacao de sessao, auditoria de custos e eval de falhas de agentes.
+description: Comparar e otimizar IA local, motores, quantizações e agentes com controle de qualidade, tempo até a entrega validada, proteção do hardware e destilação de sessão.
 ---
 
 # Otimizar IA
@@ -17,12 +17,16 @@ description: Hill-climbing cientifico de IA local (1 variavel, controles interca
 
 ## Fluxo 1 — Hill-climbing cientifico (`inference-optimisation-skill`)
 
-1. **Linha de base medida**: registre hardware, versao do runtime, tamanho de contexto, memoria (VRAM/RAM), latencia, throughput e qualidade atual.
-2. **1 variavel por vez**: mude apenas um parametro por experimento (ex.: batch, contexto, quantizacao, flags de kernel, temperatura).
-3. **Controles intercalados**: intercale repeticoes da configuracao de referencia (`A - B - A - B`) para isolar variacao termica, cache frio ou carga do sistema.
-4. **Teto de memoria**: defina limite rigido de RAM/VRAM antes do teste; ultrapassou o teto ou provocou swap severo, descarte a variante.
-5. **Gate de contexto longo**: antes de promover qualquer otimizacao de velocidade, teste qualidade e latencia em contexto longo representativo (nao apenas prompt curto).
-6. **Decisao documentada**: promova somente ganhos acima do ruido que passam no gate de qualidade e memoria.
+1. **Defina a decisão antes do teste.** Fixe tarefas prioritárias, critérios de aceite e de regressão, orçamento, piso de velocidade, limites físicos e motivo para parar. Registre o perfil em uso e como restaurá-lo. Priorize segurança, qualidade e depois tempo até entrega validada, incluindo retrabalho.
+2. **Pesquise os candidatos.** Verifique fontes primárias, versões, formatos, kernels e suporte real de cada motor no hardware alvo. Compare autores, calibração, tipos por tensor e tamanhos vizinhos que caibam com margem. Uma quantização maior pode ser mais rápida. Mesmo nome de quantização não garante pesos iguais. Confira revisão, tamanho e SHA-256 de cada parte contra a origem.
+3. **Isole a montagem.** Use diretório, perfil, cache e porta locais separados. Confira tokenizer, template, PLE, MTP, perfil de especialistas, projeção visual e flags efetivas nos logs. Registre arredondamentos, conversões, fallback e camadas em CPU. Uma adaptação que inicia ainda precisa de prova funcional. Preserve o perfil diário.
+4. **Proteja o hardware.** Antes de cada carga, confira uso concorrente, RAM, VRAM, disco, paginação e temperatura. Defina reservas e cortes explícitos para a máquina. Use vigia independente da requisição, prazo e sinal de parada. Interrompa o grupo do ensaio se faltar margem ou telemetria. Invalide a rodada incompleta, registre o motivo e deixe esfriar. Reduza a carga para repetir. Nunca relaxe o limite para obter uma nota.
+5. **Faça triagem barata.** Separe partida fria, aquecimento e geração estável. Use prompts representativos e verifique coerência, parada e formato. Se ficar abaixo do piso acordado (por exemplo, 30 t/s), investigue apenas ajustes plausíveis e seguros. Sem perspectiva de atingir o piso, encerre e marque qualidade ampla como `NAO_MEDIDO`.
+6. **Mude uma variável por vez.** Compare os mesmos casos pareados. Alterne controles em blocos A–B–B–A, repita com recarga e registre ruído. Fixe contexto, cache, semente, amostragem, ordem e limites. Faça uma comparação com orçamento igual e, separadamente, outra com o melhor perfil seguro de cada candidato. Mudanças simultâneas permitem concluir sobre o conjunto.
+7. **Aplique a bateria em etapas.** Siga o [protocolo de avaliação](avaliacao.md). Use a seleção curta para decidir quem avança. Reserve o projeto completo, contexto longo, visão e repetições para finalistas e capacidades relevantes. Antes de promover, exija validação em casos novos, contexto representativo, qualidade preservada e ganho repetível acima do ruído.
+8. **Encerre e limpe.** Confirme processos do ensaio encerrados, portas livres e perfil original intacto. Preserve evidências, instruções para reproduzir e pesos de origem autorizados. Remova só derivados identificados e reproduzíveis por meio da rotina de limpeza do ambiente.
+
+Para IA local, reaproveite medições compatíveis e investigue apenas a falha que muda a decisão. Para medir uma partida ou conferir uma resposta, siga o [roteiro de partida e correção seletiva](partida-e-correcao.md). Separe verificação dos pesos, carga e primeira resposta. Repita a partida depois de conversar. Preserve a variante exigida, verifique os componentes efetivamente usados e compare revisão cega, nova tentativa e ferramenta com critérios independentes.
 
 ## Fluxo 2 — Destilacao de sessao boa (`skill-distill`)
 
@@ -53,6 +57,7 @@ Para cada fluxo aplicado, apresente a evidencia correspondente.
 
 - Auditoria com agregados sanitizados, eval antes/depois e taxa de sucesso por agente.
 - Tabela com baseline, variavel alterada, controles intercalados, pico de memoria e resultado no gate de contexto longo.
+- Entregue comparativo por perfil com acertos e falhas pareados, tempo, t/s, raciocínio, retrabalho, margens físicas, lacunas de medição e decisão por uso. Declare limitações, inclusive sensores ausentes e casos reutilizados.
 - Cobertura documental nao demonstra competencia. Ganho causal de metodo/modelo exige comparacao controlada em tarefas ineditas, mesmo criterio de aceite e avaliacao independente.
 - Qualquer ganho reportado sem execucao comparavel fica marcado como `NAO_MEDIDO`.
-- Receita destilada validada em ao menos um caso novo no modelo alvo.
+- Para o fluxo 2, receita destilada validada em ao menos um caso novo no modelo alvo.

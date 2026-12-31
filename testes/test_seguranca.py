@@ -83,6 +83,20 @@ class TestSafety(unittest.TestCase):
             safety.safe_text("\ufeffabc")
         self.assertEqual(ctx4.exception.code, "BOM_FORBIDDEN")
 
+    def test_fronteiras_e_prioridade_dos_formatos_de_segredo(self) -> None:
+        # Dados sinteticos. A posicao do primeiro achado tambem faz parte do contrato.
+        corpo = "x" * 24
+        for valor in (_token_falso_gh(), _token_falso_aws(), "npm_" + corpo, "hf_" + corpo):
+            with self.subTest(familia=valor[:2]):
+                texto = "á " + valor + " " + _token_falso_gh()
+                self.assertEqual(safety.RX_SEGREDO.search(texto).span(), (2, 2 + len(valor)))
+                self.assertFalse(safety.contem_segredo("á" + valor))
+                self.assertEqual(pii.varrer_linha_pii(":" + valor), ["segredo"])
+
+        # A atribuicao inclui o delimitador anterior, fora dos grupos com fronteira.
+        linha = ", " + "pass" + "word = '" + corpo + "'"
+        self.assertEqual(safety.RX_SEGREDO.search(linha).span(), (1, len(linha)))
+
     def test_safe_text_segredo_nunca_ecoa_valor(self) -> None:
         segredo = _token_falso_gh()
         with self.assertRaises(safety.SafetyError) as ctx:
