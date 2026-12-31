@@ -6,6 +6,8 @@ projeto e privado nunca dividem o mesmo arquivo SQLite.
 from __future__ import annotations
 
 import hashlib
+import json
+import math
 import os
 import re
 import sqlite3
@@ -17,8 +19,9 @@ from typing import Any
 
 from .modelo import ErroValidacao, Ficha, agora_utc, formatar_iso_utc, hash_id, parse_iso_utc
 
-VERSAO_ESQUEMA = "1"
-_TOKEN_RE = re.compile(r"[a-z0-9]+", re.UNICODE)
+VERSAO_ESQUEMA = "2"
+# Letras/digitos Unicode, excluindo underscore como separador.
+_TOKEN_RE = re.compile(r"[^\W_]+", re.UNICODE)
 
 
 def normalizar_texto(texto: str) -> str:
@@ -30,6 +33,59 @@ def normalizar_texto(texto: str) -> str:
 
 def tokenizar(texto: str) -> list[str]:
     return _TOKEN_RE.findall(normalizar_texto(texto))
+
+
+# Palavras que quem pergunta usa e quem anota nao: exigi-las zerava a busca.
+_VAZIAS = frozenset(
+    "a ao aos as ate com como da das de dela dele deles do dos e ela elas ele eles em entre era essa esse esta "
+    "este eu foi ha isso isto ja la mais mas me mesmo meu minha muito na nao nas nem no nos o onde os ou para "
+    "pela pelas pelo pelos por porque pra pro qual quais quando que quem se sem ser seu sua sobre tem tenho ter "
+    "um uma uns umas usar uso devo deve pode posso preciso fazer faz qualquer "
+    "the of to in is are for and or how what which do does with on it be can i we".split()
+)
+_PLURAIS = (("oes", "ao"), ("aes", "ao"), ("ais", "al"), ("eis", "el"), ("ois", "ol"), ("ns", "m"),
+            ("res", "r"), ("zes", "z"))
+_SUFIXOS = tuple(sorted(
+    ("amento", "imento", "mente", "ando", "endo", "indo", "aram", "eram", "iram", "ador",
+     "ado", "ada", "ido", "ida", "ava", "ar", "er", "ir", "am", "em", "ou", "a", "e", "o"),
+    key=len, reverse=True,
+))
+
+
+def radical(token: str) -> str:
+    """Radical leve de portugues: junta plural, genero e flexao comum, sem dicionario."""
+    if not token.isascii() or not token.isalpha() or len(token) < 4:
+        return token
+    base = token
+    for fim, troca in _PLURAIS:
+        if base.endswith(fim) and len(base) - len(fim) >= 2:
+            base = base[: -len(fim)] + troca
+            break
+    else:
+        if base.endswith("s") and not base.endswith("ss"):
+            base = base[:-1]
+    if base.endswith(("acao", "icao")) and len(base) >= 7:
+        return base[:-4]
+    if base.endswith("ao"):
+        return base[:-2] if len(base) >= 6 else base
+    for fim in _SUFIXOS:
+        if base.endswith(fim) and len(base) - len(fim) >= 3:
+            return base[: -len(fim)]
+    return base
+
+
+def radicais(texto: str) -> list[str]:
+    tokens = tokenizar(texto)
+    uteis = [t for t in tokens if t not in _VAZIAS] or tokens
+    return list(dict.fromkeys(radical(t) for t in uteis))
+
+
+def _peso_do_termo(termo: str, presentes: set[str]) -> float:
+    if termo in presentes:
+        return 1.0
+    if len(termo) >= 4 and any(p.startswith(termo) or (len(p) >= 4 and termo.startswith(p)) for p in presentes):
+        return 0.7
+    return 0.0
 
 
 def suporta_fts5() -> bool:
@@ -195,6 +251,8 @@ class IndiceMemoria:
         caminhos: dict[str, str] | None = None,
         *,
         geracao: int = 0,
+        impressao: str = "",
+        ignoradas: list[str] | None = None,
     ) -> dict[str, Any]:
         """Reconstroi o indice do zero em arquivo temporario limpo e substitui atomicamente.
 
@@ -225,6 +283,8 @@ class IndiceMemoria:
                         ("atualizado_em", agora_iso),
                         ("geracao", str(geracao)),
                         ("geracao_tombstones", str(geracao)),
+                        ("impressao_fichas", impressao),
+                        ("ignoradas", json.dumps(ignoradas or [])),
                     ],
                 )
                 for ficha in sorted(fichas, key=lambda f: f.id):
@@ -363,6 +423,41 @@ class IndiceMemoria:
         ranqueados.sort(key=lambda pair: (-pair[1], pair[0]["id"]))
         return ranqueados
 
+    def _buscar_por_radical(self, linhas: list[dict[str, Any]], consulta: str) -> list[dict[str, Any]]:
+        """Segunda tentativa, so quando nenhuma ficha tem todas as palavras.
+
+        Aceita flexao e acerto parcial. Termo raro vale mais; fica quem alcanca
+        ao menos metade da melhor pontuacao.
+        """
+        termos = radicais(consulta)
+        if not termos or not linhas:
+            return []
+        campos = (("titulo", 4.0), ("tags", 2.0), ("corpo", 1.0), ("origem", 0.5))
+        preparadas = [
+            (linha, [(set(radicais(" ".join(linha["tags"]) if c == "tags" else linha[c] or "")), p) for c, p in campos])
+            for linha in linhas
+        ]
+        achados: list[dict[str, Any]] = []
+        acertos: list[tuple[dict[str, Any], dict[str, float]]] = []
+        for linha, conjuntos in preparadas:
+            por_termo = {}
+            for termo in termos:
+                melhor = max(_peso_do_termo(termo, presentes) * (1 + peso / 8) for presentes, peso in conjuntos)
+                if melhor:
+                    por_termo[termo] = melhor
+            if por_termo:
+                acertos.append((linha, por_termo))
+        frequencia = {t: sum(t in a for _, a in acertos) for t in termos}
+        for linha, por_termo in acertos:
+            score = sum(v * math.log(1 + len(linhas) / frequencia[t]) for t, v in por_termo.items())
+            achados.append({**linha, "score": round(score, 4), "termos_achados": len(por_termo)})
+        if not achados:
+            return []
+        corte = max(a["score"] for a in achados) / 2
+        achados = [a for a in achados if a["score"] >= corte]
+        achados.sort(key=lambda a: (-a["score"], a["id"]))
+        return achados
+
     def buscar(
         self,
         consulta: str,
@@ -375,7 +470,7 @@ class IndiceMemoria:
         hashes_bloqueados: set[str] | frozenset[str] | None = None,
     ) -> dict[str, Any]:
         if not self.existe():
-            return {"modo_indice": self.modo, "resultados": [], "conflitos": [], "total": 0}
+            return {"modo_indice": self.modo, "correspondencia": "nenhuma", "resultados": [], "conflitos": [], "total": 0}
         conn = self._conectar(readonly=True)
         try:
             try:
@@ -417,8 +512,13 @@ class IndiceMemoria:
 
             modo_efetivo = modo_db
             if not tokens:
-                rows = conn.execute("SELECT * FROM fichas ORDER BY criado_em DESC, id ASC").fetchall()
-                candidatos = [self._linha_para_dict(r, 0.0) for r in rows]
+                # Somente uma consulta deliberadamente vazia lista tudo. Texto
+                # nao vazio sem termos (pontuacao, simbolos) nao tem matches.
+                if (consulta or "").strip():
+                    candidatos = []
+                else:
+                    rows = conn.execute("SELECT * FROM fichas ORDER BY criado_em DESC, id ASC").fetchall()
+                    candidatos = [self._linha_para_dict(r, 0.0) for r in rows]
             elif modo_db == "fts5" and self._fts5_disponivel:
                 try:
                     pares = self._buscar_fts5(conn, tokens)
@@ -441,12 +541,25 @@ class IndiceMemoria:
         )
         if hashes_bloqueados:
             filtrados = [item for item in filtrados if hash_id(item["id"]) not in hashes_bloqueados]
+        correspondencia = "completa" if filtrados else "nenhuma"
+        if tokens and not filtrados:
+            universo = self._filtrar_tempo_e_estado(
+                [self._linha_para_dict(r) for r in todas_rows], agora, tipos=tipos, incluir_inativas=incluir_inativas
+            )
+            if hashes_bloqueados:
+                universo = [item for item in universo if hash_id(item["id"]) not in hashes_bloqueados]
+            filtrados = self._buscar_por_radical(universo, consulta)
+            if filtrados:
+                total_termos = len(radicais(consulta))
+                todos = all(item.pop("termos_achados") == total_termos for item in filtrados)
+                correspondencia = "flexao" if todos else "parcial"
         ids_relevantes = {item["id"] for item in filtrados}
         conflitos = [
             c for c in conflitos_globais if any(fid in ids_relevantes for fid in c["ids"])
         ]
         return {
             "modo_indice": modo_efetivo,
+            "correspondencia": correspondencia,
             "resultados": filtrados[: max(0, limite)],
             "conflitos": conflitos,
             "total": len(filtrados),

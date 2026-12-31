@@ -3,11 +3,13 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import sqlite3
 import sys
 import tempfile
 import threading
+import unicodedata
 import unittest
 from contextlib import redirect_stdout
 from datetime import datetime, timedelta, timezone
@@ -35,7 +37,7 @@ from ferramentas.memoria import (
     salvar_ficha_tarefa,
     suporta_fts5,
 )
-from ferramentas.memoria.modelo import validar_id
+from ferramentas.memoria.modelo import ESCOPOS, TIPOS, validar_id
 
 
 def _ts(base: datetime, *, horas: int = 0, minutos: int = 0) -> str:
@@ -948,6 +950,68 @@ class TestRegressoesAuditoriaMemoria(unittest.TestCase):
                 with self.assertRaises(ErroQuarentena):
                     self.motor.restaurar_privado(backup, agora=self.t0)
                 self.assertFalse((self.raiz_priv / "fichas" / "sumir-r3.md").exists())
+
+
+def _sem_acento(texto: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFKD", texto) if not unicodedata.combining(c)).lower()
+
+
+def _secao_md(texto: str, inicio: str) -> tuple[str, str]:
+    """Devolve (cabecalho, corpo) da secao que comeca com `inicio`, ate o proximo `## `."""
+    linhas = texto.splitlines()
+    for i, linha in enumerate(linhas):
+        if linha.startswith(inicio):
+            corpo = []
+            for prox in linhas[i + 1:]:
+                if prox.startswith("## "):
+                    break
+                corpo.append(prox)
+            return linha, "\n".join(corpo)
+    raise AssertionError(f"secao nao encontrada: {inicio}")
+
+
+class TestDocumentacaoEscoposETipos(unittest.TestCase):
+    """README e skills/memoria/SKILL.md devem citar os mesmos escopos e tipos de modelo.py."""
+
+    _EXTENSO = {1: "um", 2: "dois", 3: "tres", 4: "quatro", 5: "cinco", 6: "seis"}
+    # Plurais usados em prosa no SKILL.md -> nome do tipo no codigo.
+    _PLURAL_TIPO = {
+        "decisoes": "decisao",
+        "restricoes": "restricao",
+        "armadilhas": "armadilha",
+        "procedimentos": "procedimento",
+    }
+
+    def _doc(self, nome: str) -> str:
+        return (RAIZ_ENGSTACK / nome).read_text(encoding="utf-8")
+
+    def test_readme_declara_escopos_e_tipos_do_codigo(self) -> None:
+        cabecalho, corpo = _secao_md(self._doc("README.md"), "## Memoria:")
+        cab = _sem_acento(cabecalho)
+        self.assertIn(f"{self._EXTENSO[len(ESCOPOS)]} lugares", cab)
+        self.assertIn(f"{self._EXTENSO[len(TIPOS)]} tipos", cab)
+
+        escopos = re.findall(r"^- \*\*(\w+)\*\*", corpo, re.M)
+        self.assertEqual(sorted(escopos), sorted(ESCOPOS))
+
+        linha_tipos = re.search(r"Cada ficha tem um tipo: (.+)\.$", corpo, re.M)
+        self.assertIsNotNone(linha_tipos, "linha 'Cada ficha tem um tipo' nao encontrada no README")
+        tipos = re.findall(r"`(\w+)`", linha_tipos.group(1))
+        self.assertEqual(sorted(tipos), sorted(TIPOS))
+
+    def test_skill_memoria_declara_escopos_e_tipos_do_codigo(self) -> None:
+        cabecalho, corpo = _secao_md(self._doc("skills/memoria/SKILL.md"), "## Dois escopos")
+        self.assertIn(self._EXTENSO[len(ESCOPOS)], _sem_acento(cabecalho))
+
+        bullets = dict(re.findall(r"^- \*\*(\w+)\*\*: (.+)$", corpo, re.M))
+        self.assertEqual(sorted(bullets), sorted(ESCOPOS))
+
+        citados = {}
+        for escopo, descricao in bullets.items():
+            palavras = re.findall(r"\w+", _sem_acento(descricao))
+            citados[escopo] = {self._PLURAL_TIPO.get(p, p) for p in palavras} & set(TIPOS)
+        self.assertEqual(citados["projeto"], {"decisao", "restricao", "armadilha", "procedimento"})
+        self.assertEqual(citados["privado"], {"preferencia"})
 
 
 if __name__ == "__main__":

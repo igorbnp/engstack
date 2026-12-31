@@ -37,7 +37,7 @@ EXPECTED_SKILLS = [
 EXPECTED_TEMPLATES = [
     "contrato.md",
     "adr.md",
-    "ficha-tarefa.yaml",
+    "ficha-tarefa.json",
     "errata.md",
     "revisao.md",
     "prova.json",
@@ -306,6 +306,10 @@ class TestEngstackDocumentos(unittest.TestCase):
         tpl_dir = ROOT / "templates"
         encontrados = sorted(p.name for p in tpl_dir.iterdir() if p.is_file())
         self.assertEqual(encontrados, sorted(EXPECTED_TEMPLATES))
+
+    def test_modelo_ficha_tarefa_json_e_lido_pela_cli(self) -> None:
+        proc = _run_cli("memoria", "tarefa", "ler", "--arquivo", "templates/ficha-tarefa.json")
+        self.assertEqual(proc.returncode, 0, msg=proc.stderr or proc.stdout)
 
     def test_template_prova_fluxo_e_stale(self) -> None:
         # Exercita o template real pela CLI, inclusive a resolucao de cwd

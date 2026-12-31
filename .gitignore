@@ -11,3 +11,6 @@ local/
 *.age
 *.key
 *.pem
+# Trava e indice da memoria local; as fichas em fichas/ sao versionadas
+/.lock
+/indices/

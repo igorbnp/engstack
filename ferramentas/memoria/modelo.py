@@ -55,9 +55,39 @@ _REGRAS_SEGREDO: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("jwt", re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b")),
     ("credencial_em_url", re.compile(r"[a-zA-Z][a-zA-Z0-9+.-]*://[^\s:/@]+:[^\s/@]+@[^\s/]+")),
     (
+        # Senha dita em prosa: "senha do banco: Casa2024!", "a senha e BananaVerde2024".
+        # Exige letra e digito juntos, para nao recusar "senha: minimo de 12 caracteres".
+        "senha_em_prosa",
+        re.compile(
+            r"(?i)\b(?:senha|password|passwd|pwd)\b[^\n:=]{0,30}?(?:[:=]|\b(?:e|é|eh|era|is)\b)\s*['\"`]?"
+            r"(?=[^\s'\"`]*[a-z])(?=[^\s'\"`]*\d)[^\s'\"`]{6,}"
+        ),
+    ),
+    (
+        # "a senha: Casa 2024!": duas partes que fecham a frase ou as aspas.
+        "senha_com_espaco",
+        re.compile(
+            r"(?im)\b(?:senha|password|passwd|pwd)\b[^\n:=]{0,30}?[:=][^\S\n]*['\"`]?"
+            r"[a-z]{3,}[^\S\n]+(?=[^\s'\"`]*\d{3})[^\s'\"`]+['\"`]?[^\S\n]*[.;]?$"
+        ),
+    ),
+    (
+        "senha_numerica",
+        re.compile(
+            r"(?i)\b(?:senha|pin)\b(?:[^\n:=\d]{0,30}?(?:[:=]|\b(?:e|é|eh|era|is)\b))?\s*['\"`]?\d{6,}\b"
+        ),
+    ),
+    (
+        # "api key X" sem separador: exige letra e digito, para nao recusar "API key authentication".
+        "api_key_em_prosa",
+        re.compile(
+            r"(?i)\bapi[ _-]?key\b[^\S\n]+['\"`]?(?=[a-z0-9/+=._-]*[a-z])(?=[a-z0-9/+=._-]*\d)[a-z0-9/+=._-]{8,}"
+        ),
+    ),
+    (
         "atribuicao_segredo",
         re.compile(
-            r"(?i)\b(?:password|passwd|senha|api[_-]?key|secret|client[_-]?secret|access[_-]?token|auth[_-]?token)\b"
+            r"(?i)\b(?:password|passwd|senha|api[ _-]?key|secret|client[_-]?secret|access[_-]?token|auth[_-]?token)\b"
             r"\s*[:=]\s*['\"]?[A-Za-z0-9/+=._-]{12,}['\"]?"
         ),
     ),
@@ -118,6 +148,9 @@ def parse_iso_utc(valor: str) -> datetime:
     except ValueError as exc:
         raise ErroValidacao(f"data ISO UTC invalida: '{valor}'") from exc
     if dt.tzinfo is None:
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", texto):
+            # Data simples vale ate o fim do dia em UTC, para nao vencer na vespera.
+            return dt.replace(hour=23, minute=59, second=59, tzinfo=timezone.utc)
         raise ErroValidacao("data ISO deve incluir fuso horario explicito (ex.: Z ou +00:00)")
     return dt.astimezone(timezone.utc)
 
@@ -151,6 +184,20 @@ def verificar_sem_segredo(texto: str, campo: str = "conteudo") -> None:
     for nome_regra, padrao in _REGRAS_SEGREDO:
         if padrao.search(texto):
             raise ErroSegredo(f"possivel segredo detectado em '{campo}' (regra: {nome_regra}); valor omitido")
+
+
+def dado_pessoal_em(ficha: "Ficha") -> str | None:
+    """Nome do dado pessoal que iria para o Git no escopo projeto, sem o valor."""
+    from ferramentas.seguranca.pii import email_pessoal, tem_cpf
+
+    if ficha.escopo != "projeto":
+        return None
+    for linha in "\n".join((ficha.origem, ficha.titulo, " ".join(ficha.tags), ficha.corpo)).splitlines():
+        if tem_cpf(linha):
+            return "CPF"
+        if email_pessoal(linha):
+            return "e-mail pessoal"
+    return None
 
 
 def _parse_escalar_yaml(bruto: str) -> Any:
@@ -353,14 +400,17 @@ class Ficha:
             if self.substitui == self.id:
                 raise ErroValidacao("'substitui' nao pode apontar para o proprio id")
         if verificar_segredos:
-            verificar_sem_segredo(self.origem, "origem")
-            verificar_sem_segredo(self.titulo, "titulo")
-            for tag in self.tags:
-                verificar_sem_segredo(tag, "tags")
-            verificar_sem_segredo(self.corpo, "corpo")
-            for k, v in self.extras.items():
-                if v is not None:
-                    verificar_sem_segredo(str(v), f"extra.{k}")
+            try:
+                verificar_sem_segredo(self.origem, "origem")
+                verificar_sem_segredo(self.titulo, "titulo")
+                for tag in self.tags:
+                    verificar_sem_segredo(tag, "tags")
+                verificar_sem_segredo(self.corpo, "corpo")
+                for k, v in self.extras.items():
+                    if v is not None:
+                        verificar_sem_segredo(str(v), f"extra.{k}")
+            except ErroSegredo as exc:
+                raise ErroSegredo(f"ficha '{self.id}' (arquivo fichas/{self.id}.md): {exc}") from None
 
     def expirada_em(self, agora: datetime) -> bool:
         if self.revisar_em is None:
