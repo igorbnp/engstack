@@ -24,6 +24,12 @@ Use apenas metadados autorizados, sem mensagens, argumentos, dados pessoais ou s
 | Revisao, correcao e retrabalho | Rodadas, defeitos encontrados, reaberturas e repeticao de provas | Revisao exigida e defeitos que escaparam na janela fixada |
 | Registros e entrega | Documentacao duplicada, recibos, publicacao e espera ate aceite | Rastreabilidade minima e verificacao da entrega |
 
+## Corte de chamadas e contexto
+
+- Ao validar coleta autorizada em lote de diff (ou apos mudanca de contrato/API), confronte caminhos, contagens e conteudo com controle independente. No uso normal, fixe base/head, revalide se mutavel, confira caminhos unicos, contagens, hunks e [paginacao](https://docs.github.com/en/rest/using-the-rest-api/using-pagination-in-the-rest-api)/[limites](https://docs.github.com/en/rest/pulls/pulls#list-pull-requests-files). Truncamento, erro ou divergencia: fallback autorizado ou `NAO_MEDIDO`, sem aceite.
+- Deltas/eventos descobrem candidatos, nao provam cobertura integral. Reconcilie com inventario no fluxo existente; use sobreposicao temporal e dedup, nao avance checkpoint incompleto. Teste item fora da primeira pagina, [evento perdido](https://docs.github.com/en/webhooks/using-webhooks/handling-failed-webhook-deliveries)/duplicado e empate de timestamps.
+- Compartilhe a coleta por referencia autorizada, com guardrails e crivo preservados. Caracteres/bytes medem volume, nao tokens ou latencia; sem medicao destes, `NAO_MEDIDO`.
+
 ## Decida com os dados
 
 - Meca do pedido ao aceite ou abandono. Registre pausas humanas separadamente. Em paralelo, use inicio e fim reais para a latencia e a uniao dos intervalos para tempo ocupado. Some o trabalho dos agentes em coluna propria. Conte uma vez cada evento, inclusive tentativas descartadas. Para cache e inferencia, consulte [otimizar-ia, fluxo 4](../otimizar-ia/SKILL.md).
