@@ -10,6 +10,8 @@ Compare uma variavel por vez, com copias isoladas e ordem alternada ou balancead
 
 ## Localize o custo
 
+Em agentes locais e APIs, meça a abertura e o custo até a entrega pelo [fluxo 3 de otimizar-ia](../otimizar-ia/SKILL.md#fluxo-3--higiene-de-contexto-regras-e-execucoes-longas). Separe entrada nova de cache já incluído.
+
 Use apenas metadados autorizados, sem mensagens, argumentos, dados pessoais ou saidas brutas. Para cada etapa registre tempo de parede, espera, chamadas, falhas, repeticoes e tokens de entrada, cache e saida quando disponiveis. Separe etapas dispensadas por regra de observacoes ausentes (`NAO_MEDIDO`). Nao preencha lacunas com zero ou com tempo de outra tarefa.
 
 | Etapa | O que testar | O que preservar |
