@@ -18,7 +18,7 @@ description: Criar tela, texto, diagrama, 3D ou som com direcao propria, acessiv
 | O pedido é | Abra |
 |---|---|
 | tela, página, tipografia, cor, tema escuro | [tela.md](tela.md) |
-| botão, mensagem, documentação, conto, roteiro | [texto.md](texto.md) |
+| botão, mensagem, artigo, relatório, documentação, conto, roteiro | [texto.md](texto.md) |
 | objeto, cena ou jogo em 3D | [3d.md](3d.md) |
 | trilha, efeito, som de interface | [som.md](som.md) |
 | escolher entre direções visuais, auditar jornada | [comparar.md](comparar.md) |
