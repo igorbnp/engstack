@@ -25,7 +25,7 @@ LISTAS_PADRAO: dict[str, list[str]] = {
         "e importante destacar que", "e importante ressaltar que", "vale ressaltar que", "vale destacar que",
         "cabe mencionar que", "cabe destacar que", "cabe ressaltar que",
         "a parte que ninguem conta", "nao me entenda mal",
-        "em sua essencia", "papel crucial", "papel fundamental", "um divisor de aguas", "jornada inesquecivel",
+        "em sua essencia", "papel crucial", "papel fundamental", "jornada inesquecivel",
     ],
     "aberturas": ["Era uma vez", "Em um mundo onde", "Naquela manha chuvosa"],
 }
