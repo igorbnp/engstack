@@ -103,17 +103,14 @@ class TestEngstackCLI(unittest.TestCase):
             self.assertIn(opt, por_item)
             self.assertIn(por_item[opt]["status"], {"PASSOU", "NAO_MEDIDO"})
 
-    def test_doctor_escopo_nao_confunde_versao_com_uso(self) -> None:
-        proc = _run_cli("doctor", "--json")
-        self.assertEqual(proc.returncode, 0)
-        data = json.loads(proc.stdout)
+        # Os dois grupos de assercoes devem examinar o mesmo preflight JSON.
+        # A prova textual independente continua no teste seguinte.
         self.assertEqual(data["escopo"], "preflight_minimo")
-        by_item = {item["item"]: item for item in data["itens"]}
         for tool in ("git", "node", "godot", "playwright"):
-            self.assertEqual(by_item[tool]["escopo"], "versao_cli")
-            self.assertEqual(by_item[tool]["uso_funcional"], "NAO_MEDIDO")
-        self.assertEqual(by_item["sqlite-fts5"]["escopo"], "consulta_fts5")
-        self.assertEqual(by_item["python"]["escopo"], "versao_runtime")
+            self.assertEqual(por_item[tool]["escopo"], "versao_cli")
+            self.assertEqual(por_item[tool]["uso_funcional"], "NAO_MEDIDO")
+        self.assertEqual(por_item["sqlite-fts5"]["escopo"], "consulta_fts5")
+        self.assertEqual(por_item["python"]["escopo"], "versao_runtime")
 
     def test_doctor_texto(self) -> None:
         proc = _run_cli("doctor")
