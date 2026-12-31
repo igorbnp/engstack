@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-CASOS = json.loads((ROOT / 'docs/provas/cacar-prosa-cercas-casos.json').read_text(encoding='utf-8'))
+CASOS = json.loads((ROOT / 'testes/casos_prosa_cercas.json').read_text(encoding='utf-8'))
 
 
 class ProsaCercas(unittest.TestCase):
@@ -23,6 +23,5 @@ class ProsaCercas(unittest.TestCase):
                     achados = [list(x) for x in re.findall(r':(\d+): \[forte\] nome generico: (\w+)', p.stdout)]
                     achados = [[int(linha), trecho] for linha, trecho in achados]
                     # Não basta comparar rc: posição e número de diagnósticos também importam.
-                    print(json.dumps({'caso': c['id'], 'rc': p.returncode, 'achados': achados, 'stderr_presente': bool(p.stderr)}, ensure_ascii=True))
                     self.assertEqual((p.returncode, achados), (c['rc'], c['achados']), p.stdout)
                     self.assertEqual(len(p.stdout.splitlines()), len(c['achados']), p.stdout)

@@ -1,4 +1,4 @@
-"""Caçar funcional: três rotas locais com oráculos absolutos (12 cenários)."""
+"""Tokens, notan e WAV conferidos contra resultado calculado a parte (12 cenários)."""
 from collections import Counter
 import hashlib
 import io
@@ -23,10 +23,6 @@ CLARO = {'--cor-texto': PRETO, '--cor-fundo': BRANCO, '--cor-superficie': BRANCO
          '--cor-destaque-texto': BRANCO, '--cor-borda': PRETO}
 ESCURO = {k: BRANCO if v == PRETO else PRETO for k, v in CLARO.items()}
 SAIDAS = {'tokens.css', 'tokens.json', 'ThemeTokens.qml'}
-
-
-def evento(**obj):
-    print(json.dumps(obj, ensure_ascii=True, sort_keys=True))
 
 
 def sha(data):
@@ -70,7 +66,7 @@ def ler_png_saida(data):
     return dims, rows
 
 
-class CacarCriacao(unittest.TestCase):
+class TokensNotanWav(unittest.TestCase):
     def test_tokens(self):
         primeiro = None
         with tempfile.TemporaryDirectory() as tmp:
@@ -81,7 +77,6 @@ class CacarCriacao(unittest.TestCase):
                     out=pasta/'dist'
                     ger=cli('tokens','--raiz',pasta,'--saida',out)
                     arquivos={f.name:f.read_bytes() for f in out.iterdir()} if out.is_dir() else {}
-                    evento(caso=caso, etapa='geracao', rc=ger.returncode, arquivos={k:sha(v) for k,v in arquivos.items()})
                     self.assertEqual(ger.returncode,0,ger.stderr)
                     self.assertEqual(set(arquivos),SAIDAS)
                     self.assertTrue(all(b'\r' not in b and not b.startswith(b'\xef\xbb\xbf') for b in arquivos.values()))
@@ -97,7 +92,6 @@ class CacarCriacao(unittest.TestCase):
                         antes={f.name:f.read_bytes() for f in out.iterdir()}
                         check=cli('tokens','--raiz',pasta,'--saida',out,'--check')
                         depois={f.name:f.read_bytes() for f in out.iterdir()}
-                        evento(caso=caso,etapa='check',rc=check.returncode,preservado=antes==depois)
                         self.assertEqual(check.returncode,0 if caso=='T3' else 1,check.stdout)
                         self.assertEqual(depois,antes)
 
@@ -111,10 +105,8 @@ class CacarCriacao(unittest.TestCase):
             ):
                 with self.subTest(caso=caso):
                     png=Path(tmp)/(caso+'.png'); original=png_fixture(w,h,rows);png.write_bytes(original)
-                    p=cli('valor',png);saida=png.with_name(png.stem+'-notan.png').read_bytes()
+                    p=cli('valor',png,'--notan');saida=png.with_name(png.stem+'-notan.png').read_bytes()
                     obs,px=ler_png_saida(saida)
-                    evento(caso=caso,rc=p.returncode,dims=list(obs),tons=dict(Counter(b''.join(px))),
-                           ultima_coluna=[r[-1] for r in px],entrada_sha=sha(original),saida_sha=sha(saida))
                     self.assertEqual((p.returncode,obs,px),(1,dims,esperado),p.stdout)
                     self.assertEqual(png.read_bytes(),original)
 
@@ -130,5 +122,4 @@ class CacarCriacao(unittest.TestCase):
                 with wave.open(buf,'wb') as f:
                     f.setnchannels(channels);f.setsampwidth(n);f.setframerate(8000);f.writeframes(raw)
                 data=buf.getvalue();obs=ler_wav_bytes(data)
-                evento(caso=caso,observado=obs,fixture_sha=sha(data))
                 self.assertEqual(obs,(esperado,8000,n*8))

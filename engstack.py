@@ -405,6 +405,14 @@ def build_route(
     return payload
 
 
+def _textos_da_rota(payload: dict[str, Any]) -> dict[str, str]:
+    """Skills, guias e perfil escolhidos, para ler tudo em uma chamada. Falta de um e erro, nunca texto parcial."""
+    caminhos = [*payload.get("skills_caminhos", []), *payload.get("guias", [])]
+    if payload.get("perfil"):
+        caminhos.append(payload["perfil"]["arquivo"])
+    return {c: (ROOT / c).read_text(encoding="utf-8") for c in dict.fromkeys(caminhos)}
+
+
 def run_route(args: argparse.Namespace) -> int:
     payload = build_route(
         intencao=args.intencao,
@@ -414,6 +422,16 @@ def run_route(args: argparse.Namespace) -> int:
         impactos=getattr(args, "impacto", None),
         assuntos=getattr(args, "assunto", None),
     )
+    textos: dict[str, str] = {}
+    if getattr(args, "entrada", False) and payload["modo"] != "livre":
+        try:
+            textos = _textos_da_rota(payload)
+        except (OSError, UnicodeDecodeError) as exc:
+            print(f"NAO_MEDIDO: instrucao ausente ou ilegivel ({type(exc).__name__})", file=sys.stderr)
+            return 2
+        payload["entrada"] = textos
+        if hasattr(sys.stdout, "reconfigure"):
+            sys.stdout.reconfigure(encoding="utf-8")
     if args.json:
         print(json.dumps(payload, ensure_ascii=False, indent=2))
         return 0
@@ -444,6 +462,8 @@ def run_route(args: argparse.Namespace) -> int:
     print("provas minimas:")
     for prova in payload["provas_minimas"]:
         print(f"- {prova}")
+    for caminho, texto in textos.items():
+        print(f"\n===== {caminho} =====\n{texto.rstrip()}")
     return 0
 
 
@@ -497,6 +517,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--impacto", choices=tuple(_PISOS_IMPACTO), action="append", default=[],
         help="Efeito declarado (repetivel), eleva piso de risco. Nao concede autorizacao.",
     )
+    p_route.add_argument("--entrada", action="store_true", help="Traz junto o texto das skills, guias e perfil da rota.")
     p_route.add_argument("--json", action="store_true", help="Saida em JSON.")
 
     # As opcoes vivem em ferramentas/seguranca/cli.py; aqui so aparece na lista.
