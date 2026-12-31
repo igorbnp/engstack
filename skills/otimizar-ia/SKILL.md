@@ -24,6 +24,8 @@ description: Hill-climbing cientifico de IA local (1 variavel, controles interca
 5. **Gate de contexto longo**: antes de promover qualquer otimizacao de velocidade, teste qualidade e latencia em contexto longo representativo (nao apenas prompt curto).
 6. **Decisao documentada**: promova somente ganhos acima do ruido que passam no gate de qualidade e memoria.
 
+Para IA local, siga o [roteiro de partida e correção seletiva](partida-e-correcao.md). Separe verificação dos pesos, carga e primeira resposta. Repita a partida depois de conversar. Preserve a variante exigida, verifique os componentes efetivamente usados e compare revisão cega, nova tentativa e ferramenta com critérios independentes.
+
 ## Fluxo 2 — Destilacao de sessao boa (`skill-distill`)
 
 1. Selecione uma sessao comprovadamente boa (`proof` verde e baixo retrabalho).
