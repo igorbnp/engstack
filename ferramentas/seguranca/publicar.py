@@ -6,16 +6,20 @@ Garantias:
 - Seleção por caminhos Git UTF-8; caminhos fora da allowlist não são importados.
 - Executa `staged_audit` e `historico` antes de liberar o destino final.
 - NUNCA executa `git push` nem `--force`.
-- Se bloqueada, mantém a cópia isolada em pasta `.nao-publicar-<uuid>` e retorna erro.
+- Se bloqueada, apaga a cópia isolada `.nao-publicar-<uuid>` (salvo `--manter-copia`) e retorna erro.
 """
 from __future__ import annotations
 
+import hashlib
 import argparse
 import json
 import os
 import pathlib
+import shutil
+import stat
 import subprocess
 import sys
+import tempfile
 import uuid
 from typing import Iterable
 
@@ -71,7 +75,8 @@ def _esta_permitido(rel: str, allowlist: list[str]) -> bool:
 def _repo_sujo(repo: pathlib.Path) -> bool:
     # -z devolve nomes Git literais; sem renames, cada registro contém um
     # único nome. Ignorar apenas vivo/ real, nunca um caminho parecido.
-    proc = staged_audit.run_git(repo, "--no-replace-objects", "status", "--porcelain", "-z", "--no-renames")
+    proc = staged_audit.run_git(repo, "--no-replace-objects", "status", "--porcelain", "-z", "--no-renames",
+                                "--ignore-submodules=dirty")
     for entry in proc.stdout.split(b"\0"):
         if not entry:
             continue
@@ -89,7 +94,7 @@ def _git_local(
 ) -> bytes:
     try:
         proc = subprocess.run(
-            ["git", "-C", str(dest), *args],
+            [staged_audit.caminho_git(), "-C", str(dest), *staged_audit.GUARDA_GIT, *args],
             input=entrada, capture_output=True, env=env,
             timeout=staged_audit.TIMEOUT_GIT,
         )
@@ -127,6 +132,29 @@ def _ler_arvore(
     return arvore
 
 
+def _ler_blobs(repo: pathlib.Path, objetos: Iterable[str]) -> dict[str, bytes]:
+    """Le muitos objetos em um processo so e confere cada identidade aqui, sem confiar no Git."""
+    pedidos = list(dict.fromkeys(objetos))
+    if not pedidos:
+        return {}
+    saida = staged_audit.run_git(repo, "--no-replace-objects", "cat-file", "--batch",
+                                 entrada="".join(f"{o}\n" for o in pedidos).encode("ascii")).stdout
+    blobs, pos = {}, 0
+    for objeto in pedidos:
+        fim = saida.find(b"\n", pos)
+        campos = saida[pos:fim].split()
+        if fim < 0 or len(campos) != 3 or campos[0] != objeto.encode("ascii") or campos[1] != b"blob":
+            raise staged_audit.GitNaoMedido("objeto selecionado em HEAD não pôde ser lido")
+        tamanho = int(campos[2])
+        bruto = saida[fim + 1:fim + 1 + tamanho]
+        pos = fim + tamanho + 2
+        resumo = hashlib.sha256 if len(objeto) == 64 else hashlib.sha1
+        if len(bruto) != tamanho or resumo(b"blob %d\0" % tamanho + bruto).hexdigest() != objeto:
+            raise staged_audit.GitNaoMedido("bytes do blob divergem do objeto selecionado em HEAD")
+        blobs[objeto] = bruto
+    return blobs
+
+
 def _montar_indice(
     repo: pathlib.Path, staging: pathlib.Path, selecionados: dict[str, tuple[str, str]],
     env: dict[str, str],
@@ -134,18 +162,19 @@ def _montar_indice(
     """Importa só blobs selecionados e modos, sem filtros, ignores ou histórico da origem."""
     esperado = {}
     registros = []
+    blobs = _ler_blobs(repo, (objeto for _, objeto in selecionados.values()))
+    with tempfile.TemporaryDirectory(prefix="engstack-blobs-") as pasta:
+        nomes = [f"{i}" for i in range(len(blobs))]
+        for nome, bruto in zip(nomes, blobs.values()):
+            (pathlib.Path(pasta) / nome).write_bytes(bruto)
+        lista = "".join(f"{(pathlib.Path(pasta) / nome).resolve().as_posix()}\n" for nome in nomes)
+        gravados = _git_local(staging, "hash-object", "-w", "--no-filters", "--stdin-paths", env=env,
+                              entrada=lista.encode("utf-8")).decode("ascii").split()
+    if len(gravados) != len(blobs):
+        raise staged_audit.GitNaoMedido("a cópia não gravou todos os objetos")
+    novos = dict(zip(blobs, gravados))
     for caminho, (modo, objeto) in selecionados.items():
-        bruto = staged_audit.run_git(repo, "--no-replace-objects", "cat-file", "blob", objeto).stdout
-        # Recalcula o OID com o formato de objetos da origem, sem escrever nela.
-        # Comparar só com o hash novo do destino não prova identidade original.
-        confirmado = staged_audit.run_git(
-            repo, "--no-replace-objects", "hash-object", "--stdin", "--no-filters", entrada=bruto
-        ).stdout.strip()
-        if confirmado != objeto.encode("ascii"):
-            raise staged_audit.GitNaoMedido("bytes do blob divergem do objeto selecionado em HEAD")
-        novo_objeto = _git_local(
-            staging, "hash-object", "-w", "--stdin", "--no-filters", env=env, entrada=bruto
-        ).decode("ascii").strip()
+        novo_objeto = novos[objeto]
         esperado[caminho] = (modo, novo_objeto)
         registros.append(f"{modo} {novo_objeto}\t{caminho}\0".encode("utf-8"))
     _git_local(staging, "update-index", "-z", "--index-info", env=env, entrada=b"".join(registros))
@@ -159,14 +188,23 @@ def _materializar(
     staging: pathlib.Path, selecionados: dict[str, tuple[str, str]],
 ) -> None:
     """Materializa os bytes já auditados; modo de execução no índice vale também no Windows."""
+    blobs = _ler_blobs(staging, (objeto for _, objeto in selecionados.values()))
     for caminho, (modo, objeto) in selecionados.items():
         alvo = staging / caminho
         alvo.parent.mkdir(parents=True, exist_ok=True)
-        alvo.write_bytes(staged_audit.run_git(staging, "--no-replace-objects", "cat-file", "blob", objeto).stdout)
+        alvo.write_bytes(blobs[objeto])
         if modo == "100755" and os.name == "posix":
             permissoes = alvo.stat().st_mode & 0o777
             # Acrescenta execução a quem tem leitura, sem ampliar acesso concedido pelo umask.
             alvo.chmod(permissoes | ((permissoes & 0o444) >> 2))
+
+
+def _apagar(pasta: pathlib.Path) -> None:
+    def liberar(funcao, caminho, _erro):
+        os.chmod(caminho, stat.S_IWRITE)  # objeto Git é somente-leitura no Windows
+        funcao(caminho)
+
+    shutil.rmtree(pasta, onerror=liberar)
 
 
 def exportar_copia_limpa(
@@ -177,10 +215,38 @@ def exportar_copia_limpa(
     caminho_lista: str | pathlib.Path | None = None,
     pessoal: str | pathlib.Path | None = None,
     permitir_sem_pii_local: bool = False,
+    aceitar_nao_lidos: Iterable[str] = (),
     autor: str = "Exportador",
     email: str = "exportador@example.invalid",
+    manter_copia: bool = False,
 ) -> dict:
     """Exporta apenas caminhos permitidos de HEAD para repositório novo, audita e nunca envia."""
+    criadas: list[pathlib.Path] = []  # só o que esta execução criou pode ser apagado
+    resultado = None
+    try:
+        resultado = _exportar(
+            repo, destino, criadas, permitidos=permitidos, caminho_lista=caminho_lista, pessoal=pessoal,
+            permitir_sem_pii_local=permitir_sem_pii_local, aceitar_nao_lidos=aceitar_nao_lidos,
+            autor=autor, email=email,
+        )
+    finally:
+        if not manter_copia and (resultado is None or resultado["veredito"] != "LIMPO"):
+            for pasta in criadas:
+                try:
+                    _apagar(pasta)
+                except OSError:
+                    if resultado is not None:
+                        resultado["motivo"] += "; não foi possível apagar a cópia isolada"
+                else:
+                    if resultado is not None:
+                        resultado.pop("copia_isolada", None)
+    return resultado
+
+
+def _exportar(
+    repo, destino, criadas, *, permitidos, caminho_lista, pessoal,
+    permitir_sem_pii_local, aceitar_nao_lidos, autor, email,
+) -> dict:
     repo_path = pathlib.Path(repo)
     final = pathlib.Path(destino)
 
@@ -241,16 +307,31 @@ def exportar_copia_limpa(
             if modo not in ("100644", "100755"):
                 raise staged_audit.GitNaoMedido("modo Git não suportado entre os permitidos")
 
-        staging = final.with_name(f".nao-publicar-{uuid.uuid4().hex}")
-        staging.mkdir(parents=True)
+        # Antes de pedir qualquer conteudo ao Git: o nome ja basta para recusar.
+        proibidos = [(c, tipo) for c in selecionados if (tipo := staged_audit.verificar_arquivo_proibido(c))]
+        if proibidos:
+            return {
+                "veredito": "RECUSADO",
+                "motivo": "a lista inclui arquivo protegido; nada foi copiado",
+                "achados": [{"tipo": tipo, "caminho": c, "linha": 1} for c, tipo in proibidos],
+                "nomes_pessoais_status": nomes_status,
+            }
+
+        nova = final.with_name(f".nao-publicar-{uuid.uuid4().hex}")
+        nova.mkdir(parents=True)
+        staging = nova
+        criadas.append(staging)
 
         env = staged_audit.git_env()
+        # Gancho ou modelo global do usuário não pode mexer na cópia.
+        env["GIT_CONFIG_GLOBAL"] = os.devnull
+        env["GIT_CONFIG_NOSYSTEM"] = "1"
         env["GIT_AUTHOR_NAME"] = autor
         env["GIT_AUTHOR_EMAIL"] = email
         env["GIT_COMMITTER_NAME"] = autor
         env["GIT_COMMITTER_EMAIL"] = email
 
-        _git_local(staging, "init", "-q", env=env)
+        _git_local(staging, "init", "-q", "--template=", env=env)
         _git_local(staging, "config", "core.autocrlf", "false", env=env)
         esperado, arvore_validada = _montar_indice(repo_path, staging, selecionados, env)
     except (staged_audit.GitNaoMedido, OSError) as exc:
@@ -265,12 +346,30 @@ def exportar_copia_limpa(
     aud_staged = staged_audit.auditar_staged(
         staging, nomes=nomes, emails=emails, nomes_status=nomes_status
     )
-    if aud_staged["veredito"] != "LIMPO":
+    # Pacote que não abriu segue para o aceite por arquivo, como o resto do que não foi lido.
+    if aud_staged["veredito"] != "LIMPO" and not aud_staged.get("pacote_sem_leitura"):
         return {
             "veredito": aud_staged["veredito"],
             "motivo": "bloqueado na auditoria staged da cópia",
             "copia_isolada": str(staging),
             "achados": aud_staged["achados"],
+            "nomes_pessoais_status": nomes_status,
+        }
+
+    # Publicar não tem volta: o que a varredura não abriu precisa de um sim explícito.
+    aceitos = set(aceitar_nao_lidos)
+    pendentes = [n for n in aud_staged["nao_lidos"] if n["caminho"] not in aceitos]
+    if pendentes:
+        return {
+            "veredito": "NAO_MEDIDO",
+            "motivo": (
+                f"{len(pendentes)} arquivo(s) sem leitura do conteúdo; confira cada um por fora e repita com "
+                "--aceitar-nao-lido <caminho>: "
+                + ", ".join(f"{n['caminho']} ({n['motivo']})" for n in pendentes[:20])
+            ),
+            "copia_isolada": str(staging),
+            "achados": [],
+            "nao_lidos": pendentes,
             "nomes_pessoais_status": nomes_status,
         }
 
@@ -298,7 +397,7 @@ def exportar_copia_limpa(
     aud_hist = historico.varrer_historico(
         staging, nomes=nomes, emails=emails, nomes_status=nomes_status, verificar_gitdir=True
     )
-    if aud_hist["veredito"] != "LIMPO":
+    if aud_hist["veredito"] != "LIMPO" and not aud_hist.get("pacote_sem_leitura"):
         return {
             "veredito": aud_hist["veredito"],
             "motivo": "bloqueado na auditoria de histórico da cópia",
@@ -337,6 +436,8 @@ def cli_publicar(argv: list[str] | argparse.Namespace | None = None) -> int:
         lista = getattr(argv, "lista", None) or getattr(argv, "allowlist", None)
         pessoal = getattr(argv, "pessoal", None) or getattr(argv, "pii_config", None)
         permitir_sem_pii_local = bool(getattr(argv, "permitir_sem_pii_local", False))
+        aceitar_nao_lidos = getattr(argv, "aceitar_nao_lido", None) or []
+        manter_copia = bool(getattr(argv, "manter_copia", False))
         autor = getattr(argv, "autor", "Exportador")
         email = getattr(argv, "email", "exportador@example.invalid")
         em_json = bool(getattr(argv, "em_json", False) or getattr(argv, "json", False))
@@ -354,6 +455,8 @@ def cli_publicar(argv: list[str] | argparse.Namespace | None = None) -> int:
             action="store_true",
             help="permite exportar mesmo sem lista local de PII (ex.: CI/testes sinteticos)",
         )
+        ap.add_argument("--aceitar-nao-lido", action="append", default=[], metavar="CAMINHO")
+        ap.add_argument("--manter-copia", action="store_true", help="não apaga a cópia isolada quando bloquear")
         ap.add_argument("--autor", default="Exportador")
         ap.add_argument("--email", default="exportador@example.invalid")
         ap.add_argument("--json", action="store_true", dest="em_json")
@@ -366,6 +469,8 @@ def cli_publicar(argv: list[str] | argparse.Namespace | None = None) -> int:
         lista = args.lista
         pessoal = args.pessoal
         permitir_sem_pii_local = args.permitir_sem_pii_local
+        aceitar_nao_lidos = args.aceitar_nao_lido
+        manter_copia = args.manter_copia
         autor = args.autor
         email = args.email
         em_json = args.em_json
@@ -376,8 +481,10 @@ def cli_publicar(argv: list[str] | argparse.Namespace | None = None) -> int:
         caminho_lista=lista,
         pessoal=pessoal,
         permitir_sem_pii_local=permitir_sem_pii_local,
+        aceitar_nao_lidos=aceitar_nao_lidos,
         autor=autor,
         email=email,
+        manter_copia=manter_copia,
     )
     if em_json:
         print(json.dumps(resultado, ensure_ascii=False, indent=2))

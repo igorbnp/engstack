@@ -388,7 +388,7 @@ class TestEngstackDocumentos(unittest.TestCase):
         for nome in EXPECTED_SKILLS:
             proc = _run_cli("audit-skill", str(ROOT / "skills" / nome))
             self.assertEqual(proc.returncode, 0, msg=f"audit-skill falhou em {nome}:\n{proc.stdout}\n{proc.stderr}")
-            self.assertIn("veredito: LIMPO", proc.stdout)
+            self.assertIn("veredito: SEM_ACHADOS", proc.stdout)
 
     def test_zero_caminhos_hardcoded_ou_referencias_proibidas(self) -> None:
         win_drive = re.compile(r"[A-Za-z]:" + chr(92) * 2)

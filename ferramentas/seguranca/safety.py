@@ -47,6 +47,127 @@ RX_SEGREDO = re.compile(
     r"|\bnpm_[A-Za-z0-9]{20,})"
 )
 
+# Formatos comuns que a expressão acima não cobre. Valor precisa misturar letra e
+# dígito, para não acusar prosa ("senha: obrigatória").
+_VALOR = r"""['"`]?(?=[^\s'"`,;]{0,199}[A-Za-z])(?=[^\s'"`,;]{0,199}\d)[^\s'"`,;(){}\[\]]{%d,200}"""
+RX_SEGREDO_COMUM = re.compile(
+    r"(?:(?<![A-Za-z0-9_])(?:"
+    r"sk_test_[A-Za-z0-9]{16,}"
+    r"|GOCSPX-[A-Za-z0-9_-]{20,}"
+    r"|ya29\.[A-Za-z0-9_-]{20,}"
+    r"|pypi-[A-Za-z0-9_-]{32,}"
+    r"|xapp-\d-[A-Za-z0-9-]{20,}"
+    r"|AccountKey=[A-Za-z0-9+/]{40,}={0,2}"
+    r"|[Bb]earer[ \t]+(?=[A-Za-z0-9._~+/-]{0,199}\d)[A-Za-z0-9._~+/-]{20,200}"
+    r")"
+    r"|(?i:[\w.-]{0,60}(?:secret|private|access|encryption|signing|account)[_-]?(?:access[_-]?)?key)['\"]?[ \t]*[:=][ \t]*" + _VALOR % 16
+    + r"|(?i:^[ \t]*(?:-[ \t]+|export[ \t]+)?[\w.-]{0,60}token)[ \t]*[:=][ \t]*" + _VALOR % 16
+    + r"|(?i:(?:^|[\s{,(\"'._-])(?:password|passwd|senha|passphrase|credencial))['\"]?[ \t]*[:=][ \t]*" + _VALOR % 8
+    + r"|(?i:^[ \t]*(?:export[ \t]+)?[\w.-]{0,60}(?:password|passwd|senha|passphrase))[ \t]*=[ \t]*\"[^\"\n$]*\d[^\"\n$]*\""
+    r")",
+    re.M,
+)
+_RX_ATRIBUICAO = re.compile(r"^[^:=]{0,200}[:=][ \t]*['\"`]?(.*?)['\"`]?$", re.S)
+_RX_VALOR_INOFENSIVO = re.compile(
+    r"(?i)(?:"
+    r"\d{1,9}"  # MAX_TOKEN=100000
+    r"|[$<{%*.].*|x{3,}|\*+"  # ${VAR}, <token>, {{ x }}, ****
+    r"|(?:os\.(?:environ|getenv)|process\.env|import\.meta\.env|getenv|env|config|settings|self|args)\b.*"
+    r"|(?:string|str|senha|password|passwd|token|secret|segredo|text|hidden|none|null|undefined|true|false|"
+    r"example|exemplo|test|teste|dummy|fake|changeme|todo|required|obrigat[oó]ri[oa])"
+    r"|(?:seu|sua|your|my|meu|minha|coloque|insira|insert|replace)[-_ ][^\d]*"
+    r"|.*[-_](?:aqui|here)"
+    r")"
+)
+
+
+# Valor só de letras (8+) em nome de segredo. Sem aspas, exige linha de configuração
+# inteira (NOME=valor ou NOME: valor) e minúsculas: o resto costuma ser código ou tipo.
+_NOMES_DE_SEGREDO = r"(?:password|senha|secret|api_key|private_key|access_key|token)"
+_RX_SEGREDO_LETRAS = re.compile(
+    r"(?im)" + _NOMES_DE_SEGREDO + r"""['"]?[ \t]*[:=][ \t]*(['"`])([A-Za-z]{8,200})\1"""
+    r"|^[ \t]*(?:-[ \t]+|export[ \t]+)?[\w.-]{0,60}" + _NOMES_DE_SEGREDO
+    + r"(?::[ \t]+|=)([A-Za-z]{8,200})(?=[ \t]*(?:#[^\n]*)?\r?$)"
+)
+_RX_LETRAS_INOFENSIVAS = re.compile(
+    r"(?i)(?:(?:your|seu|sua|my|meu|minha|example|exemplo|sample|fake|dummy|test)[a-z]*"
+    r"|[a-z]*(?:password|passwd|senha|token|secret|segredo|placeholder)"
+    r"|(.)\1*|required|optional|opcional|obrigatori[oa]|necessari[oa]|undefined|disabled|enabled|redacted"
+    r"|changeme|boolean|variable|configured|configurad[oa]|informad[oa]|omitid[oa]|ausente|presente"
+    r"|protected|encrypted|response|request|credential|description|documentation)"
+)
+
+
+def _tem_segredo_de_letras(texto: str) -> bool:
+    for parte in _janelas(texto):
+        for m in _RX_SEGREDO_LETRAS.finditer(parte):
+            solto = m[3]
+            if solto is not None and not solto.islower():
+                continue
+            if not _RX_LETRAS_INOFENSIVAS.fullmatch(solto or m[2]):
+                return True
+    return False
+
+
+def _trecho_inofensivo(trecho: str, seguinte: str) -> bool:
+    """Marcador, leitura de variável ou nome de classe CSS, e não um valor real."""
+    if re.fullmatch(r"sk-[a-z-]+", trecho):
+        return True
+    url = re.fullmatch(r"[a-zA-Z][\w+.-]*://([^/:\s@]*):([^/\s@]+)@", trecho)
+    if url:
+        return bool(_RX_VALOR_INOFENSIVO.fullmatch(url[2]))
+    m = _RX_ATRIBUICAO.match(trecho)
+    if not m:
+        return False
+    # TOKEN = gerar_token() e TOKEN = cofre["x"]: chamada ou leitura, não valor.
+    leitura = seguinte[:1] in ("(", "[") and re.fullmatch(r"[A-Za-z_][\w.]*", m[1]) is not None
+    return leitura or bool(_RX_VALOR_INOFENSIVO.fullmatch(m[1]))
+
+
+def _janelas(texto: str, tamanho: int = 4000, sobra: int = 600):
+    """Fatia linha enorme: sem isso o custo cresce com o quadrado do tamanho."""
+    if len(texto) <= tamanho:
+        yield texto
+        return
+    for ini in range(0, len(texto), tamanho):
+        yield texto[ini : ini + tamanho + sobra]
+
+
+def _tem(rx: re.Pattern[str], texto: str) -> bool:
+    if len(texto) <= 4000 and not rx.search(texto):
+        return False
+    return any(
+        not _trecho_inofensivo(m.group(0).strip(" \t,{(\r\n"), parte[m.end() : m.end() + 1])
+        for parte in _janelas(texto)
+        for m in rx.finditer(parte)
+    )
+
+
+_RX_GATILHO_COMUM = re.compile(
+    r"(?i)key|token|passw|passphrase|senha|credencial|bearer|sk_test_|gocspx-|ya29\.|pypi-|xapp-"
+)
+
+
+_RX_GATILHO_LETRAS = re.compile(r"(?i)password|senha|secret|token|_key")
+
+
+def tem_segredo(texto: str) -> bool:
+    # O gatilho barato evita rodar a expressão longa em toda linha.
+    return _tem(RX_SEGREDO, texto) or (
+        _RX_GATILHO_COMUM.search(texto) is not None and _tem(RX_SEGREDO_COMUM, texto)
+    ) or (_RX_GATILHO_LETRAS.search(texto) is not None and _tem_segredo_de_letras(texto))
+
+
+def tem_credencial_url(texto: str) -> bool:
+    return _tem(RX_CRED_URL, texto)
+
+
+def tem_chave(texto: str) -> bool:
+    # ~/.ssh/config em documentação é endereço, não chave.
+    return any(not re.match(r"[/\\](?:config|known_hosts)\b", texto[m.end() - 1 :]) if m.group(0).lower().startswith(".ssh")
+               else True for m in RX_CHAVE.finditer(texto))
+
+
 # Caracteres invisíveis / bidi / formatadores explícitos (complementam categoria Unicode Cf)
 INVISIVEIS_CF = frozenset({
     "\u00ad", "\u061c", "\u180e",
@@ -97,11 +218,11 @@ def marca_segura(tipo: str, caminho: str, linha: int, conteudo: bytes | str = b"
 def achar_tipos_segredo(texto: str) -> list[str]:
     """Retorna apenas os tipos de segredo detectados, nunca o valor casado."""
     tipos: list[str] = []
-    if RX_CHAVE.search(texto):
+    if tem_chave(texto):
         tipos.append("chave")
-    if RX_CRED_URL.search(texto):
+    if tem_credencial_url(texto):
         tipos.append("credencial_url")
-    if RX_SEGREDO.search(texto):
+    if tem_segredo(texto):
         tipos.append("segredo")
     return tipos
 
@@ -110,13 +231,20 @@ def contem_segredo(texto: str) -> bool:
     """True se o texto aparenta conter segredo, chave privada ou credencial em URL."""
     if not texto:
         return False
-    return bool(RX_CHAVE.search(texto) or RX_CRED_URL.search(texto) or RX_SEGREDO.search(texto))
+    return tem_chave(texto) or tem_credencial_url(texto) or tem_segredo(texto)
 
 
 def tem_unicode_oculto(texto: str) -> bool:
     """Detecta caracteres de formato/bidi/joiners (categoria Cf) ou controles invisíveis."""
-    for ch in texto:
+    if texto.isascii():
+        return False
+    for i, ch in enumerate(texto):
         if ch in INVISIVEIS_CF or unicodedata.category(ch) == "Cf":
+            # A junção U+200D faz parte de emoji composto (família, profissão).
+            if ch == "\u200d" and 0 < i < len(texto) - 1 and all(
+                unicodedata.category(v) in ("So", "Sk") or v == "\ufe0f" for v in (texto[i - 1], texto[i + 1])
+            ):
+                continue
             return True
     return False
 
@@ -312,6 +440,8 @@ def loads_json(
         )
     except SafetyError:
         raise
+    except RecursionError as exc:
+        raise SafetyError("MAX_DEPTH", "JSON aninhado demais", field=field) from exc
     except (json.JSONDecodeError, ValueError) as exc:
         raise SafetyError("INVALID_JSON", f"sintaxe JSON inválida ({exc.__class__.__name__})", field=field) from exc
 

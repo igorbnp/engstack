@@ -37,8 +37,8 @@ python engstack.py route --intencao pesquisar --risco alto --modo livre
 | --- | --- |
 | `python engstack.py doctor [--json]` | Preflight minimo: versao Python/Git, consulta SQLite FTS5 e versao de ferramentas opcionais (`node`, `godot`, `playwright`). O uso funcional de CLIs permanece NAO_MEDIDO. |
 | `python engstack.py route --intencao <...> [--risco ...] [--perfil ...] [--modo ...] [--impacto ...]` | Devolve nivel de pesquisa (`0`, `1` ou `2`), skills, perfil e provas minimas em texto ou JSON. |
-| `python engstack.py check [--repo .] [--staged] [--pii-config PATH]` | Verificacoes rapidas de seguranca, segredos e higiene de repositorio. |
-| `python engstack.py audit-skill <pasta>` | Audita uma skill externa antes de adota-la (alias: `audit`). |
+| `python engstack.py check [--repo .] [--staged] [--alterados] [--pii-config PATH]` | Procura segredo, dado pessoal e arquivo proibido no indice do Git. Diz o que nao leu e o que ficou fora. `--alterados` olha so o que mudou no indice em relacao ao HEAD. Abre os textos de ZIP e DOCX/XLSX/PPTX/ODT/JAR com teto. `--historico` varre commits antigos; `--json` para maquina. |
+| `python engstack.py audit-skill <pasta>` | Aponta sinais de ataque em skill externa (alias: `audit`). `SEM_ACHADOS` nao prova que e segura: leia antes de adotar. |
 | `python engstack.py proof <inspect\|run\|verify> ...` | Executa, inspeciona e verifica provas funcionais e contraprovas. |
 | `python engstack.py errata <registrar\|verificar\|executar> ...` | Registra, valida integridade e executa contraprovas de Errata. |
 | `python engstack.py memoria <operacao> ...` | Motor local do Engstack. Veja [quando consultar](skills/memoria/SKILL.md) e `python engstack.py memoria --help` para as operacoes disponiveis. |

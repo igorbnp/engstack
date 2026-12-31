@@ -1,14 +1,13 @@
 """Detecção de PII e credenciais sem devolver o valor encontrado.
 
 Valida:
-- CPF (dígitos verificadores mod-11)
+- CPF e CNPJ (dígitos verificadores mod-11) e cartão (Luhn); telefone não é procurado
 - E-mail (scan linear sem ReDoS)
 - Chaves privadas e tokens comuns (via safety)
 - Variantes de nome carregadas opcionalmente de arquivo local (se ausente: NAO_MEDIDO).
 """
 from __future__ import annotations
 
-import json
 import os
 import pathlib
 import re
@@ -19,7 +18,14 @@ from . import safety
 
 _RX_CPF_FMT = re.compile(r"(?<![\d.])\d{3}\.\d{3}\.\d{3}-\d{2}(?![\d-])")
 _RX_CPF_CRU = re.compile(
-    r"(?i)\b(?:cpf|documento(?:\s+de\s+identidade)?|doc\.?)\b[^0-9]{0,24}?(\d{11})(?!\d)"
+    r"(?i)(?:\bcpf\w{0,30}|\b(?:documento(?:\s+de\s+identidade)?|doc\.?)\b)[^0-9]{0,24}?(\d{9}-?\d{2})(?![\d-])"
+)
+_RX_CNPJ_FMT = re.compile(r"(?<![\d.])\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}(?![\d-])")
+_RX_CNPJ_CRU = re.compile(r"(?i)\bcnpj\w{0,30}[^0-9]{0,24}?(\d{14})(?![\d-])")
+# Cartão: 16 dígitos (Visa, Master, Discover) ou 15 (Amex), juntos ou nos grupos impressos.
+_RX_CARTAO = re.compile(
+    r"(?<![\w.,-])(?:(?:4\d{3}|5[1-5]\d{2}|2[2-7]\d{2}|6011|65\d{2})([ -]?)\d{4}\1\d{4}\1\d{4}"
+    r"|3[47]\d{2}([ -]?)\d{6}\2\d{5})(?![\w-]|[.,]\d)"
 )
 _LOCAL = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._%+-")
 _ROTULO = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-")
@@ -27,6 +33,9 @@ _EXEMPLO = ("example.com", "example.org", "example.net", "exemplo.invalid")
 _TLD_SEGUROS = ("invalid", "example", "local", "test")
 _SERVICO = frozenset({"noreply@github.com", "git@github.com"})
 _NOREPLY_DOMINIOS = ("users.noreply.github.com",)
+_LOCAIS_SERVICO = ("git", "noreply", "no-reply", "donotreply")
+# icone@2x.png é densidade de tela, não endereço.
+_RX_RETINA = re.compile(r"\d+(?:\.\d+)?x\.[a-z]{2,5}")
 
 
 def cpf_valido(digitos: str) -> bool:
@@ -53,6 +62,41 @@ def tem_cpf(linha: str) -> bool:
         if cpf_valido(m.group(1)):
             return True
     return False
+
+
+def cnpj_valido(digitos: str) -> bool:
+    """Valida CNPJ pelos dois dígitos verificadores (módulo 11)."""
+    so_dig = re.sub(r"\D", "", digitos)
+    if len(so_dig) != 14 or len(set(so_dig)) == 1:
+        return False
+    nums = [int(c) for c in so_dig]
+    pesos = (6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2)
+    for pos in (12, 13):
+        resto = sum(n * p for n, p in zip(nums[:pos], pesos[13 - pos:])) % 11
+        if nums[pos] != (0 if resto < 2 else 11 - resto):
+            return False
+    return True
+
+
+def tem_cnpj(linha: str) -> bool:
+    """CNPJ válido formatado ou rotulado na linha."""
+    return (any(cnpj_valido(m.group(0)) for m in _RX_CNPJ_FMT.finditer(linha))
+            or any(cnpj_valido(m.group(1)) for m in _RX_CNPJ_CRU.finditer(linha)))
+
+
+def _luhn(digitos: str) -> bool:
+    soma = sum(sum(divmod(int(c) * (1 + i % 2), 10)) for i, c in enumerate(reversed(digitos)))
+    return soma % 10 == 0
+
+
+def tem_cartao(linha: str) -> bool:
+    """Número de cartão com prefixo de bandeira e dígito verificador (Luhn) válido."""
+    return any(_luhn(re.sub(r"\D", "", m.group(0))) for m in _RX_CARTAO.finditer(linha))
+
+
+def tipos_documento(linha: str) -> list[str]:
+    """CPF, CNPJ e cartão: só os tipos, sem os valores."""
+    return [tipo for tipo, tem in (("CPF", tem_cpf), ("CNPJ", tem_cnpj), ("cartao", tem_cartao)) if tem(linha)]
 
 
 def _dominio_ok(dominio: str) -> bool:
@@ -110,8 +154,10 @@ def email_pessoal(linha: str, lista_extra: Iterable[str] = ()) -> bool:
     for endereco in emails_na_linha(linha):
         if endereco in lista_n:
             return True
-        if endereco not in _SERVICO and not _dominio_ok(endereco.split("@", 1)[-1]):
-            return True
+        local, dominio = endereco.split("@", 1)
+        if endereco in _SERVICO or local in _LOCAIS_SERVICO or _RX_RETINA.fullmatch(dominio) or _dominio_ok(dominio):
+            continue
+        return True
     return False
 
 
@@ -187,9 +233,10 @@ def carregar_nomes_locais(
     if not p.is_file():
         return [], [], "NAO_MEDIDO"
     try:
-        bruto = p.read_text(encoding="utf-8")
+        # O PowerShell 5 grava BOM; sem isto o primeiro nome nunca casava.
+        bruto = p.read_text(encoding="utf-8-sig")
         if p.suffix.lower() == ".json":
-            dados = json.loads(bruto)
+            dados = safety.loads_json(bruto, field="pessoal", check_secrets=False)
             if not isinstance(dados, dict):
                 return [], [], "NAO_MEDIDO"
             nomes_raw = dados.get("nomes", [])
@@ -219,14 +266,8 @@ def varrer_linha_pii(
 ) -> list[str]:
     """Retorna apenas os tipos de PII/segredo encontrados na linha (sem valores)."""
     tipos: list[str] = []
-    if safety.RX_CHAVE.search(linha):
-        tipos.append("chave")
-    if safety.RX_CRED_URL.search(linha):
-        tipos.append("credencial_url")
-    if safety.RX_SEGREDO.search(linha):
-        tipos.append("segredo")
-    if tem_cpf(linha):
-        tipos.append("CPF")
+    tipos.extend(safety.achar_tipos_segredo(linha))
+    tipos.extend(tipos_documento(linha))
     if email_pessoal(linha, emails_extra):
         tipos.append("e-mail")
     if nomes_rx and tem_nome(linha, nomes_rx):
