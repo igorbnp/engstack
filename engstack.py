@@ -27,7 +27,10 @@ INTENCOES = (
     "entregar",
     "enxugar",
     "otimizar-ia",
+    "explorar",
 )
+
+EXPLORACOES = ("olimpiada", "garimpo", "investigacao", "competicao")
 
 RISCOS = ("baixo", "medio", "alto")
 
@@ -66,6 +69,7 @@ _NIVEL_PESQUISA: dict[str, dict[str, int]] = {
     "entregar": {"baixo": 0, "medio": 1, "alto": 2},
     "enxugar": {"baixo": 0, "medio": 1, "alto": 2},
     "otimizar-ia": {"baixo": 1, "medio": 2, "alto": 2},
+    "explorar": {"baixo": 1, "medio": 2, "alto": 2},
 }
 
 _DESCRICAO_PESQUISA: dict[int, str] = {
@@ -84,6 +88,7 @@ _SKILLS_POR_INTENCAO: dict[str, list[str]] = {
     "entregar": ["provar", "seguranca", "revisar"],
     "enxugar": ["enxugar", "revisar", "provar"],
     "otimizar-ia": ["otimizar-ia", "pesquisar", "provar"],
+    "explorar": ["explorar", "pesquisar", "orquestrar", "provar", "revisar"],
 }
 
 _SKILLS_RAPIDO: dict[str, list[str]] = {
@@ -96,6 +101,7 @@ _SKILLS_RAPIDO: dict[str, list[str]] = {
     "entregar": ["provar"],
     "enxugar": ["enxugar"],
     "otimizar-ia": ["otimizar-ia"],
+    "explorar": ["explorar"],
 }
 
 _PROVAS_POR_INTENCAO: dict[str, list[str]] = {
@@ -111,6 +117,12 @@ _PROVAS_POR_INTENCAO: dict[str, list[str]] = {
         "ao otimizar o fluxo, custo por entrega aceita e qualidade por etapa",
     ],
     "otimizar-ia": ["linha de base medida", "1 variavel por vez com controles intercalados", "teto de memoria"],
+    "explorar": [
+        "pergunta, modo, regua e orcamento fixados antes da execucao",
+        "evidencia de fonte ou ensaio com contraprova e limites",
+        "revisao independente e holdout quando a decisao depender de medicao",
+        "decisao fundamentada e parada registrada; nao autoriza adocao",
+    ],
 }
 
 # Prova do efeito em Rapido, sem impor artefatos ou publicacao de Casa.
@@ -124,6 +136,7 @@ _PROVAS_RAPIDO: dict[str, list[str]] = {
     "entregar": ["check limpo (--staged ou repo)", "prova do resultado entregue (reusar a existente)"],
     "enxugar": ["comparacao antes/depois com contraprova de comportamento preservado"],
     "otimizar-ia": ["comparacao antes/depois com controle"],
+    "explorar": ["pergunta, modo, orcamento, evidencia, limite e parada; sem promover sem revisao independente"],
 }
 
 _PROVAS_RISCO_ALTO = [
@@ -262,7 +275,13 @@ def build_route(
     perfil: str | None = None,
     modo: str = "casa",
     impactos: list[str] | None = None,
+    exploracoes: list[str] | None = None,
 ) -> dict[str, Any]:
+    exploracoes = list(dict.fromkeys(exploracoes or []))
+    if exploracoes and intencao != "explorar":
+        raise ValueError("selecao de exploracao exige intencao explorar")
+    if any(tipo not in EXPLORACOES for tipo in exploracoes):
+        raise ValueError("tipo de exploracao desconhecido")
     if modo == "livre":
         return {
             "modo": "livre",
@@ -335,7 +354,7 @@ def build_route(
         "modo": modo,
         "metodo_ativo": True,
         "memoria_ativa": modo == "casa",
-        "orquestracao_ativa": modo == "casa" and (risco == "alto" or intencao in {"planejar", "auditar"}),
+        "orquestracao_ativa": modo == "casa" and (risco == "alto" or intencao in {"planejar", "auditar", "explorar"}),
         "intencao": intencao,
         "risco": risco,
         "nivel_pesquisa": nivel,
@@ -345,6 +364,12 @@ def build_route(
         "perfil": perfil_info,
         "provas_minimas": provas,
     }
+    if intencao == "explorar":
+        payload["exploracao"] = {
+            "modos_disponiveis": list(EXPLORACOES),
+            "modos_selecionados": exploracoes,
+            "selecao": "explicitada" if exploracoes else "pendente",
+        }
     # Mantenha a saida comum concisa e compativel (novos campos so quando
     # explicam efeitos informados ou mudanca da rota pedida).
     if impactos or escalonamentos:
@@ -364,6 +389,7 @@ def run_route(args: argparse.Namespace) -> int:
         perfil=args.perfil,
         modo=args.modo,
         impactos=getattr(args, "impacto", None),
+        exploracoes=getattr(args, "exploracao", None),
     )
     if args.json:
         print(json.dumps(payload, ensure_ascii=False, indent=2))
@@ -385,6 +411,11 @@ def run_route(args: argparse.Namespace) -> int:
         p = payload["perfil"]
         estado = "disponivel" if p["presente"] else "ausente"
         print(f"perfil: {p['nome']} ({p['arquivo']} - {estado})")
+    if "exploracao" in payload:
+        selecao = payload["exploracao"]
+        print(f"exploracao: {', '.join(selecao['modos_selecionados']) or 'pendente'}")
+        if not selecao["modos_selecionados"]:
+            print(f"modos disponiveis: {', '.join(selecao['modos_disponiveis'])}")
     print("provas minimas:")
     for prova in payload["provas_minimas"]:
         print(f"- {prova}")
@@ -436,6 +467,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_route.add_argument(
         "--impacto", choices=tuple(_PISOS_IMPACTO), action="append", default=[],
         help="Efeito declarado (repetivel), eleva piso de risco. Nao concede autorizacao.",
+    )
+    p_route.add_argument(
+        "--exploracao", choices=EXPLORACOES, action="append", default=[],
+        help="Seleciona modo(s) de explorar; repetivel, nao dispara trabalho.",
     )
     p_route.add_argument("--json", action="store_true", help="Saida em JSON.")
 
@@ -505,6 +540,8 @@ def main(argv: list[str] | None = None) -> int:
     if cmd == "doctor":
         return run_doctor(as_json=args.json)
     if cmd == "route":
+        if args.exploracao and args.intencao != "explorar":
+            parser.error("--exploracao exige --intencao explorar")
         return run_route(args)
     if cmd in {"audit-skill", "audit"}:
         return _lazy_call("ferramentas.seguranca.skill_scan", "cli_scan", args)

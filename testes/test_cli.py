@@ -32,6 +32,7 @@ EXPECTED_SKILLS = [
     "seguranca",
     "enxugar",
     "otimizar-ia",
+    "explorar",
 ]
 
 EXPECTED_TEMPLATES = [

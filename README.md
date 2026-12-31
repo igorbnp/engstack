@@ -19,6 +19,7 @@ python engstack.py route --intencao construir --risco medio --perfil cli
 python engstack.py route --intencao construir --modo rapido
 python engstack.py route --intencao construir --risco baixo --modo rapido --impacto dados-duraveis
 python engstack.py route --intencao pesquisar --risco alto --modo livre
+python engstack.py route --intencao explorar --exploracao garimpo --risco medio
 ```
 
 ## Os 3 modos (o metodo e opcional)
@@ -111,9 +112,11 @@ engstack/
 
 ## Skills disponiveis (`skills/`)
 
-`orquestrar`, `pesquisar`, `planejar`, `construir`, `criar`, `revisar`, `provar`, `memoria`, `seguranca`, `otimizar-ia`, [`enxugar`](skills/enxugar/SKILL.md).
+`orquestrar`, `pesquisar`, `planejar`, `construir`, `criar`, `revisar`, `provar`, `memoria`, `seguranca`, `otimizar-ia`, [`enxugar`](skills/enxugar/SKILL.md), [`explorar`](skills/explorar/SKILL.md).
 
 Para otimizar codigo, testes, CI ou o [fluxo da Casa](skills/enxugar/fluxo.md), use `python engstack.py route --intencao enxugar --risco medio` ajustando o risco aos efeitos. A rota orienta o trabalho, sem coletar telemetria. Para ajustar inferencia e modelos, use `otimizar-ia`.
+
+Para descobrir oportunidades e reduzir incertezas antes de decidir, [Explorar](skills/explorar/SKILL.md) tem quatro modos: Olimpíada, Garimpo, Investigação e Competição. `route --intencao explorar --exploracao <modo>` aceita seleções repetidas; sem seleção a rota fica pendente, nunca dispara uma campanha. Não inventa apps, não adota ferramentas nem altera produtos automaticamente. A prova, o orçamento e a decisão ficam no registro existente.
 
 Para escolhas estéticas e de interação, a skill `criar` aponta para o [repertório visual](skills/criar/repertorio/README.md): referências por finalidade, catálogo técnico, exercícios e protocolo de comparação. É consulta sob demanda, não dependência obrigatória nem tema do Engstack.
 

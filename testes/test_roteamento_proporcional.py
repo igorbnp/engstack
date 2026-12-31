@@ -13,7 +13,7 @@ if str(ROOT) not in sys.path:
 
 import engstack  # noqa: E402
 
-INTENCOES = ("pesquisar", "planejar", "construir", "criar", "revisar", "auditar", "entregar", "enxugar", "otimizar-ia")
+INTENCOES = ("pesquisar", "planejar", "construir", "criar", "revisar", "auditar", "entregar", "enxugar", "otimizar-ia", "explorar")
 
 
 def rota(*args: str, intencao: str = "construir") -> dict:
