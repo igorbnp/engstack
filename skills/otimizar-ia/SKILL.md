@@ -37,6 +37,12 @@ Para IA local, reaproveite medições compatíveis e investigue apenas a falha q
 
 ## Fluxo 3 — Higiene de contexto, regras e execucoes longas
 
+Antes de ajustar o modelo, meça a **primeira requisição** de uma sessão limpa, local ou por API, com pedido mínimo fixo e sem ferramentas executadas. Separe retomada, resumo e primeira chamada após compactação. Repita com cache frio e quente. Use os contadores da requisição inteira. Para atribuir parcelas, varie uma fonte por vez em cópia isolada. Confira instruções globais e do projeto, duplicatas, catálogo de skills, esquemas de ferramentas e MCP, memória, histórico e anexos. Estimativas pelo tokenizer não são a fatura. Registre o resíduo sem atribuição.
+
+Use o [cálculo offline](../../ferramentas/qualidade/abertura.py) com metadados agregados. Na raiz do projeto, importe `medir` de `ferramentas.qualidade.abertura`. Informe entrada, leitura de cache, gravação, convenção e tarifas por milhão nessa ordem. Use categorias disjuntas e confira a documentação do provedor. Em `total` o cache já está incluído. Em `nova` ele é adicional. Não some raciocínio já contado na saída. Se houver várias tarifas, separe por faixa. Com dados faltantes ou regra incompatível, custo `NAO_MEDIDO`. Não presuma cache gratuito.
+
+Exemplo fictício. `medir(15000, 12000, 0, "total", ("10", "1", None))` custa 0,042 de entrada. Encurtar para 8 mil sem cache custa 0,080. Compare o custo por entrega aceita incluindo chamadas auxiliares, gravações, releituras, saída e tentativas. No local, compare também tempo até o primeiro token, geração e memória. Preserve o prefixo estável e teste recuperação sob demanda. Rejeite o corte se perder regras, ferramentas, correções, qualidade ou apenas deslocar custo para turnos seguintes. Use casos reservados e registre a contraprova do fluxo 4.
+
 1. **Poda de regras obsoletas**: ao trocar de geracao de modelo, revise instrucoes defensivas antigas em `AGENTS.md`/prompts removendo uma de cada vez em casos pareados — regras criadas para contornar limites antigos frequentemente degradam modelos novos.
 2. **Teto de contexto e degrau de custo**: conte tokens antes de despejar repositorios ou logs grandes (ex.: degrau de preco em janelas longas); exclua primeiro lockfiles, codigo gerado, fixtures de teste, builds e minificados.
 3. **Execucoes longas/persistentes**: rode apenas em branch ou clone isolado, com teto de custo/tempo e **linha de chegada verificavel por teste** (nunca instrucao aberta sem oraculo). Exija registro das tentativas para aproveitar a evidencia em caso de falha.
