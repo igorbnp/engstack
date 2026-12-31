@@ -18,11 +18,14 @@ LISTAS_PADRAO: dict[str, list[str]] = {
     "nomes": ["Elara", "Kaelen", "Lyra", "Seraphina", "Vaelen"],
     "fortes": ["tapecaria de", "tapeçaria de", "ecoa no vazio", "um testemunho de", "nao apenas"],
     "comuns": [
-        "mergulhar em", "sussurrou suavemente", "sem duvida",
+        # "mergulhar em" sozinho acusava mergulho de verdade: so o figurado entra
+        "mergulhar no universo", "mergulhar no mundo", "mergulhar em um mundo", "mergulhar em um universo",
+        "mergulhar em uma jornada", "sussurrou suavemente", "sem duvida",
         # anuncio vazio e enfeite de comunicado: some da frase e nada se perde
         "e importante destacar que", "e importante ressaltar que", "vale ressaltar que", "vale destacar que",
-        "cabe mencionar que", "cabe destacar que", "a parte que ninguem conta", "nao me entenda mal",
-        "em sua essencia", "papel crucial", "papel fundamental", "divisor de aguas", "jornada inesquecivel",
+        "cabe mencionar que", "cabe destacar que", "cabe ressaltar que",
+        "a parte que ninguem conta", "nao me entenda mal",
+        "em sua essencia", "papel crucial", "papel fundamental", "um divisor de aguas", "jornada inesquecivel",
     ],
     "aberturas": ["Era uma vez", "Em um mundo onde", "Naquela manha chuvosa"],
 }
