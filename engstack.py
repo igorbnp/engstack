@@ -410,6 +410,8 @@ def _textos_da_rota(payload: dict[str, Any]) -> dict[str, str]:
     caminhos = [*payload.get("skills_caminhos", []), *payload.get("guias", [])]
     if payload.get("perfil"):
         caminhos.append(payload["perfil"]["arquivo"])
+    if payload.get("contrato_entrega"):
+        caminhos.append(payload["contrato_entrega"])
     return {c: (ROOT / c).read_text(encoding="utf-8") for c in dict.fromkeys(caminhos)}
 
 
@@ -462,6 +464,8 @@ def run_route(args: argparse.Namespace) -> int:
     print("provas minimas:")
     for prova in payload["provas_minimas"]:
         print(f"- {prova}")
+    if textos:
+        print(f"textos a seguir: {len(textos)} (se vierem menos, a saida foi cortada)")
     for caminho, texto in textos.items():
         print(f"\n===== {caminho} =====\n{texto.rstrip()}")
     return 0

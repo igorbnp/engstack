@@ -95,7 +95,7 @@ def normalizar_md(texto: str, *, preservar_linhas: bool = False) -> str:
         if marca:
             if m and m.group(1)[0] == marca[0] and len(m.group(1)) >= len(marca) and not linha[m.end():].strip():
                 marca = ""
-        elif m:
+        elif m and not (m.group(1)[0] == "`" and "`" in linha[m.end():]):
             marca = m.group(1)
         else:
             saida.append(linha)

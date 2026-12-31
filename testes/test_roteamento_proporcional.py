@@ -113,6 +113,9 @@ class RoteamentoProporcional(unittest.TestCase):
             self.assertEqual((ROOT / caminho).read_text(encoding="utf-8"), texto)
         texto = subprocess.check_output(cmd, text=True, encoding="utf-8", timeout=20)
         self.assertIn("===== perfis/web.md =====", texto)
+        self.assertIn(f"textos a seguir: {texto.count(chr(10) + '===== ')}", texto)
+        alto = json.loads(subprocess.check_output([*cmd, "--risco", "alto", "--json"], text=True, encoding="utf-8", timeout=20))
+        self.assertIn("perfis/entrega.md", alto["entrada"])
         livre = subprocess.check_output([*cmd[:5], "--modo", "livre", "--entrada"], text=True, encoding="utf-8", timeout=20)
         self.assertNotIn("=====", livre)
         with self.assertRaises(OSError):

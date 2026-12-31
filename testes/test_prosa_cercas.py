@@ -12,6 +12,11 @@ CASOS = json.loads((ROOT / 'testes/casos_prosa_cercas.json').read_text(encoding=
 
 
 class ProsaCercas(unittest.TestCase):
+    def test_codigo_numa_linha_so_nao_abre_cerca(self):
+        from ferramentas.criacao.prosa import normalizar_md
+        self.assertEqual("```a``` texto\nfica", normalizar_md("```a``` texto\nfica"))
+        self.assertEqual("antes\ndepois", normalizar_md("antes\n```py\nx\n```\ndepois"))
+
     def test_cli_cercas_e_linhas(self):
         with tempfile.TemporaryDirectory() as tmp:
             for c in CASOS:
