@@ -491,10 +491,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_route.add_argument("--json", action="store_true", help="Saida em JSON.")
 
-    p_check = sub.add_parser("check", help="Verificacoes de seguranca e higiene.")
-    p_check.add_argument("--repo", default=".", help="Caminho do repositorio.")
-    p_check.add_argument("--staged", action="store_true", help="Verifica apenas arquivos staged.")
-    p_check.add_argument("--pii-config", dest="pii_config", default=None, help="Configuracao opcional de PII.")
+    # As opcoes vivem em ferramentas/seguranca/cli.py; aqui so aparece na lista.
+    sub.add_parser("check", help="Verificacoes de seguranca e higiene. Consulte check --help.", add_help=False)
 
     p_audit = sub.add_parser(
         "audit-skill",

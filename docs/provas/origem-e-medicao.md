@@ -21,7 +21,7 @@ Fontes primárias: [MLPerf Audit Guidelines, 2.2 Reproduce Results](https://gith
 ## Reprodução
 
 ```sh
-python -B -m unittest discover -s testes -p test_prova_origem.py -v
+python -B -m unittest discover -s docs/provas/exemplos -p test_prova_origem.py -v
 ```
 
 Stdlib, temporários isolados, sem dados reais ou rede. A suíte executa o defeito sintético e a referência corrigida, com controles positivos; a ausência do recurso hardlink é skip explícito, não resultado medido. Esses exemplos são uma forma econômica de testar as duas classes de falso verde: verificar o recurso efetivo e a origem da decisão. Não os transforme em suíte compulsória de projetos sem esses riscos. Revisão independente deve repetir as contraprovas e conferir seu escopo. Sem código, dados ou artefatos de produto.

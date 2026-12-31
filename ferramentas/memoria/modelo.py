@@ -496,6 +496,22 @@ class Ficha:
         return ficha
 
 
+def trocar_arquivo(origem: Path | str, destino: Path | str, *, prazo_s: float = 2.0) -> None:
+    """``os.replace`` que espera antivirus ou indexador soltar o arquivo no Windows.
+
+    Fora do Windows, ou passado o prazo, o erro original sobe: nada e escondido.
+    """
+    fim = time.monotonic() + prazo_s
+    while True:
+        try:
+            os.replace(origem, destino)
+            return
+        except PermissionError:
+            if sys.platform != "win32" or time.monotonic() >= fim:
+                raise
+            time.sleep(0.02)
+
+
 def escrever_atomico(caminho: Path, conteudo: str) -> None:
     """Grava UTF-8 LF sem BOM em arquivo temporario no mesmo volume e troca atomicamente."""
     caminho.parent.mkdir(parents=True, exist_ok=True)
@@ -507,7 +523,7 @@ def escrever_atomico(caminho: Path, conteudo: str) -> None:
             f.write(dados)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(tmp, caminho)
+        trocar_arquivo(tmp, caminho)
     except Exception:
         try:
             tmp.unlink(missing_ok=True)

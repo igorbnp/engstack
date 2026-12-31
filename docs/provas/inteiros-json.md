@@ -9,8 +9,8 @@ O [catálogo de dados](../repertorio/dados/catalogo-dados.md) já pede testar n�
 ## Reprodução
 
 ```sh
-python -B testes/test_inteiros_json.py --controle-defeituoso -v
-python -B testes/test_inteiros_json.py -v
+python -B docs/provas/exemplos/test_inteiros_json.py --controle-defeituoso -v
+python -B docs/provas/exemplos/test_inteiros_json.py -v
 ```
 
 A fixture usa 15 inteiros int64 fixos. O mesmo valor chega ao leitor Python padrão e ao leitor numérico modelado por [`json.loads(parse_int=float)`](https://docs.python.org/3.11/library/json.html#json.loads). O mutante numérico converte o float resultante para int, escondendo a perda. Deve sair com código 1 e cinco divergências; o controle de texto decimal deve sair com código 0. Os restantes testes comprovam colisão de referências vizinhas, recusa de tipo incorreto e limites fora do domínio. Não há instalação, mudança de motor ou obrigação de adotar este formato.

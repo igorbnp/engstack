@@ -4,7 +4,7 @@
 
 ## O que já existe
 
-No EngStack `21dd4f01ea18cbcff7737e53e0c4f8b85eb21745`, `skills/pesquisar` já tem níveis 0–2, quatro canais, passagem cega, contraprovas e parada; `ferramentas/pesquisa/canais.py` verifica presença formal das evidências e declaração de revisão independente, não lê o trabalho citado. `skills/criar` cobre prosa, SVG, contraste e jornada; `skills/planejar` já pede ADR e alternativas; `skills/provar` distingue cheque formal de efeito real e exige prova negativa; `skills/memoria` trata substituir, retirar, expirar, esquecer. No material inspecionado não há um guia compacto para escolher gênero de documentação, distinguir citação que abre de alegação que se sustenta ou medir a tarefa de um leitor. O perfil “biblioteca” trata empacotamento de SDK, não repertório bibliográfico. Não propor duplicatas.
+No EngStack `21dd4f01ea18cbcff7737e53e0c4f8b85eb21745`, `skills/pesquisar` já tem níveis 0–2, quatro canais, passagem cega, contraprovas e parada; `ferramentas/pesquisa/canais.py`, que só conferia presença formal das evidências, foi removido em `4171fb5`; nenhuma ferramenta do repositório lê o trabalho citado. `skills/criar` cobre prosa, SVG, contraste e jornada; `skills/planejar` já pede ADR e alternativas; `skills/provar` distingue cheque formal de efeito real e exige prova negativa; `skills/memoria` trata substituir, retirar, expirar, esquecer. No material inspecionado não há um guia compacto para escolher gênero de documentação, distinguir citação que abre de alegação que se sustenta ou medir a tarefa de um leitor. O perfil “biblioteca” trata empacotamento de SDK, não repertório bibliográfico. Não propor duplicatas.
 
 ## Quatro canais consultados
 

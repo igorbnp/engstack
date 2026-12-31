@@ -38,6 +38,7 @@ description: Separa check de proof, exige Errata executavel, provas positivas/ne
 3. **Errata executavel (`templates/errata.md`, `engstack.py errata`)**: ao corrigir um bug real, escreva uma contraprova que:
    - **reprova** no commit/estado defeituoso exato;
    - **passa** no commit corrigido.
+   - Confira as duas pontas com `errata executar --antes` e registre a correcao com `errata corrigir`.
    - **Escada de correcao**: na 2a ocorrencia da mesma classe de defeito, promova a trava no nivel mais alto viavel (**arquitetura -> tipo/contrato -> check/lint -> teste -> doc por ultimo**), remova os exemplos antigos do padrao quebrado no repositorio e prove que a nova trava reprova o defeito real.
 4. **Chaos local em pontos criticos ([chaos.md](chaos.md))**: em mudancas de risco alto ou dominio critico, ataque o diff localmente com mocks e dados 100% sinteticos (producao somente-leitura), classifique `KILLED` / `SURVIVED` / `INCONCLUSIVE` e promova ataques uteis a regressoes permanentes.
 5. **Telemetria e saude sem ilusao**: em checagens de servico/release (Golden Signals e SLO burn), nunca faca media de percentis, exija janela completa/fresca e volume minimo; dado ausente ou atrasado e `UNKNOWN` (`NAO_MEDIDO`), nunca zero e nunca limpa incidente aberto.
@@ -60,6 +61,8 @@ Para promover artefato a ativacao ou uso real, siga o [contrato de entrega](../.
   pelo menos um output. Inspect e run recusam preexistentes sem remove-los.
 - Use diretorio temporario exclusivo, teste os bytes e efeitos esperados.
   Modo legado nao garante frescor; verify confere recibo e bytes, nao semantica.
+  `VALID` significa que os bytes conferem com o recibo; nada foi reexecutado.
+  Recibo ausente e `NAO_MEDIDO` (codigo 2).
 - Recibo nao pode coincidir com spec, input ou output. A identidade do destino
   e conferida antes e depois do comando; a gravacao atomica troca o nome, sem
   escrever pelo inode anterior. Nao e sandbox de filesystem hostil concorrente.

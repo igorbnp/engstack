@@ -17,7 +17,7 @@ Uma pessoa deve conseguir reconhecer a tarefa dominante, compreender a hierarqui
 ## Navegação
 
 - [Atlas de direção visual](atlas.md): famílias, exemplos e critérios de transferência.
-- [Catálogo técnico](tecnicas/catalogo-tecnicas-visuais.md): mecanismos e escolhas por contexto, não uma lista de instalações. [Pesquisa, código e provas técnicas](tecnicas/pesquisa-e-evidencias.md).
-- [Pesquisa e evidências](pesquisa.md): fontes, escopo, divergências e resultados, com limites explícitos.
+- [Catálogo técnico](tecnicas/catalogo-tecnicas-visuais.md): mecanismos e escolhas por contexto, não uma lista de instalações.
+- [Fontes](fontes.md): de onde vieram as escolhas, com limites explícitos.
 
 Para a rotina curta, basta a seção pertinente; não carregar todos os arquivos na janela de contexto. O atlas deve crescer por lacuna observada e evidência útil, não por quantidade de links.

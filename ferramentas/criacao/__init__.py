@@ -1,5 +1,6 @@
-"""Ferramentas portaveis de criacao (stdlib Python 3.11+, sem caminhos fixos)."""
+"""Ferramentas portaveis de criacao (stdlib Python 3.11+, sem caminhos fixos).
 
-from . import plataforma, prosa, som, tokens, valor
+Importe o modulo que usar: ``from ferramentas.criacao import tokens``.
+"""
 
 __all__ = ["plataforma", "prosa", "som", "tokens", "valor"]

@@ -202,7 +202,7 @@ def analisar_bytes(dados: bytes) -> dict[str, Any]:
     }
 
 
-def analisar(caminho: Path, gravar_notan: bool = True) -> tuple[str, int]:
+def analisar(caminho: Path, gravar_notan: bool = False, substituir: bool = False) -> tuple[str, int]:
     info = analisar_bytes(caminho.read_bytes())
     linhas = [f"{caminho.name}: {info['largura']}x{info['altura']}", "3 faixas:"]
     linhas += [f"  {n:<7} {info['faixas_3'][n]:5.1f}%" for n in NOMES3]
@@ -211,6 +211,8 @@ def analisar(caminho: Path, gravar_notan: bool = True) -> tuple[str, int]:
     if gravar_notan:
         nl, na, px = info["notan"]
         alvo = caminho.with_name(caminho.stem + "-notan.png")
+        if alvo.exists() and not substituir:
+            raise FileExistsError(f"{alvo.name} ja existe; use --substituir para gravar de novo")
         gravar_cinza(alvo, nl, na, px)
         linhas.append(f"notan gravado em {alvo}")
     linhas += [f"AVISO: {a}" for a in info["avisos"]]
@@ -223,15 +225,15 @@ def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     args = [a for a in argv if not a.startswith("--")]
     if len(args) != 1 or "--ajuda" in argv:
-        print("uso: python -m ferramentas.criacao.valor imagem.png [--sem-notan]")
+        print("uso: python -m ferramentas.criacao.valor imagem.png [--notan [--substituir]]")
         return 2
     caminho = Path(args[0])
     if not caminho.is_file():
         print(f"erro: arquivo nao encontrado: {caminho}", file=sys.stderr)
         return 2
     try:
-        texto, codigo = analisar(caminho, "--sem-notan" not in argv)
-    except (PngRecusado, zlib.error, struct.error) as exc:
+        texto, codigo = analisar(caminho, "--notan" in argv, "--substituir" in argv)
+    except (PngRecusado, FileExistsError, zlib.error, struct.error) as exc:
         print(f"erro: {exc}", file=sys.stderr)
         return 2
     print(texto)

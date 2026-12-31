@@ -23,9 +23,11 @@ from typing import Any
 
 from ferramentas.seguranca import safety
 
+NOTA_VALID = "bytes conferem com o recibo; nada foi reexecutado"
+NOTA_REEXECUTAR = "para reexecutar: proof inspect SPEC e proof run SPEC --approve TOKEN"
 DEFAULT_TIMEOUT_S = 60.0
 MAX_TIMEOUT_S = 600.0
-_SAFE_ENV_KEYS = ("PATH", "PATHEXT", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "HOME", "USERPROFILE", "LANG", "LC_ALL")
+_SAFE_ENV_KEYS = ("PATH", "PATHEXT", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "HOME", "USERPROFILE", "LANG", "LC_ALL", "PYTHONUTF8", "PYTHONIOENCODING")
 
 
 class ProofError(ValueError):
@@ -361,7 +363,7 @@ def verify_receipt(
     """Verifica recibo contra spec, inputs e outputs atuais. Qualquer alteração vira STALE."""
     rp = pathlib.Path(receipt_path)
     if not rp.is_file():
-        return {"status": "STALE", "motivos": ["recibo ausente"]}
+        return {"status": "NAO_MEDIDO", "motivos": ["recibo ausente"]}
     try:
         recibo = safety.loads_json(rp.read_bytes(), field="receipt", check_secrets=True)
     except (OSError, safety.SafetyError) as exc:
@@ -410,7 +412,10 @@ def verify_receipt(
         return {"status": "STALE", "id": spec["id"], "motivos": motivos}
     if recibo.get("status") != "PASS" or recibo.get("returncode") != 0:
         return {"status": "FAIL", "id": spec["id"], "motivos": [f"execução original com status {recibo.get('status')}"]}
-    return {"status": "VALID", "id": spec["id"], "motivos": []}
+    return {
+        "status": "VALID", "id": spec["id"], "motivos": [],
+        "significado": NOTA_VALID, "reexecutar": NOTA_REEXECUTAR,
+    }
 
 
 def cli_proof(argv: list[str] | None = None) -> int:
@@ -447,7 +452,7 @@ def cli_proof(argv: list[str] | None = None) -> int:
             rc = 0 if res["status"] == "PASS" else 1
         else:
             res = verify_receipt(args.spec, args.receipt)
-            rc = 0 if res["status"] == "VALID" else 1
+            rc = {"VALID": 0, "NAO_MEDIDO": 2}.get(res["status"], 1)
     except ProofError as exc:
         print(f"erro: {exc}", file=sys.stderr)
         return 2
@@ -460,4 +465,7 @@ def cli_proof(argv: list[str] | None = None) -> int:
             print(f"token: {res['token']}")
         for m in res.get("motivos", []):
             print(f"  - {m}")
+        if res.get("significado"):
+            print(f"  {res['significado']}")
+            print(f"  {res['reexecutar']}")
     return rc

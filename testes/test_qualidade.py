@@ -1,9 +1,11 @@
-"""Testes de qualidade e pesquisa do engstack (proof_run, ui_audit, errata, canais)."""
+"""Testes de qualidade e pesquisa do engstack (proof_run, ui_audit, errata)."""
 from __future__ import annotations
 
 import io
 import json
+import os
 import pathlib
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -14,7 +16,6 @@ RAIZ = pathlib.Path(__file__).resolve().parent.parent
 if str(RAIZ) not in sys.path:
     sys.path.insert(0, str(RAIZ))
 
-from ferramentas.pesquisa import canais
 from ferramentas.qualidade import errata, proof_run, ui_audit
 
 
@@ -151,6 +152,139 @@ class TestProofRun(unittest.TestCase):
             self.assertEqual(proof_run.verify_receipt(spec, recibo)["status"], "STALE")
 
 
+class TestProofRecibo(unittest.TestCase):
+    def setUp(self):
+        fixture = tempfile.TemporaryDirectory()
+        self.addCleanup(fixture.cleanup)
+        self.base = pathlib.Path(fixture.name)
+        self.spec = self.base / "spec.json"
+        self.recibo = self.base / "recibo.json"
+
+    def _spec(self, codigo):
+        self.spec.write_text(json.dumps({
+            "id": "p", "comando": ["@python", "-c", codigo],
+        }), encoding="utf-8")
+
+    def _cli(self, *args):
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = proof_run.cli_proof(list(args))
+        return rc, buf.getvalue()
+
+    def test_variaveis_de_utf8_passam_no_ambiente_filtrado(self):
+        self._spec("import os,sys; sys.exit(0 if os.environ.get('PYTHONUTF8')=='1' "
+                   "and os.environ.get('PYTHONIOENCODING')=='utf-8' else 1)")
+        with mock.patch.dict(os.environ, {"PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}):
+            token = proof_run.inspect_spec(self.spec)["token"]
+            self.assertEqual(proof_run.run_spec(self.spec, token)["status"], "PASS")
+
+    def test_recibo_ausente_e_nao_medido_rc_2(self):
+        self._spec("pass")
+        rc, saida = self._cli("verify", str(self.spec), "--receipt", str(self.recibo), "--json")
+        self.assertEqual((rc, json.loads(saida)["status"]), (2, "NAO_MEDIDO"))
+
+    def test_valid_diz_que_nada_foi_reexecutado(self):
+        self._spec("pass")
+        token = proof_run.inspect_spec(self.spec)["token"]
+        proof_run.run_spec(self.spec, token, receipt_path=self.recibo)
+        for extra in ([], ["--json"]):
+            rc, saida = self._cli("verify", str(self.spec), "--receipt", str(self.recibo), *extra)
+            self.assertEqual(rc, 0)
+            self.assertIn("VALID", saida)
+            self.assertIn("bytes conferem com o recibo; nada foi reexecutado", saida)
+            self.assertIn("proof run", saida)
+
+
+class TestErrataGit(unittest.TestCase):
+    """Repositorio sintetico: um commit com defeito e a correcao na arvore."""
+
+    def setUp(self):
+        fixture = tempfile.TemporaryDirectory()
+        self.addCleanup(fixture.cleanup)
+        self.base = pathlib.Path(fixture.name)
+        self.reg = self.base / "errata.json"
+        self._git("init", "-q")
+        (self.base / "codigo.py").write_text("VALOR = 1\n", encoding="utf-8")
+        self._git("add", "codigo.py")
+        self._commit("defeito")
+        self.defeito = self._git("rev-parse", "HEAD").strip()
+        (self.base / "codigo.py").write_text("VALOR = 2\n", encoding="utf-8")
+        self._commit("correcao", "-a")
+        self.correcao = self._git("rev-parse", "HEAD").strip()
+        # A contraprova nasce depois do defeito: nao existe naquele commit.
+        (self.base / "repro.py").write_text(
+            "import sys, codigo\nsys.exit(0 if codigo.VALOR == 2 else 1)\n", encoding="utf-8")
+
+    def _git(self, *args):
+        return subprocess.run(["git", "-C", str(self.base), *args],
+                              check=True, capture_output=True, text=True).stdout
+
+    def _commit(self, msg, *args):
+        self._git("-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                  "-c", "commit.gpgsign=false", "commit", "-q", *args, "-m", msg)
+
+    def _registrar(self, **extra):
+        dados = {"id": "E1", "titulo": "Valor errado", "commit_defeituoso": self.defeito,
+                 "teste_path": "repro.py", "argv": [sys.executable, "-B", "repro.py"]}
+        return errata.registrar_errata(self.reg, **{**dados, **extra})
+
+    def _cli(self, acao, *args):
+        buf = io.StringIO()
+        with redirect_stdout(buf), mock.patch.object(sys, "stderr", io.StringIO()):
+            rc = errata.cli_errata([acao, "--registro", str(self.reg), "--id", "E1", *args])
+        return rc, buf.getvalue()
+
+    def _sem_worktree_sobrando(self):
+        self.assertEqual(self._git("worktree", "list", "--porcelain").count("worktree "), 1)
+
+    def test_registrar_recusa_commit_inexistente(self):
+        for campo in ("commit_defeituoso", "commit_correcao"):
+            with self.subTest(campo=campo), self.assertRaises(errata.ErrataError):
+                self._registrar(**{campo: "abc1234"})
+        self.assertFalse(self.reg.exists())
+        self._registrar()
+
+    def test_antes_exige_falha_no_commit_defeituoso(self):
+        self._registrar()
+        rc, saida = self._cli("executar", "--json")
+        self.assertEqual((rc, json.loads(saida)["antes"]), (0, "NAO_MEDIDO"))
+        self.assertIn("antes: NAO_MEDIDO", self._cli("executar")[1])
+        rc, saida = self._cli("executar", "--antes", "--json")
+        res = json.loads(saida)
+        self.assertEqual((rc, res["antes"], res["resultado"]), (0, "fail", "pass"))
+        self._sem_worktree_sobrando()
+
+    def test_antes_recusa_contraprova_que_passa_no_defeito(self):
+        (self.base / "repro.py").write_text("print(1)\n", encoding="utf-8")
+        self._registrar()
+        rc, saida = self._cli("executar", "--antes", "--json")
+        self.assertEqual((rc, json.loads(saida)["antes"]), (1, "pass"))
+        self._sem_worktree_sobrando()
+
+    def test_antes_remove_worktree_quando_a_execucao_falha(self):
+        self._registrar(argv=["comando-inexistente-engstack"])
+        self.assertEqual(self._cli("executar", "--antes")[0], 2)
+        self._sem_worktree_sobrando()
+
+    def test_corrigir_so_marca_se_passa_e_guarda_historico(self):
+        original = self._registrar()
+        (self.base / "codigo.py").write_text("VALOR = 1\n", encoding="utf-8")
+        antes = self.reg.read_bytes()
+        self.assertEqual(self._cli("corrigir", "--commit-correcao", self.correcao)[0], 1)
+        self.assertEqual(self.reg.read_bytes(), antes)
+        (self.base / "codigo.py").write_text("VALOR = 2\n", encoding="utf-8")
+        self.assertEqual(self._cli("corrigir", "--commit-correcao", "abc1234")[0], 2)
+        self.assertEqual(self.reg.read_bytes(), antes)
+        rc, saida = self._cli("corrigir", "--commit-correcao", self.correcao, "--json")
+        entry = json.loads(saida)
+        self.assertEqual((rc, entry["status"], entry["commit_correcao"]), (0, "corrigida", self.correcao))
+        self.assertEqual(entry["historico"][0]["status"], "aberta")
+        self.assertEqual(entry["historico"][0]["digest"], original["digest"])
+        self.assertNotEqual(entry["digest"], original["digest"])
+        self.assertEqual(json.loads(self.reg.read_bytes())["entradas"], [entry])
+        self.assertEqual(errata.verificar_integridade_errata(self.reg)["veredito"], "INTEGRO")
+
+
 class TestUiAudit(unittest.TestCase):
     def test_contraste_wcag_real(self) -> None:
         self.assertAlmostEqual(ui_audit.contraste_wcag("#000000", "#FFFFFF"), 21.0, places=1)
@@ -188,7 +322,7 @@ class TestUiAudit(unittest.TestCase):
                 medida = res["contrastes"][0]
                 self.assertEqual(medida["minimo"], minimo)
                 self.assertEqual(medida["aprovado"], aprovado)
-                self.assertEqual(res["veredito"], "APROVADO" if aprovado else "RECUSADO")
+                self.assertEqual(res["veredito"], "DECLARADO_CONSISTENTE" if aprovado else "RECUSADO")
                 self.assertAlmostEqual(medida["razao"], referencia, places=10)
                 if not aprovado:
                     achado = res["achados"][0]
@@ -202,7 +336,7 @@ class TestUiAudit(unittest.TestCase):
             self._relatorio_contraste({"fg": fg, "bg": bg}),
             contraste_min=minimo,
         )
-        self.assertEqual(res["veredito"], "APROVADO")
+        self.assertEqual(res["veredito"], "DECLARADO_CONSISTENTE")
 
     def test_texto_grande_aceita_somente_booleano_e_ausencia_e_normal(self) -> None:
         base = {"fg": "#808080", "bg": "#ffffff"}  # 3.95:1
@@ -212,7 +346,7 @@ class TestUiAudit(unittest.TestCase):
                 self.assertEqual(res["veredito"], "RECUSADO")
                 self.assertEqual(res["contrastes"][0]["minimo"], 4.5)
         res = ui_audit.auditar_ui(self._relatorio_contraste({**base, "texto_grande": True}))
-        self.assertEqual(res["veredito"], "APROVADO")
+        self.assertEqual(res["veredito"], "DECLARADO_CONSISTENTE")
         self.assertEqual(res["contrastes"][0]["minimo"], 3.0)
         for valor in ("false", "true", "", 0, 1, 3.0, None, [], {}):
             with self.subTest(valor=valor):
@@ -244,7 +378,7 @@ class TestUiAudit(unittest.TestCase):
             ],
             "not_proven": ["animacao em GPU movel nao medida"],
         }
-        self.assertEqual(ui_audit.auditar_ui(bom)["veredito"], "APROVADO")
+        self.assertEqual(ui_audit.auditar_ui(bom)["veredito"], "DECLARADO_CONSISTENTE")
 
         ruim = {
             "viewports": [
@@ -302,6 +436,32 @@ class TestErrata(unittest.TestCase):
             ver_ad = errata.verificar_integridade_errata(reg, base_dir=base)
             self.assertEqual(ver_ad["veredito"], "RECUSADO")
             self.assertIn("teste_adulterado", {a["tipo"] for a in ver_ad["achados"]})
+
+    def test_errata_grava_marcador_python_e_o_entende_ao_repetir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            (base / "repro.py").write_text("import sys; sys.exit(0)\n", encoding="utf-8")
+            reg = base / "errata.json"
+            entry = errata.registrar_errata(
+                reg, id="ERR-002", titulo="Marcador python", commit_defeituoso="deadbeef1234",
+                teste_path="repro.py", argv=[sys.executable, "repro.py"], base_dir=base,
+            )
+            self.assertEqual(entry["contraprova"]["argv"], ["@python", "repro.py"])
+            self.assertEqual(errata.verificar_integridade_errata(reg, base_dir=base)["veredito"], "INTEGRO")
+            self.assertEqual(errata.executar_contraprova(entry, cwd=base)["resultado"], "pass")
+
+    def test_errata_python_literal_vira_marcador_quando_e_o_atual(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            (base / "repro.py").write_text("import sys; sys.exit(0)\n", encoding="utf-8")
+            achar = lambda nome, *a, **k: sys.executable if nome == "python" else None  # noqa: E731
+            with mock.patch("shutil.which", side_effect=achar):
+                entry = errata.registrar_errata(
+                    base / "errata.json", id="ERR-003", titulo="Python literal",
+                    commit_defeituoso="deadbeef1234", teste_path="repro.py",
+                    argv=["python", "repro.py"], base_dir=base,
+                )
+            self.assertEqual(entry["contraprova"]["argv"], ["@python", "repro.py"])
 
     def test_cli_errata_json_preserva_recusa(self):
         with tempfile.TemporaryDirectory() as pasta:
@@ -444,64 +604,6 @@ class TestErrata(unittest.TestCase):
                 with self.subTest(api_timeout=val):
                     with self.assertRaises(errata.ErrataError):
                         errata.executar_contraprova({"contraprova": {"argv": [sys.executable, "-c", "pass"]}}, timeout_s=val)
-
-
-class TestPesquisaCanais(unittest.TestCase):
-    def test_4_canais_e_passagem_cega(self) -> None:
-        valida = {
-            "autor_id": "agente-a",
-            "canais": {
-                "documentacao_primaria": [{"fonte": "RFC 8259", "resumo": "Especificacao JSON"}],
-                "implementacao_codigo": [{"fonte": "cpython/Lib/json", "resumo": "object_pairs_hook"}],
-                "medicao_local": [{"fonte": "unittest", "resumo": "100% dos testes locais passaram"}],
-                "contraprovas_limitacoes": [{"fonte": "analise", "resumo": "Nao cobre YAML"}],
-            },
-            "passagem_cega": {
-                "avaliador_id": "agente-b",
-                "independente": True,
-                "conclusao": "Evidencias coerentes com limitacoes explicitas",
-                "divergencias": [],
-                "evidencias_vistas": ["RFC 8259", "unittest"],
-            },
-            "regra_parada": {
-                "criterio": "Todos os 4 canais convergentes",
-                "atendido": True,
-                "iteracoes": 2,
-                "max_iteracoes": 3,
-                "justificativa": "Nenhuma nova divergencia na 2a rodada",
-            },
-            "not_proven": ["comportamento em Python 3.10"],
-        }
-        self.assertEqual(canais.validar_pesquisa(valida)["veredito"], "APROVADO")
-
-        invalida = {
-            "autor_id": "agente-a",
-            "canais": {
-                "documentacao_primaria": [{"fonte": "doc", "resumo": "ok"}],
-            },
-            "passagem_cega": {
-                "avaliador_id": "agente-a",  # autoavaliacao!
-                "independente": True,
-                "conclusao": "ok",
-                "divergencias": [],
-                "evidencias_vistas": ["doc"],
-            },
-            "regra_parada": {
-                "criterio": "parar",
-                "atendido": False,
-                "iteracoes": 4,
-                "max_iteracoes": 3,
-                "justificativa": "incompleto",
-            },
-        }
-        res = canais.validar_pesquisa(invalida)
-        self.assertEqual(res["veredito"], "RECUSADO")
-        self.assertEqual(len(res["canais_faltando"]), 3)
-        self.assertFalse(res["passagem_cega_ok"])
-        self.assertFalse(res["regra_parada_ok"])
-        tipos = {a["tipo"] for a in res["achados"]}
-        self.assertIn("autoavaliacao_proibida", tipos)
-        self.assertIn("falta_not_proven", tipos)
 
 
 if __name__ == "__main__":

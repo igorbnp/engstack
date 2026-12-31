@@ -11,7 +11,7 @@ Para save/load que relança um processo, teste o filho com o mesmo artefato e mo
 ## Reprodução em bancada
 
 ```sh
-python -B testes/test_prova_runtime.py -v
+python -B docs/provas/exemplos/test_prova_runtime.py -v
 ```
 
 Python 3.11+, stdlib e sem instalação. Os cinco testes sintéticos exercitam o oráculo sobre os dois streams, contagem, CRLF e encerramento. Para repetir os três ensaios reais, defina `ENGSTACK_GODOT` com o caminho absoluto do binário local Godot 4 (em Windows, preferir o executável de console) e execute o mesmo comando. Sem binário indicado, os casos reais são pulados como **NAO_MEDIDO**. Cada execução tem diretório temporário e timeout, sem acesso ao projeto consumidor ou ao seu save. O próprio processo termina normalmente, inclusive nas variantes defeituosas.
