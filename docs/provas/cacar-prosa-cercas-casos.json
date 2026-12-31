@@ -1,0 +1,48 @@
+[
+  {
+    "id": "controle-prosa",
+    "md": "Elara chegou.\n",
+    "rc": 1,
+    "achados": [
+      [
+        1,
+        "Elara"
+      ]
+    ]
+  },
+  {
+    "id": "controle-cerca",
+    "md": "```\nElara chegou.\n```\n",
+    "rc": 0,
+    "achados": []
+  },
+  {
+    "id": "cerca-longa",
+    "md": "````markdown\n```\nElara chegou.\n```\n````\n",
+    "rc": 0,
+    "achados": []
+  },
+  {
+    "id": "fecho-com-texto",
+    "md": "~~~\n~~~ texto de exemplo\nElara chegou.\n~~~\n",
+    "rc": 0,
+    "achados": []
+  },
+  {
+    "id": "linha-original",
+    "md": "Texto comum.\n\n```md\nElara chegou.\n```\n\nKaelen chegou.\n",
+    "rc": 1,
+    "achados": [
+      [
+        7,
+        "Kaelen"
+      ]
+    ]
+  },
+  {
+    "id": "controle-marcadores",
+    "md": "```md\n~~~\nElara chegou.\n~~~\n```\n",
+    "rc": 0,
+    "achados": []
+  }
+]
