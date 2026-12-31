@@ -1,13 +1,13 @@
 ---
 name: auditar
-description: Auditoria completa por partes, com IA barata no levantamento e IA forte no julgamento. Serve para avaliar projeto, sistema ou processo e para uma IA forte melhorar o que uma mais fraca construiu.
+description: Use ao auditar projeto, sistema ou processo por partes, com IA barata no levantamento e IA forte no julgamento, inclusive para uma IA forte melhorar o que uma mais fraca construiu.
 ---
 
 # Auditar
 
 Uma IA que confere tudo de uma vez olha bem o começo e supõe o resto. Por isso o método é **dividir, levantar, julgar e melhorar**.
 
-Medido aqui em 30/12/2026, sobre 18 problemas conhecidos da mesma casa (uma rodada por linha, salvo a primeira):
+Medicao historica de 30/12/2026, sobre 18 problemas conhecidos da mesma casa (uma rodada por linha, salvo a primeira; historico sem recibo guardado no repositorio):
 
 | Quem audita | Acertos | Custo e tempo da IA forte |
 |---|---|---|
@@ -23,6 +23,7 @@ O levantamento barato custa à parte, US$ 4 a 5 nesse projeto inteiro. O ganho �
 
 - Pedirem para auditar, avaliar por inteiro, dizer o que falta ou o que melhorar.
 - Uma IA mais fraca construiu e uma mais forte vai revisar e melhorar.
+- Pedido so de avaliar ou analisar (sem autorizar edicao) termina no relatorio e nas decisoes; a etapa 6 (**Melhore**) so executa quando o pedido pedir melhoria ou houver autorizacao explicita.
 
 ## Quando NAO usar
 
@@ -50,7 +51,7 @@ Pedido amplo do dono vale para todas as etapas. Outra IA gasta cota: use as auto
 3. **Confira a cobertura.** `auditoria conferir --saida <pasta>`. Parte sem resposta é buraco: refaça só ela. Não diga "auditei tudo" com buraco aberto.
 4. **Junte.** `auditoria dossie --saida <pasta>`.
 5. **Julgue, com a IA forte.** Abra só os trechos citados. Confirme cada achado grave e médio, descarte o que não se sustenta e procure o que as partes não veem: pedido mal entendido, solução mais simples, risco entre peças, peça que não deveria existir. Ela grava `decisoes.md` no formato do dossiê, sem reescrever os achados, e `auditoria fechar --saida <pasta>` monta o relatório com tudo.
-6. **Melhore.** A forte conserta o que exige critério; o repetitivo volta para a barata com ordem exata: arquivos permitidos, comportamento esperado, casos que devem continuar passando e um teste que falha antes. A forte lê o diff, não refaz o trabalho. Meça antes e depois: só fica o que saiu igual ou melhor, e o que já estava bom não se reescreve.
+6. **Melhore** (so com pedido de melhoria ou autorizacao explicita; pedido so de avaliar/analisar termina na etapa 5 com relatorio e decisoes). A forte conserta o que exige critério; o repetitivo volta para a barata com ordem exata: arquivos permitidos, comportamento esperado, casos que devem continuar passando e um teste que falha antes. A forte lê o diff, não refaz o trabalho. Meça antes e depois: só fica o que saiu igual ou melhor, e o que já estava bom não se reescreve.
 7. **Prove o conserto com quem não o fez.** Outra IA refaz a reprodução e tenta a variante mais simples do mesmo defeito. "Resolvido" dito por quem corrigiu não conta.
 
 ## O que não cabe em arquivo
@@ -62,6 +63,8 @@ O programa só vê o projeto. Em casa, serviço ou processo, some à mão uma pa
 - **uso real:** conte nos registros o que é usado e o que falha, antes e depois da última mudança grande;
 - **o que o dono pede de novo e de novo:** pedido repetido aponta peça que falta;
 - **o que se perde:** o que só existe em um lugar; procure a cópia nas outras máquinas antes de alarmar.
+
+Para entrar na cobertura e no relatorio, a parte manual tambem precisa constar em `plano.json` (chave `partes`), alem dos arquivos em `pedidos/` e `respostas/`.
 
 ## Perguntas para cada peça
 
