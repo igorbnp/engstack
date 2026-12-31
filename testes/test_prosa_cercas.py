@@ -17,6 +17,17 @@ class ProsaCercas(unittest.TestCase):
         self.assertEqual("```a``` texto\nfica", normalizar_md("```a``` texto\nfica"))
         self.assertEqual("antes\ndepois", normalizar_md("antes\n```py\nx\n```\ndepois"))
 
+    def test_anuncio_vazio_e_suspeita_leve_e_a_frase_direta_passa(self):
+        from ferramentas.criacao.prosa import lint_prosa
+        for frase in ("É importante destacar que a pasta ocupa espaço.", "Vale ressaltar que o prazo é sexta.",
+                      "O painel tem papel crucial na rotina.", "Isso é, em sua essência, um acordo.",
+                      "Cabe ressaltar que o prazo mudou.", "Venha mergulhar no universo dos vinhos."):
+            self.assertEqual([a[1] for a in lint_prosa(frase)], ["fraco"], frase)
+        for frase in ("A pasta ocupa 4 GB.", "Vale destacar o nome dele.", "O papel é fundamental para embrulhar.",
+                      "No sábado vamos mergulhar no naufrágio.", "Vamos mergulhar em águas rasas na Bahia.",
+                      "A serra é um divisor de águas entre as duas bacias."):
+            self.assertEqual(lint_prosa(frase), [], frase)
+
     def test_cli_cercas_e_linhas(self):
         with tempfile.TemporaryDirectory() as tmp:
             for c in CASOS:
