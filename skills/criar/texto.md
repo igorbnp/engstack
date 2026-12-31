@@ -22,6 +22,8 @@ Escolha a parte que serve. A regra de uma atrapalha a outra: "frase curta e dire
 3. Preserve fato, número, citação, condição e grau de certeza. A opinião de quem assina não se suaviza. Faltou um dado: pergunte, não invente.
 4. Leia em voz alta. Alguém diria isso, desse jeito, a esse leitor?
 
+Os números da coluna "Melhor" são exemplos: no seu texto, só entra o que foi medido.
+
 | Fraco | Melhor | Por quê |
 |---|---|---|
 | "É importante destacar que a cópia ocupa 4 GB." | "A cópia ocupa 4 GB." | o anúncio atrasa o dado |

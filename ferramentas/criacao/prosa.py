@@ -21,7 +21,7 @@ LISTAS_PADRAO: dict[str, list[str]] = {
         "mergulhar em", "sussurrou suavemente", "sem duvida",
         # anuncio vazio e enfeite de comunicado: some da frase e nada se perde
         "e importante destacar que", "e importante ressaltar que", "vale ressaltar que", "vale destacar que",
-        "cabe mencionar que", "cabe destacar que", "vamos mergulhar", "a parte que ninguem conta", "nao me entenda mal",
+        "cabe mencionar que", "cabe destacar que", "a parte que ninguem conta", "nao me entenda mal",
         "em sua essencia", "papel crucial", "papel fundamental", "divisor de aguas", "jornada inesquecivel",
     ],
     "aberturas": ["Era uma vez", "Em um mundo onde", "Naquela manha chuvosa"],

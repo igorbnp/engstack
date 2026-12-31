@@ -22,7 +22,8 @@ class ProsaCercas(unittest.TestCase):
         for frase in ("É importante destacar que a pasta ocupa espaço.", "Vale ressaltar que o prazo é sexta.",
                       "O painel tem papel crucial na rotina.", "Isso é, em sua essência, um acordo."):
             self.assertEqual([a[1] for a in lint_prosa(frase)], ["fraco"], frase)
-        for frase in ("A pasta ocupa 4 GB.", "Vale destacar o nome dele.", "O papel é fundamental para embrulhar."):
+        for frase in ("A pasta ocupa 4 GB.", "Vale destacar o nome dele.", "O papel é fundamental para embrulhar.",
+                      "No sábado vamos mergulhar no naufrágio."):
             self.assertEqual(lint_prosa(frase), [], frase)
 
     def test_cli_cercas_e_linhas(self):
