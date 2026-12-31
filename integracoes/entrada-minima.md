@@ -1,5 +1,7 @@
 # Entrada Minima em um Produto
 
+`python` é o Python 3.11 ou mais novo. No Windows, se `python` não funcionar (alias da Store), use o caminho completo do interpretador com `-X utf8`.
+
 Para adotar o Engstack em outro repositorio sem copiar todo o metodo nem instalar nada no `HOME`, adicione apenas dois arquivos curtos na raiz do produto.
 
 ## 1. `AGENTS.md` do produto
@@ -25,7 +27,7 @@ Este repositorio usa o Engstack como metodo opcional (consulte `engstack.lock`).
 
 ## 2. `engstack.lock`
 
-Registre a versao exata adotada para manter reproducibilidade entre colegas e maquinas:
+Bloco de convenção manual: nenhum código do Engstack lê ou gera `engstack.lock`. Registre à mão a versão exata adotada, para reprodutibilidade entre colegas e máquinas:
 
 ```json
 {
@@ -33,10 +35,8 @@ Registre a versao exata adotada para manter reproducibilidade entre colegas e ma
   "commit": "<sha-da-revisao-engstack>",
   "modo_padrao": "casa",
   "perfil_padrao": "cli",
-  "memoria_espacos": [
-    "identidade",
+  "memoria_escopos": [
     "projeto",
-    "episodios",
     "privado"
   ],
   "politica_home": "nenhuma-instalacao-global"

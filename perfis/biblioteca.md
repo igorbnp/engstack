@@ -4,15 +4,19 @@
 Pacotes reutilizáveis, SDKs internos e módulos importados por outras ferramentas ou aplicações.
 
 ## Pré-requisitos offline
-- Dependências declaradas com faixas/versões travadas e disponíveis em cache local ou vendored (ou stdlib pura).
+- Dependências com faixa no manifesto e versão exata só no arquivo de trava, disponíveis em cache local ou vendored (ou stdlib pura).
 - Suíte de testes unitários e de contrato executável sem rede.
 
 ## Build
+
+Conferência manual: sem verificador no núcleo; item não feito sai como NAO_MEDIDO.
 - Gerar artefato de distribuição (wheel/sdist, tarball ou pacote compilado) em ambiente limpo.
 - Conferir lista explícita de exports públicos (`__all__`/tipos/headers), metadados e licença.
 - Registrar versão semântica e SHA-256 do pacote construído.
 
 ## Prova mínima
+
+Conferência manual: sem verificador no núcleo; item não feito sai como NAO_MEDIDO.
 - Instalar o artefato construído em ambiente virtual/isolado vazio (fora da árvore-fonte) e importar os módulos públicos.
 - Confirmar ausência de efeitos colaterais no `import` (zero I/O de rede, zero escrita em disco, zero leitura de segredo).
 - Rodar testes de contrato cobrindo tipos, valores de borda, exceções documentadas e compatibilidade retroativa da versão menor.

@@ -21,8 +21,11 @@ def pooled(rows, variant):
 def measure_pool(variant):
     # Independent fixture: merge/split the SAME ten trials. 1 success, 9 failures.
     one, split = [(1, 10)], [(1, 1), (0, 9)]
+    # Second example, different total: 3 successes in 7 trials. A constant rate fails here.
+    three_of_seven = [(3, 7)]
     checks = {
         "example_single_bucket": pooled(one, variant) == Fraction(1, 10),
+        "example_three_of_seven": pooled(three_of_seven, variant) == Fraction(3, 7),
         "rate_in_range": 0 <= pooled(split, variant) <= 1,
         "permutation_invariant": pooled(split, variant) == pooled(split[::-1], variant),
         "partition_invariant": pooled(one, variant) == pooled(split, variant),
@@ -81,7 +84,8 @@ def result():
     recoveries = {v: measure_recovery(v) for v in ("atomic", "two_commits")}
     for variant, r in pools.items():
         expected = {
-            "example_single_bucket": True, "golden_ten_individual_trials": variant == "correct",
+            "example_single_bucket": True, "example_three_of_seven": True,
+            "golden_ten_individual_trials": variant == "correct",
             "partition_invariant": variant == "correct", "permutation_invariant": True,
             "rate_in_range": True,
         }

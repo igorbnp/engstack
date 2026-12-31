@@ -3,18 +3,22 @@ import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
 import {mkdir,writeFile,readFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
-import {fileURLToPath} from 'node:url'
+import {fileURLToPath,pathToFileURL} from 'node:url'
 import {resolve,join} from 'node:path'
 
 const root=fileURLToPath(new URL('../../',import.meta.url))
 const out=process.argv[2]
 const python=process.env.PYTHON||'python3'
 if(!out){console.error('Uso: node docs/provas/estados-compostos.mjs DIRETORIO_NOVO');process.exit(1)}
+// Python antes de qualquer render: alias da Store responde com código não zero, não erro de spawn.
+const probe=spawnSync(python,['-I','-B','-c','import sys;sys.exit(0 if sys.version_info>=(3,11) else 1)'],{encoding:'utf8'})
+if(probe.error||probe.status!==0){console.error('NAO_MEDIDO: Python 3.11+ indisponível; configure PYTHON com o caminho completo do interpretador.');process.exit(2)}
 let browser
-try{
-  const {chromium}=await import(process.env.PLAYWRIGHT_PATH||'playwright-core')
-  browser=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,headless:true})
-}catch{console.error('NAO_MEDIDO: Chromium/Playwright indisponível; configure runtime local.');process.exit(2)}
+let chromium
+try{({chromium}=await import(process.env.PLAYWRIGHT_PATH?pathToFileURL(resolve(process.env.PLAYWRIGHT_PATH)).href:'playwright-core'))}
+catch(e){if(e?.code==='ERR_MODULE_NOT_FOUND'){console.error('NAO_MEDIDO: Playwright indisponível; configure PLAYWRIGHT_PATH.');process.exit(2)}throw e}
+try{browser=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,headless:true})}
+catch(e){if(/Executable doesn't exist/.test(String(e?.message))){console.error('NAO_MEDIDO: Chromium indisponível; configure CHROMIUM.');process.exit(2)}throw e}
 
 const html=variant=>`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Painel sintético</title><style>
 :root{--fg:#1c1c1c;--bg:#f0f0f0;--shade:#969696;color:var(--fg);background:var(--bg);font:16px system-ui}
@@ -124,7 +128,7 @@ try{
   assert.deepEqual(external,[]);assert.deepEqual(pageErrors,[]);assert.equal(samplePairs.length,20);assert.equal(journeys.length,4)
   // Reusa calculador existente, sem criar outro limiar nem arredondar antes de decidir.
   const calc=spawnSync(python,['-I','-B','-c',`import json,sys,platform;sys.path.insert(0,sys.argv[1]);from ferramentas.qualidade.ui_audit import auditar_ui,contraste_wcag;rows=json.load(sys.stdin);r={"viewports":[{"nome":"largo","controles_declarados":["adicionar","tema","limpar","independente"],"controles_acionados":["adicionar","tema","limpar","independente"],"estados":["dia","noite","sinal"]}],"pares_contraste":[{"id":"dia","fg":"#1c1c1c","bg":"#f0f0f0"},{"id":"noite","fg":"#eeeeee","bg":"#141414"}],"not_proven":["composição e reflow"]};print(json.dumps({"python":platform.python_version(),"declarado":auditar_ui(r),"ratios":[contraste_wcag(x["fg"],x["bg"]) for x in rows]}))`,root],{input:JSON.stringify(samplePairs),encoding:'utf8'})
-  if(calc.error?.code==='ENOENT')throw new Unmeasured('Python 3.11+ indisponível')
+  if(calc.error)throw new Unmeasured('Python 3.11+ indisponível: '+calc.error.code)
   assert.equal(calc.status,0,calc.stderr);const {declarado,ratios,python:pyVersion}=JSON.parse(calc.stdout);assert.equal(declarado.veredito,'APROVADO');assert.equal(declarado.escopo.pixels,'NAO_MEDIDO');assert.equal(ratios.length,20)
   for(let i=0;i<samplePairs.length;i++){const row=samplePairs[i];row.contrast=ratios[i];row.state=row.contrast>=4.5?'PASSOU':'FALHOU';const expected=row.variant==='sobreposto'&&row.n>=2?'FALHOU':'PASSOU';assert.equal(row.state,expected,row.id)}
   assert.equal(journeys[0].state,'PASSOU');assert.equal(journeys[1].state,'FALHOU');assert.ok(journeys[1].steps.every(s=>s.before==='sem-acao'&&!s.visibleFocus&&s.after===1&&!s.overflow),'mutante precisa falhar pelo efeito exato, não por overflow')

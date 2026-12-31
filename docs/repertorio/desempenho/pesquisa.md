@@ -4,7 +4,7 @@
 
 **Canal local.** Base lida por objeto Git `21dd4f01ea18cbcff7737e53e0c4f8b85eb21745`: `perfis/entrega.md` já fixa orçamento, ≥3 rodadas, mediana e pior valor; `perfis/web.md` já pede FPS/VRAM e desmontagem; `perfis/godot.md` requer build real, renderer e input; `perfis/android.md` inclui abertura fria/retomada; `perfis/desktop-linux.md`, `desktop-win.md` e `servico.md` tratam alvos distintos. `skills/provar/SKILL.md` corretamente separa prova e inspeção. `skills/otimizar-ia/SKILL.md` tem controles intercalados, teto e gate de qualidade, mas exclui otimização de código comum. `skills/pesquisar/SKILL.md` fundamenta os quatro canais e a passagem cega. **Proposta focal:** linkar este repertório opcional em `perfis/entrega.md` junto do orçamento; não transformar três rodadas de triagem em prova estatística, não criar skill obrigatória nem reinstalar catálogos.
 
-**Fontes primárias consultadas em 28/12/2026** (identificação estável quando aplicável; docs vivas podem mudar). São justificativas para decidir o que medir, não medições do Leitor/Ficha/PC1.
+**Fontes primárias consultadas em 28/12/2026** (identificação estável quando aplicável; docs vivas podem mudar). São justificativas para decidir o que medir, não medições de um produto real.
 
 - S1 [Dean & Barroso, The Tail at Scale, 2013](https://research.google/pubs/the-tail-at-scale/): cargas interativas amplificam eventos de cauda; técnicas dependem da saturação e custo.
 - S2 [Google SRE, Monitoring Distributed Systems](https://sre.google/sre-book/monitoring-distributed-systems/): tráfego, latência, erros e saturação; medir sucesso e falha separadamente, sem tratar resposta rápida mas errada como sucesso.

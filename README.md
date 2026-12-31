@@ -45,7 +45,9 @@ python engstack.py route --intencao pesquisar --risco alto --modo livre
 | `python engstack.py memoria <operacao> ...` | Motor local do Engstack. Veja [quando consultar](skills/memoria/SKILL.md) e `python engstack.py memoria --help` para as operacoes disponiveis. |
 | `python engstack.py publicar --repo . --destino PATH --allowlist PATH` | Exporta uma arvore limpa orientada por allowlist, sem force-push. |
 
-## Os 8 perfis (`perfis/`)
+## Os 8 perfis aceitos por `route --perfil` (`perfis/`)
+
+`entrega.md` é o contrato de entrega, não um perfil: `route` não o aceita, e ele vale para qualquer artefato antes da ativação.
 
 1. `web` — interfaces web, acessibilidade, teclado e renderizacao local sem CDN obrigatorio.
 2. `android` — aplicativos moveis, permissoes, ciclo de vida e build reproduzivel.

@@ -36,7 +36,7 @@ A fixture usa região uniforme e geometria de glifo fixa. O runner captura e dec
 
 ### Evidência sintética
 
-Execução em Chromium headless, DPR 1, 900×600 e 320×600 CSS px. Sem chamadas de rede nem erros de página. Razões abaixo arredondadas só para apresentar; ver `recibo` *(artefato gerado/lab removido do núcleo portátil)* e PNGs de cada estado. `auditar_ui` com pares declarados retorna APROVADO/`pixels: NAO_MEDIDO`; fornecer essa saída como prova de render esconderia o mutante.
+Execução em Chromium headless, DPR 1, 900×600 e 320×600 CSS px. Sem chamadas de rede nem erros de página. Razões abaixo arredondadas só para apresentar; ver `recibo` (gere ao rodar o ensaio; não é versionado) e PNGs de cada estado. `auditar_ui` com pares declarados retorna veredito positivo/`pixels: NAO_MEDIDO`; fornecer essa saída como prova de render esconderia o mutante.
 
 | Camadas pedidas | 0 | 1 | 2 | 3 | 12 |
 |---|---:|---:|---:|---:|---:|
@@ -44,6 +44,8 @@ Execução em Chromium headless, DPR 1, 900×600 e 320×600 CSS px. Sem chamadas
 | Dia, mutante sobreposto | 14,95 | 7,00 | **3,89** | **2,54** | **1,04** |
 | Noite, opacidade efetiva limitada | 15,88 | 7,76 | 7,76 | 7,76 | 7,76 |
 | Noite, mutante sobreposto | 15,88 | 7,76 | **4,24** | **2,75** | **1,04** |
+
+*medicao historica, sem recibo guardado: refaca antes de usar como numero*
 
 - 20 capturas: 2 temas × 5 contagens × 2 implementações. Controle preserva `n` e mantém uma camada visual nesta região uniforme. Mutante acumula opacidade; com apenas uma camada passa. Limpar recupera a imagem inicial. Não há conclusão sobre a melhor solução para um layout com regiões parcialmente sobrepostas/cores diferentes.
 - Foco: controle e mutante iniciam corretamente em cada largura. Após Tab/Enter no largo, mudar para estreito e de volta sem refocar deve permitir 1→2→3. Controle mantém foco com outline visível e sem overflow; mutante sem restauração fica em 1 e perde foco. Há outra contraprova com foco fora do grupo reconstruído: mutante rouba a ação independente e Enter incrementa o contador errado; controle mantém a identidade e o efeito corretos. Não se exige que um controle removido mantenha foco impossível, nem que um controle em outra parte perca seu foco.

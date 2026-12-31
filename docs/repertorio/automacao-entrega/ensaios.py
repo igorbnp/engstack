@@ -140,7 +140,8 @@ def consumer(dest):
 def main():
     with tempfile.TemporaryDirectory() as d:
         out = {"build": rebuild(), "retry": jobs(Path(d)), "consumidor": consumer(Path(d))}
-    print(json.dumps(out, ensure_ascii=False, sort_keys=True, indent=2))
+    # Bytes com LF explícito: print em modo texto grava CRLF no Windows.
+    sys.stdout.buffer.write((json.dumps(out, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode("utf-8"))
 
 
 if __name__ == "__main__":

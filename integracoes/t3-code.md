@@ -16,13 +16,13 @@
 
 ## Fluxo sugerido no T3 Code
 
-1. **Manejo pela IA:** toda operacao suportada por ferramentas T3 (projetos, worktrees, lancamento/renomeacao/organizacao de threads, layout da sidebar, rotinas agendadas e handoff remoto) deve ser executada pela propria IA — sem empurrar cliques manuais ao usuario, pedindo aprovacao apenas em acoes irreversiveis ou credenciais (`request_secret`).
+1. **Manejo pela IA:** toda operacao suportada por ferramentas T3 (projetos, worktrees, lancamento/renomeacao/organizacao de threads, layout da sidebar, rotinas agendadas e handoff remoto) deve ser executada pela propria IA — sem empurrar cliques manuais ao usuario, pedindo aprovacao apenas em acoes irreversiveis ou credenciais (`request_secret`). Única exceção: mover a própria thread para outro projeto é um clique na interface, porque não há ferramenta para isso.
 2. Antes da primeira delegacao na thread (e por `environmentId` remoto), consulte `orchestrator_capabilities` para ler provedores ativos (Codex, Claude, Antigravity, OpenCode, Cursor), modelos e `options` validos — nunca chute nomes de modelo.
 3. Mapeie os 7 papeis de `skills/orquestrar/SKILL.md` para as primitivas do T3 Code:
    - Tarefa pequena e reversivel no repositorio atual: execute direto, sem delegar.
    - Pesquisa no mesmo provedor e checkout: use subagente nativo.
    - Fatia paralela, outro provedor (incluindo modelos economicos/OpenCode) ou escrita isolada: use `delegate_task` com `isolation: "worktree"` quando houver mais de um escritor.
-   - **Revisor Independente** (risco medio ou alto): abra novo `delegate_task` (`role: "review"`) em contexto limpo, preferindo provedor distinto do autor; para alteracoes nao enviadas ao remoto, inclua o `git diff --binary` completo e arquivos novos no `task`.
+   - **Revisor Independente** (sempre, salvo risco baixo dispensado pelo projeto): abra novo `delegate_task` (`role: "review"`) em contexto limpo, preferindo provedor distinto do autor; para alteracoes nao enviadas ao remoto, inclua o `git diff --binary` completo e arquivos novos no `task`.
    - Revisao dedicada de PR: use `t3_thread_launch` com `reviewPullRequest` (encerra automaticamente no merge).
    - Nova thread solicitada em outro repositorio: use `t3_thread_launch` com o `projectId` do repositorio alvo e `workspaceStrategy: { type: "worktree", ... }`.
    - Tirar a thread atual da raiz para um branch isolado: use `t3_worktree_handoff` por ultimo no turno.

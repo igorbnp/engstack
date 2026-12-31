@@ -324,6 +324,17 @@ class TestEngstackDocumentos(unittest.TestCase):
             self.assertGreaterEqual(linhas, 30, f"{nome} curta demais ({linhas} linhas)")
             self.assertLessEqual(linhas, 85, f"{nome} longa demais ({linhas} linhas)")
 
+    def test_doctor_avisa_da_versao_do_sqlite_com_defeito(self) -> None:
+        import engstack
+        for versao, avisa in (((3, 45, 1), True), ((3, 51, 2), True), ((3, 51, 3), False), ((3, 50, 7), False), ((3, 50, 6), True), ((3, 44, 6), False), ((3, 53, 0), False)):
+            self.assertEqual(avisa, bool(engstack._aviso_wal(versao)), versao)
+
+    def test_manifesto_do_repertorio_bate(self) -> None:
+        pasta = ROOT / "docs" / "repertorio" / "automacao-entrega"
+        for linha in (pasta / "MANIFEST.sha256").read_text(encoding="utf-8").splitlines():
+            esperado, nome = linha.split()
+            self.assertEqual(esperado, hashlib.sha256((pasta / nome).read_bytes().replace(b"\r\n", b"\n")).hexdigest(), nome)
+
     def test_6_templates_validos(self) -> None:
         tpl_dir = ROOT / "templates"
         encontrados = sorted(p.name for p in tpl_dir.iterdir() if p.is_file())
@@ -440,6 +451,190 @@ class TestEngstackDocumentos(unittest.TestCase):
                 self.assertNotIn(unix_home, texto, f"Caminho Unix hardcoded em {path}")
                 self.assertNotIn(term_a, texto.lower(), f"Referencia proibida em {path}")
                 self.assertNotIn(term_b, texto.lower(), f"Referencia proibida em {path}")
+
+
+DOCS_DOCUMENTACAO = ROOT / "docs" / "repertorio" / "documentacao"
+DOCS_EXPERIMENTOS = DOCS_DOCUMENTACAO / "experimentos"
+
+
+class TestCorrecoesDeDocumentacao(unittest.TestCase):
+    """Cada teste falha pelo defeito relatado na conferencia e passa so com a correcao."""
+
+    def test_guia_nomeia_interpretador_no_windows(self) -> None:
+        guia = (DOCS_EXPERIMENTOS / "guia-atual.md").read_text(encoding="utf-8")
+        self.assertIn("Python was not found", guia)
+        self.assertIn("caminho completo", guia)
+
+    def test_replay_declara_que_nao_testa_o_nome_digitado(self) -> None:
+        pesquisa = (DOCS_DOCUMENTACAO / "pesquisa.md").read_text(encoding="utf-8")
+        self.assertIn("sys.executable", pesquisa)
+        self.assertNotIn("python3 -B provar.py", pesquisa)
+        proc = subprocess.run([sys.executable, "-B", "provar.py"], cwd=str(DOCS_EXPERIMENTOS),
+                              capture_output=True, text=True, encoding="utf-8", check=False)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+
+    def test_ficha_aponta_saida_json_do_provar_sem_recibo(self) -> None:
+        ficha = (DOCS_DOCUMENTACAO / "README.md").read_text(encoding="utf-8")
+        self.assertNotIn("recibo", ficha)
+        self.assertIn("provar.py", ficha)
+        self.assertIn("rejeita_orfao", ficha)
+        pesquisa = (DOCS_DOCUMENTACAO / "pesquisa.md").read_text(encoding="utf-8")
+        self.assertNotIn("Os recibos de", pesquisa)
+        proc = subprocess.run([sys.executable, "-B", "provar.py"], cwd=str(DOCS_EXPERIMENTOS),
+                              capture_output=True, text=True, encoding="utf-8", check=False)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        for fonte in json.loads(proc.stdout)["fontes"]:
+            self.assertIn("rejeita_orfao", fonte)
+            self.assertIn("escopo", fonte)
+
+    def test_ci_roda_contraprovas_do_repertorio(self) -> None:
+        ci = (ROOT / ".github" / "workflows" / "qualificacao.yml").read_text(encoding="utf-8")
+        self.assertIn("python -B docs/repertorio/documentacao/experimentos/test_regressao.py", ci)
+        self.assertIn("python -B docs/repertorio/qualidade/testar_oraculo.py", ci)
+
+
+    def test_runtime_godot_declara_ausencia_de_verificador_de_produto(self) -> None:
+        doc = (ROOT / "docs" / "provas" / "runtime-godot.md").read_text(encoding="utf-8")
+        self.assertIn("Não há verificador de produto para runtime Godot", doc)
+
+
+def _texto(rel: str) -> str:
+    return (ROOT / rel).read_text(encoding="utf-8")
+
+
+class TestConferenciaIndependente(unittest.TestCase):
+    """Cada teste falha hoje pelo defeito relatado na conferencia e passa so com a correcao."""
+
+    def test_p11_1_guias_dizem_interprete_e_windows(self) -> None:
+        for guia in ("claude.md", "codex.md", "opencode.md", "entrada-minima.md"):
+            with self.subTest(guia=guia):
+                texto = _texto(f"integracoes/{guia}")
+                self.assertIn("Python 3.11 ou mais novo", texto)
+                self.assertIn("-X utf8", texto)
+                self.assertIn("caminho completo", texto)
+
+    def test_p11_2_testar_aponta_registro_e_formato(self) -> None:
+        secao = _texto("integracoes/testar.md").split("## Como registrar o resultado", 1)[1]
+        for termo in ("Versão", "Data (UTC)", "PASSOU, FALHOU ou NAO_MEDIDO", "templates/prova.json"):
+            self.assertIn(termo, secao)
+
+    def test_p11_3_lock_e_convencao_manual_com_escopos_reais(self) -> None:
+        texto = _texto("integracoes/entrada-minima.md")
+        secao = texto.split("## 2. `engstack.lock`", 1)[1].split("## Evidencia", 1)[0]
+        self.assertIn("convenção manual", secao)
+        self.assertIn("nenhum código", secao)
+        self.assertIn('"projeto"', secao)
+        self.assertIn('"privado"', secao)
+        self.assertNotIn('"identidade"', secao)
+        self.assertNotIn('"episodios"', secao)
+
+    def test_p11_4_excecao_do_clique_na_frase_da_ia(self) -> None:
+        linha = next(l for l in _texto("integracoes/t3-code.md").splitlines() if "**Manejo pela IA:**" in l)
+        self.assertIn("exceção", linha)
+        self.assertIn("mover", linha)
+        self.assertIn("clique", linha)
+
+    def test_p11_5_modo_livre_mantem_segredos_e_relato(self) -> None:
+        texto = _texto("AGENTS.md")
+        self.assertIn("Modo Livre não desliga a proteção de segredos", texto)
+        self.assertIn("a honestidade do relato", texto)
+
+    def test_p11_6_p12_7_8_9_perfis_manuais_dizem_no_inicio(self) -> None:
+        for perfil in ("android", "biblioteca", "godot", "servico", "entrega"):
+            with self.subTest(perfil=perfil):
+                texto = _texto(f"perfis/{perfil}.md")
+                self.assertIn("Conferência manual: sem verificador no núcleo", texto)
+                self.assertIn("NAO_MEDIDO", texto)
+
+    def test_p12_2_teste_pulado_nao_e_passou(self) -> None:
+        self.assertIn("Teste pulado (skip) conta como `NAO_MEDIDO`", _texto("perfis/entrega.md"))
+
+    def test_p12_5_zip_reprodutivel_por_so(self) -> None:
+        texto = _texto("perfis/entrega.md")
+        self.assertIn("reprodutível por sistema operacional, não entre sistemas", texto)
+        self.assertIn("create_system", texto)
+
+    def test_p09_9_quatro_canais_conferidos_por_quem_revisa(self) -> None:
+        for rel in ("AGENTS.md", "skills/pesquisar/SKILL.md"):
+            with self.subTest(arquivo=rel):
+                texto = _texto(rel)
+                self.assertIn("conferidos por quem revisa", texto)
+                self.assertIn("sem comando mecânico", texto)
+
+    def test_p01_1_readme_perfis_e_contrato_amarrados_ao_codigo(self) -> None:
+        import engstack
+
+        texto = _texto("README.md")
+        self.assertIn("Os 8 perfis aceitos por `route --perfil`", texto)
+        self.assertIn("`entrega.md` é o contrato de entrega, não um perfil", texto)
+        arquivos = {p.stem for p in (ROOT / "perfis").glob("*.md")} - {"entrega"}
+        self.assertEqual(set(engstack.PERFIS), arquivos)
+        secao = texto.split("## Os 8 perfis", 1)[1].split("## Os 4 espacos", 1)[0]
+        for nome in engstack.PERFIS:
+            self.assertIn(f"`{nome}`", secao)
+
+    def test_p01_2_ci_portavel_registra_que_o_relato_e_antigo(self) -> None:
+        texto = _texto("docs/provas/ci-portavel.md")
+        self.assertIn("Registro antigo", texto)
+        self.assertIn("| windows-2025 · Python 3.11 | NAO_MEDIDO |", texto)
+        self.assertIn("Run id da rodada atual: pendente", texto)
+
+    def test_p01_7_regressao_so_como_guardrail(self) -> None:
+        texto = _texto("docs/provas/ciclo-contrato.md")
+        self.assertIn("vale só para a proteção (guardrail), não para a métrica primária", texto)
+
+    def test_p02_2_p04_3_p02_16_tabelas_sem_recibo_declaradas(self) -> None:
+        frase = "medicao historica, sem recibo guardado: refaca antes de usar como numero"
+        for rel, minimo in (("docs/provas/estados-compostos.md", 1),
+                            ("docs/provas/runtime-godot.md", 1),
+                            ("docs/repertorio/desempenho/ensaios.md", 3)):
+            with self.subTest(arquivo=rel):
+                self.assertGreaterEqual(_texto(rel).count(frase), minimo)
+
+    def test_p02_6_preflight_escopo_ligado_a_skill(self) -> None:
+        self.assertIn("preflight-escopo.md", _texto("skills/provar/SKILL.md"))
+
+    def test_p02_15_arquitetura_compara_json_parseado(self) -> None:
+        texto = _texto("docs/repertorio/arquitetura/pesquisa.md")
+        self.assertIn("JSON parseado", texto)
+        self.assertNotIn("diff -u", texto)
+
+    def test_p04_4_receita_sem_var_tmp_tmpdir_nem_python3(self) -> None:
+        texto = _texto("docs/repertorio/desempenho/ensaios.md")
+        for proibido in ("/var/tmp", "TMPDIR", "python3"):
+            self.assertNotIn(proibido, texto)
+        self.assertIn("-I -B", texto)
+
+    def test_p02_3_p02_4_p02_5_sonda_chromium_confere_python_e_separa_erros(self) -> None:
+        texto = _texto("docs/provas/estados-compostos.mjs")
+        self.assertIn("pathToFileURL(", texto)
+        self.assertIn("sys.version_info", texto)
+        self.assertLess(texto.index("sys.version_info"), texto.index("for(const variant of ['limite','sobreposto'])"))
+        self.assertNotIn("catch{console.error('NAO_MEDIDO: Chromium/Playwright indisponível", texto)
+        self.assertNotIn("code==='ENOENT'", texto)
+
+    def test_p03_1_ensaio_de_entrega_grava_lf_igual_ao_recibo(self) -> None:
+        pasta = ROOT / "docs" / "repertorio" / "automacao-entrega"
+        proc = subprocess.run([sys.executable, "-I", "-B", str(pasta / "ensaios.py")],
+                              capture_output=True, timeout=120, check=True)
+        self.assertNotIn(b"\r", proc.stdout)
+        self.assertEqual(proc.stdout, (pasta / "recibo.json").read_bytes())
+
+    def test_p04_1_p04_2_verificador_aceita_utf8_e_sem_recibo_sai_2(self) -> None:
+        pasta = ROOT / "docs" / "repertorio" / "desempenho"
+        with tempfile.TemporaryDirectory(prefix="engstack perf ") as tmp:
+            novo = Path(tmp) / "novo.json"
+            gera = subprocess.run([sys.executable, "-I", "-B", str(pasta / "experimentos.py")],
+                                  capture_output=True, timeout=600, check=True)
+            novo.write_bytes(gera.stdout)
+            ok = subprocess.run([sys.executable, "-X", "utf8", "-I", "-B", str(pasta / "verificar.py"), str(novo)],
+                                capture_output=True, text=True, encoding="utf-8", timeout=600, check=False)
+            self.assertEqual(ok.returncode, 0, ok.stderr)
+            self.assertIn("PASS:", ok.stdout)
+        sem = subprocess.run([sys.executable, "-I", "-B", str(pasta / "verificar.py")],
+                             capture_output=True, text=True, encoding="utf-8", timeout=60, check=False)
+        self.assertEqual(sem.returncode, 2, sem.stderr)
+        self.assertNotIn("Traceback", sem.stderr)
 
 
 if __name__ == "__main__":

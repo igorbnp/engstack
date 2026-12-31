@@ -1,5 +1,7 @@
 # Integracao com Codex
 
+`python` é o Python 3.11 ou mais novo. No Windows, se `python` não funcionar (alias da Store), use o caminho completo do interpretador com `-X utf8`.
+
 ## Configuracao minima (por repositorio)
 
 1. Copie o modelo de [entrada-minima.md](entrada-minima.md) para o `AGENTS.md` na raiz do repositorio alvo.
@@ -8,9 +10,9 @@
 
 ## Fluxo sugerido no Codex
 
-1. No inicio da tarefa, execute `python <engstack>/engstack.py route --intencao ... --risco ... --perfil ...`.
+1. Em tarefa nao trivial, rode `python <engstack>/engstack.py route --intencao ... --risco ... --perfil ...` e abra so o que ele indicar.
 2. Se o usuario disser *"nao use a casa"*, passe `--modo livre` e siga direto sem carregar skills nem memoria.
-3. Em risco medio ou alto, use uma segunda sessao limpa do Codex como **Revisor Independente** (recebendo apenas diff, contrato e provas).
+3. Antes de integrar, conforme a regra de revisao do `AGENTS.md`, use uma segunda sessao limpa do Codex como **Revisor Independente** (recebendo apenas diff, contrato e provas).
 4. Feche a entrega com `check` e `proof verify`, reportando `PASSOU`, `FALHOU` ou `NAO_MEDIDO`.
 
 ## Armadilhas comuns

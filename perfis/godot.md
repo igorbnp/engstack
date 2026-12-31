@@ -10,10 +10,12 @@ Jogos 2D/3D, simulações interativas ou aplicações gráficas em tempo real fe
 
 ## Build
 - Exportar explicitamente por destino (Windows, Linux, Android ou Web) com preset versionado.
-- Fixar renderer alvo (Forward+, Mobile ou Compatibility) e validar inclusão de todos os `.tscn`, scripts, recursos e shaders.
+- Fixar renderer alvo (Forward+, Mobile ou Compatibility; na web só existe Compatibility) e registrar o renderer **que rodou**, lido do log: sem Vulkan o motor [troca sozinho](https://docs.godotengine.org/en/stable/tutorials/rendering/renderers.html) e a aparência pode mudar. Validar inclusão de todos os `.tscn`, scripts, recursos e shaders.
 - Registrar versão do engine, commit, flags de export e SHA-256 do executável/PCK gerado.
 
 ## Prova mínima
+
+Conferência manual: sem verificador no núcleo; item não feito sai como NAO_MEDIDO.
 - Executar o pacote exportado (não apenas o editor) em diretório limpo e instanciar a **cena real**.
 - **Prova prática e visual obrigatória ([prova-pratica-visual.md](../docs/provas/prova-pratica-visual.md)):** abrir/renderizar a cena real com GPU (nos renderers suportados, ex.: Forward+ e Compatibility), capturar e inspecionar visualmente os estados críticos (layout padrão, compacto e alto contraste) — `--headless` sozinho não aprova entrega visual.
 - Testar **input real** (teclado, mouse/toque ou controle), transições de cena, pausa/retomada e resposta a redimensionamento.
@@ -24,6 +26,7 @@ Jogos 2D/3D, simulações interativas ou aplicações gráficas em tempo real fe
 - **Cartão honesto de entrega**: toda rodada exclusivamente automatizada/headless sem sessão humana real deve registrar explicitamente `"Ainda não jogado por humano"`, sem confundir prova mecânica com aprovação jogável.
 
 ## Casos que reprovam
+- Caixa surpresa paga em jogo que menores provavelmente acessam: a [Lei 15.211](https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/lei/l15211.htm) proíbe. Pergunte ao dono qual é o público.
 - Testar apenas no editor ou em cena de teste isolada em vez da build exportada.
 - Substituição silenciosa de material, textura, fonte ou áudio ausente.
 - Save gravado em caminho fixo do projeto, truncado em queda ou incapaz de ler versão anterior.

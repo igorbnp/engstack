@@ -8,6 +8,16 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 
+def resolve(name, modules):
+    # `adaptador.sub` depende de `adaptador`: procura o maior prefixo que é módulo.
+    partes = name.split(".")
+    for i in range(len(partes), 0, -1):
+        candidato = ".".join(partes[:i])
+        if candidato in modules:
+            return candidato
+    return None
+
+
 def graph(modules):
     edges = {}
     for module, src in modules.items():
@@ -16,8 +26,12 @@ def graph(modules):
             if isinstance(node, ast.Import):
                 direct.update(x.name for x in node.names)
             elif isinstance(node, ast.ImportFrom) and node.module:
+                # `from pacote import adaptador` importa o módulo pelo nome do alias.
                 direct.add(node.module)
-        edges[module] = direct & modules.keys()
+                direct.update(f"{node.module}.{x.name}" for x in node.names)
+                direct.update(x.name for x in node.names)
+        resolved = {resolve(name, modules) for name in direct}
+        edges[module] = {r for r in resolved if r and r != module}
     return edges
 
 
@@ -92,31 +106,35 @@ def outbox_case(together):
     with TemporaryDirectory() as tmp:
         file = Path(tmp) / "caso.sqlite3"
         db = sqlite3.connect(file)
-        db.executescript("create table pedidos(id integer primary key); "
-                         "create table caixa(id integer primary key); "
-                         "create table enviados(id integer primary key);")
         try:
-            write_order(db, together, interrupt=True)
-        except InterruptedError:
-            pass
-        db.close()
+            db.executescript("create table pedidos(id integer primary key); "
+                             "create table caixa(id integer primary key); "
+                             "create table enviados(id integer primary key);")
+            try:
+                write_order(db, together, interrupt=True)
+            except InterruptedError:
+                pass
+        finally:
+            db.close()
         db = sqlite3.connect(file)
-        cut = count_rows(db)
-        write_order(db, together)
-        write_order(db, together)
-        seen = []
-        relay(db, seen, True)
-        relay(db, seen, False)
-        relay(db, seen, False)
-        after = count_rows(db)
-        # Comparar efeitos reais em consumidores separados: sem e com registro único.
-        db.executescript("create table ingenuo(id integer); create table dedup(id integer primary key);")
-        with db:
-            for rid in seen:
-                db.execute("insert into ingenuo values (?)", (rid,))
-                db.execute("insert or ignore into dedup values (?)", (rid,))
-        effects = [db.execute("select count(*) from " + table).fetchone()[0] for table in ("ingenuo","dedup")]
-        db.close()
+        try:
+            cut = count_rows(db)
+            write_order(db, together)
+            write_order(db, together)
+            seen = []
+            relay(db, seen, True)
+            relay(db, seen, False)
+            relay(db, seen, False)
+            after = count_rows(db)
+            # Comparar efeitos reais em consumidores separados: sem e com registro único.
+            db.executescript("create table ingenuo(id integer); create table dedup(id integer primary key);")
+            with db:
+                for rid in seen:
+                    db.execute("insert into ingenuo values (?)", (rid,))
+                    db.execute("insert or ignore into dedup values (?)", (rid,))
+            effects = [db.execute("select count(*) from " + table).fetchone()[0] for table in ("ingenuo","dedup")]
+        finally:
+            db.close()
     return {"pedido_caixa_apos_corte": cut, "pedido_caixa_apos_retentativa": after,
             "entregas_recebidas": seen, "efeitos_sem_com_dedup": effects}
 
@@ -127,4 +145,5 @@ def run():
 
 
 if __name__ == "__main__":
-    print(json.dumps(run(), ensure_ascii=False, indent=2, sort_keys=True))
+    # Bytes com LF explícito: print em modo texto grava CRLF no Windows.
+    sys.stdout.buffer.write((json.dumps(run(), ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8"))

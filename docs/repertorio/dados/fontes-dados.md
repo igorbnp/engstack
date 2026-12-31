@@ -2,6 +2,8 @@
 
 Consultadas em 2026-12-28. Versões históricas de fonte explicitamente fixadas são **testemunhas**, não recomendações de instalar versões antigas. Nenhum trecho de fornecedor, fixture, SDK ou base externa foi incorporado. As licenças abaixo identificam o projeto de origem; dependências reais exigem confirmação no lock correspondente.
 
+Os links do PostgreSQL usam a versão 17 como exemplo; abra a da versão do seu projeto.
+
 | Chave | Fonte primária e observação que muda a decisão |
 |---|---|
 | S1 | [Linux man-pages: fsync(2)](https://man7.org/linux/man-pages/man2/fsync.2.html). A entrada do diretório pode exigir uma sincronização própria: visibilidade por nome e durabilidade após perda de energia são coisas distintas; o manual não qualifica outro SO. |
