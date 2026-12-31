@@ -80,7 +80,7 @@ _SKILLS_POR_INTENCAO: dict[str, list[str]] = {
     "construir": ["construir", "provar", "seguranca"],
     "criar": ["criar", "construir", "provar"],
     "revisar": ["revisar", "seguranca", "provar"],
-    "auditar": ["revisar", "seguranca", "pesquisar", "provar"],
+    "auditar": ["auditar", "revisar", "seguranca", "pesquisar", "provar"],
     "entregar": ["provar", "seguranca", "revisar"],
     "enxugar": ["enxugar", "revisar", "provar"],
     "otimizar-ia": ["otimizar-ia", "pesquisar", "provar"],
@@ -92,7 +92,7 @@ _SKILLS_RAPIDO: dict[str, list[str]] = {
     "construir": ["construir"],
     "criar": ["criar"],
     "revisar": ["revisar"],
-    "auditar": ["revisar", "seguranca"],
+    "auditar": ["auditar", "revisar", "seguranca"],
     "entregar": ["provar"],
     "enxugar": ["enxugar"],
     "otimizar-ia": ["otimizar-ia"],
@@ -104,13 +104,28 @@ _PROVAS_POR_INTENCAO: dict[str, list[str]] = {
     "construir": ["check de seguranca sem falhas", "prova funcional positiva e negativa"],
     "criar": ["inspecao real (teclado/contraste/pixels quando UI)", "lint de prosa ou ativos locais"],
     "revisar": ["achados reproduziveis", "revisor independente diferente do autor"],
-    "auditar": ["auditoria em fases com contraprova", "relatorio de risco e severidade"],
+    "auditar": ["lista completa do alvo com evidencia por item", "auditoria em fases com contraprova", "relatorio de risco e severidade"],
     "entregar": ["check limpo (--staged ou repo)", "proof verify aprovado", "publicacao sem force-push"],
     "enxugar": [
         "comparacao antes/depois", "contraprova de comportamento preservado", "revisao cetica",
         "ao otimizar o fluxo, custo por entrega aceita e qualidade por etapa",
     ],
     "otimizar-ia": ["linha de base medida", "1 variavel por vez com controles intercalados", "teto de memoria"],
+}
+
+# Um arquivo por assunto: leva direto ao guia, sem passar por indice.
+_GUIA_POR_ASSUNTO: dict[str, str] = {
+    "tela": "skills/criar/tela.md",
+    "texto": "skills/criar/texto.md",
+    "3d": "skills/criar/3d.md",
+    "som": "skills/criar/som.md",
+    "arquitetura": "docs/repertorio/arquitetura/catalogo.md",
+    "dados": "docs/repertorio/dados/catalogo-dados.md",
+    "desempenho": "docs/repertorio/desempenho/catalogo.md",
+    "testes": "docs/repertorio/qualidade/catalogo.md",
+    "documentacao": "docs/repertorio/documentacao/README.md",
+    "entrega": "docs/repertorio/automacao-entrega/README.md",
+    "producao": "skills/seguranca/prontidao.md",
 }
 
 # Prova do efeito em Rapido, sem impor artefatos ou publicacao de Casa.
@@ -266,12 +281,19 @@ def run_doctor(as_json: bool = False) -> int:
     return 1 if obrigatorios_falharam else 0
 
 
+def _caminho_de_comando(caminho: str | Path) -> str:
+    """Caminho absoluto para colar em shell: barras normais e aspas so com espaco."""
+    texto = Path(caminho).as_posix()
+    return f'"{texto}"' if " " in texto else texto
+
+
 def build_route(
     intencao: str,
     risco: str | None = None,
     perfil: str | None = None,
     modo: str = "casa",
     impactos: list[str] | None = None,
+    assuntos: list[str] | None = None,
 ) -> dict[str, Any]:
     if modo == "livre":
         return {
@@ -286,7 +308,7 @@ def build_route(
             "aviso": (
                 "Modo Livre ativo: metodo, memoria e orquestracao desativados "
                 "nesta tarefa. Restricoes fisicas de ambiente e regras do "
-                "servidor Git continuam valendo."
+                "servidor Git continuam valendo, e a protecao de segredos tambem."
             ),
         }
 
@@ -355,6 +377,14 @@ def build_route(
         "perfil": perfil_info,
         "provas_minimas": provas,
     }
+    if assuntos:
+        payload["guias"] = [_GUIA_POR_ASSUNTO[a] for a in dict.fromkeys(assuntos)]
+    if intencao == "entregar" or (modo == "casa" and risco == "alto"):
+        payload["contrato_entrega"] = "perfis/entrega.md"
+    if modo == "casa":
+        interpretador = _caminho_de_comando(sys.executable)
+        motor = _caminho_de_comando(ROOT / "engstack.py")
+        payload["comando_memoria"] = f'{interpretador} {motor} memoria contexto "<a tarefa em uma frase>"'
     # Mantenha a saida comum concisa e compativel (novos campos so quando
     # explicam efeitos informados ou mudanca da rota pedida).
     if impactos or escalonamentos:
@@ -374,6 +404,7 @@ def run_route(args: argparse.Namespace) -> int:
         perfil=args.perfil,
         modo=args.modo,
         impactos=getattr(args, "impacto", None),
+        assuntos=getattr(args, "assunto", None),
     )
     if args.json:
         print(json.dumps(payload, ensure_ascii=False, indent=2))
@@ -389,8 +420,15 @@ def run_route(args: argparse.Namespace) -> int:
     if payload.get("impactos"):
         print(f"efeitos declarados: {', '.join(payload['impactos'])}")
     print(f"nivel de pesquisa: {payload['nivel_pesquisa']} - {payload['descricao_pesquisa']}")
-    print(f"memoria ativa: {'sim' if payload['memoria_ativa'] else 'nao'}")
+    if payload.get("comando_memoria"):
+        print(f"memoria ativa: sim (se o historico puder mudar a decisao: {payload['comando_memoria']})")
+    else:
+        print("memoria ativa: nao")
     print(f"skills: {', '.join(payload['skills_caminhos'])}")
+    if payload.get("guias"):
+        print(f"guias do assunto: {', '.join(payload['guias'])}")
+    if payload.get("contrato_entrega"):
+        print(f"contrato de entrega: {payload['contrato_entrega']}")
     if payload["perfil"]:
         p = payload["perfil"]
         estado = "disponivel" if p["presente"] else "ausente"
@@ -440,6 +478,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_route.add_argument(
         "--risco", choices=RISCOS, default=None,
         help="Risco declarado; omitido: baixo em Rapido, medio em Casa. Impactos elevam o piso.",
+    )
+    p_route.add_argument(
+        "--assunto", choices=tuple(_GUIA_POR_ASSUNTO), action="append", default=[],
+        help="Assunto da tarefa (repetivel): acrescenta o guia certo a rota.",
     )
     p_route.add_argument("--perfil", choices=PERFIS, default=None)
     p_route.add_argument("--modo", choices=MODOS, default="casa")
@@ -499,6 +541,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_errata.add_argument("errata_args", nargs=argparse.REMAINDER)
 
+    p_auditoria = sub.add_parser("auditoria", help="Divide a auditoria em partes e junta o dossie (preparar|conferir|dossie|fechar).", add_help=False)
+    p_auditoria.add_argument("auditoria_args", nargs=argparse.REMAINDER)
+
     p_mem = sub.add_parser(
         "memoria",
         help="Memoria local do Engstack. Consulte memoria --help.",
@@ -511,7 +556,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     raw = list(sys.argv[1:] if argv is None else argv)
-    if raw and raw[0] in {"proof", "errata", "memoria", "check"}:
+    if raw and raw[0] in {"proof", "errata", "memoria", "check", "auditoria"}:
+        if raw[0] == "auditoria":
+            return _lazy_call("ferramentas.qualidade.auditoria", "cli_auditoria", raw[1:])
         if raw[0] == "proof":
             return _lazy_call("ferramentas.qualidade.proof_run", "cli_proof", raw[1:])
         if raw[0] == "errata":

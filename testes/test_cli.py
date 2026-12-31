@@ -26,6 +26,7 @@ EXPECTED_SKILLS = [
     "planejar",
     "construir",
     "criar",
+    "auditar",
     "revisar",
     "provar",
     "memoria",
@@ -282,6 +283,26 @@ class TestEngstackDocumentos(unittest.TestCase):
             hashlib.sha256(texto.encode("utf-8")).hexdigest(),
             "52cb4eee23557906cfb856594197b3eafd48d3433d55899a599a2ad626a3460d",
         )
+
+    def test_pedido_amplo_e_regra_do_exemplo_chegam_a_qualquer_cliente(self) -> None:
+        agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        for termo in ("Pedido lido por inteiro", "nem molde", "nao amplia autorizacao", "skills/auditar/SKILL.md"):
+            self.assertIn(termo, agents)
+
+    def test_todo_link_e_caminho_citado_nas_skills_existe(self) -> None:
+        quebrados = []
+        for doc in [*ROOT.glob("skills/**/*.md"), *ROOT.glob("integracoes/*.md"), *ROOT.glob("perfis/*.md"),
+                    ROOT / "README.md", ROOT / "AGENTS.md"]:
+            for alvo, secao in re.findall(r"\]\((?!https?:|mailto:)([^)#\s]*)(?:#([^)\s]+))?", doc.read_text(encoding="utf-8")):
+                destino = doc.parent / alvo if alvo else doc
+                if not destino.exists():
+                    quebrados.append(f"{doc.relative_to(ROOT).as_posix()} -> {alvo}")
+                elif secao and destino.suffix == ".md":
+                    titulos = re.findall(r"^#+ +(.+?) *$", destino.read_text(encoding="utf-8"), re.M)
+                    ancoras = {re.sub(r"[^\w\- ]", "", t.lower()).replace(" ", "-") for t in titulos}
+                    if secao.lower() not in ancoras:
+                        quebrados.append(f"{doc.relative_to(ROOT).as_posix()} -> {alvo}#{secao}")
+        self.assertEqual(quebrados, [])
 
     def test_skills_validas(self) -> None:
         skills_dir = ROOT / "skills"

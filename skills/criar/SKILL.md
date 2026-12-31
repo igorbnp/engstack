@@ -1,50 +1,44 @@
 ---
 name: criar
-description: Direcao de arte, tokens, UI real em pixels/teclado, anti-clone visual, diagramas HTML+SVG, 3D, prosa limpa e som opcional.
+description: Criar tela, texto, diagrama, 3D ou som com direcao propria, acessivel e olhado de verdade. Indice que leva ao guia curto de cada assunto.
 ---
 
 # Criar
 
 ## Quando usar
 
-- Criacao de interfaces, paginas, dashboards, diagramas tecnicos, cenas 3D, documentacao autoral ou identidade visual.
+- Interface, página, painel, diagrama, cena 3D, texto autoral, identidade visual ou som.
 
 ## Quando NAO usar
 
-- Tarefas puramente internas de backend, CLI sem UI ou correcao mecanica de bug sem impacto visual/textual.
+- Backend, CLI sem interface ou correção mecânica sem efeito visual nem textual.
+
+## Abra só o que o pedido usa
+
+| O pedido é | Abra |
+|---|---|
+| tela, página, tipografia, cor, tema escuro | [tela.md](tela.md) |
+| botão, mensagem, documentação, conto, roteiro | [texto.md](texto.md) |
+| objeto, cena ou jogo em 3D | [3d.md](3d.md) |
+| trilha, efeito, som de interface | [som.md](som.md) |
+| escolher entre direções visuais, auditar jornada | [comparar.md](comparar.md) |
+| referência por finalidade ou por técnica | [repertório](repertorio/README.md) |
+| tokens de cor em CSS, JSON e QML | `python -m ferramentas.criacao.tokens --help` |
 
 ## Fluxo
 
-1. **Direcao de arte e tokens**: defina intencao visual antes do markup (paleta limitada, hierarquia tipografica, espacamento e estados em tokens CSS/JSON).
-2. **Anti-clone visual**: nao replique layouts genericos de template padrao (cards identicos sem ritmo, gradientes roxos gratuitos, iconografia sem proposito). Adapte a estetica ao assunto e ao publico real.
-3. **UI real e acessivel**:
-   - Navegacao completa por **teclado e setas** (foco visivel, `Escape`, `Enter`, ordem logica de `Tab`).
-   - **Contraste verificado em pixels** (nao apenas "parece legivel" no CSS).
-   - Funciona em tela estreita e larga sem overflow horizontal nem sobreposicao.
-4. **Diagramas HTML+SVG** (padrao `diagram-design` / `effective-html`): prefira SVG semantico embutido em HTML limpo, offline, com setas sem cruzamento desnecessario, rotulos legiveis e contraste suficiente para impressao/leitura.
-5. **3D (Three.js / Blender)**: carregue assets locais, controle orcamento de triangulos/texturas, ofereca fallback quando WebGL falhar e respeite `prefers-reduced-motion`.
-6. **Prosa limpa (`lint_prosa`)**: frases diretas, voz ativa, sem enchimento corporativo ou chavoes vazios; valide consistencia de termos.
-7. **Som opcional**: nunca reproduza audio automaticamente; ofereca controle explicito de mudo/volume quando som fizer parte da experiencia.
+1. **Direção antes da forma.** Escreva quem vai usar, o que a pessoa sente ou faz primeiro, e o que reprovaria o resultado.
+2. **O assunto manda.** Tire a forma, a cor e as palavras do tema real. Teste: se trocar o nome pelo de outro produto e nada soar errado, ainda está genérico.
+3. **Do grande para o pequeno.** Estrutura, depois ritmo, depois detalhe. Não enfeite o que ainda não funciona.
+4. **Olhe o que fez.** Abra, capture, escreva três defeitos com o lugar, conserte o pior. Repita até três vezes.
+5. **Diagrama**: uma pergunta por desenho, caminho principal evidente, rótulo junto da linha, sem cruzamento evitável. SVG em HTML, offline.
+6. **Acessível por padrão**: teclado, foco visível, contraste medido, tela estreita, movimento reduzido.
 
-### Repertório aplicado (quando a intenção é criar ou alterar direção visual)
-
-- Use o [atlas de repertório](repertorio/README.md) por intenção, público, superfície e restrições; selecione apenas as famílias e técnicas pertinentes. Uma correção restrita não exige pesquisar ou renderizar todo o atlas.
-- Antes de desenhar, escreva uma meta perceptível no uso real e uma condição que a contradiz; escolha referências de composição e interação, não uma coleção de skins. Distinga referência, implementação e prova.
-- Para decisões estruturais, produza alternativas com conteúdo/tarefa equivalentes, compare em pixels reais, explicite perdas e benefícios; preserve aprovação estética do responsável. Reuse laboratórios como exercícios, não como tema padrão.
-- Ferramentas de notan/distribuição tonal, contraste e similaridade são diagnósticos auxiliares; um resultado numérico não prova beleza, originalidade, acessibilidade ou adequação. Um alto percentual de branco pode ser intencional e desejável. Aplique lint de prosa e estilo segundo gênero e intenção; escolha o alcance de cada portão e não extrapole regras de texto para decoração sem função.
-- Aprendizado de uso real merece registro genérico com fonte, limite e contraprova; não transforme preferências locais em estética universal nem instale dependências sem necessidade.
-
-### Direção visual e jornada
-
-- Se houver escolha visual significativa, compare duas ou mais composições de verdade no mesmo conteúdo, tarefa e viewport; descreva hierarquia, agrupamento, ação dominante, benefício e perda. Correção local não exige concurso de propostas. Identifique esboço, protótipo e captura real.
-- Em [ciclos de melhoria](../../docs/provas/ciclo-contrato.md), separe exploração (alternativas de estrutura) de refinamento (uma hipótese verificável sobre a referência escolhida). Compare antes/depois em render, mesmos estados e tarefas, com critério material e guardrails de legibilidade e interação. Teste se ganho aparente decorre de esconder conteúdo/ações; preserve o melhor candidato, rejeite regressões e não confunda aprovação técnica com estética. A imagem inspecionada pode revelar um defeito que a métrica não cobre; amplie a contraprova em nova série declarada, sem apagar o registro anterior.
-- Em `auditar_ui`, `direcoes` compara composição/ação (IDs únicos e pares declarados distintos). A identidade cromática pode ser compartilhada. `alternativas` compara **paletas**, não estruturas; não replique ali direções monocromáticas. Se ambos forem informados, são alegações independentes: uma não sobrepõe nem dispensa a outra.
-- Exercite a tarefa pública e todos os controles afetados por teclado/ponteiro conforme o alvo; verifique efeito, estado, foco, retorno à origem e persistência. Em fluxos importantes, relacione controles aos estados em que são permitidos (normal, carregando, erro, transição), não apenas a uma lista agregada. Não simule sucesso chamando diretamente métodos internos (ex.: fechar diálogo sem acionar o controle de fechar). Inclua contraprova em que remover/desconectar o controle deve falhar.
-- Na mudança de estado, confirme que eventos atrasados não sobrescrevem nova edição, perda de foco, seleção ou dados; aguarde efeito observável com prazo, não pausa fixa.
-- Separe inventário declarado, DOM simulado, navegador real, pixels inspecionados, entrada física, uso humano e aprovação estética. O auditor compara relato e não observa interface, ações, pixels ou gosto; não transforme relato aprovado em produto aprovado.
+Os números e tabelas dos guias são pontos de partida. **Exemplo não é molde**: se o seu resultado repete a cor, o objeto ou a frase de um exemplo sem motivo do pedido, refaça.
 
 ## Prova de pronto
 
-- UI aberta e exercitada de verdade (teclado, setas, foco e contraste em pixels), ou marcada `NAO_MEDIDO` se nao houver navegador/display.
+- UI aberta e exercitada de verdade (teclado, foco e contraste dos pares declarados), ou marcada `NAO_MEDIDO` se nao houver navegador/display.
+- Com risco médio ou alto, revisão independente da mudança material.
 - Diagramas, fontes e assets carregam offline sem depender de CDN.
 - Prosa revisada sem jargao gratuito e som (se houver) desligado por padrao.

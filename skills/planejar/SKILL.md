@@ -30,6 +30,16 @@ description: Fecha contrato curto (resultado, autoridade, efeito proibido), ADRs
 5. **Ficha duravel de tarefa** (`templates/ficha-tarefa.json`, lida por `engstack.py memoria tarefa ler`): preencha `tarefa` (identificador estavel), `restricao` (dono dos arquivos, intocaveis, rollback e criterios de prova), `proxima_acao` e a **chave de idempotencia** em `idempotencia` (como detectar se a fatia ja foi aplicada). Estado inicial `pendente`; os aceitos sao `pendente`, `em_andamento`, `bloqueada`, `concluida`, `falhou` e `cancelada`. Entradas e saidas nao cabem nessa ficha: registre-as no contrato ou na `restricao`.
 6. **Pre-mortem breve**: liste os 2 ou 3 modos de falha mais provaveis e qual prova captura cada um (incluindo blocos aplicaveis de `skills/seguranca/prontidao.md`).
 
+## Plano vago ou plano que se confere
+
+| Vago | Da para conferir | O que mudou |
+|---|---|---|
+| "Melhorar a busca" | "Buscar `botão` encontra a nota que diz `botões`; as 20 perguntas atuais continuam certas" | resultado observavel e o que nao pode piorar |
+| "Migrar o banco" em uma fatia | copiar, conferir contagem, trocar leitura, observar, so entao remover | cada passo volta atras sozinho |
+| "Cuidar da seguranca" | "Efeito proibido: o arquivo do cliente sair desta maquina, inclusive em log" | proibicao que alguem consegue violar e notar |
+
+**Leia o pedido em tres partes.** "Quero algo como a tela do banco X, sem mexer no login": objetivo e a facilidade, `X` e exemplo, o login e limite. Copiar `X` ou parar nele erra o pedido.
+
 ## Regras de qualidade
 
 - Nao planeje o que nao pode ser provado. Ligue cada requisito material a uma fatia, efeito observavel e prova correspondente; prova declarada nao equivale a prova executada com recibo conferido por `proof verify`.

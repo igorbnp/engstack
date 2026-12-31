@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -25,6 +26,7 @@ def rota(*args: str, intencao: str = "construir") -> dict:
         parsed.perfil,
         modo=parsed.modo,
         impactos=parsed.impacto,
+        assuntos=parsed.assunto,
     )
 
 
@@ -49,6 +51,58 @@ class RoteamentoProporcional(unittest.TestCase):
         livre = rota("--modo", "livre", intencao="enxugar")
         self.assertFalse(livre["skills"])
         self.assertFalse(livre["provas_minimas"])
+
+    def test_assunto_leva_direto_a_um_guia_que_existe(self):
+        for assunto, guia in engstack._GUIA_POR_ASSUNTO.items():
+            with self.subTest(assunto=assunto):
+                self.assertTrue((ROOT / guia).is_file(), guia)
+                self.assertEqual(rota("--assunto", assunto)["guias"], [guia])
+        self.assertNotIn("guias", rota())
+        dois = rota("--assunto", "3d", "--assunto", "texto", "--assunto", "3d", intencao="criar")
+        self.assertEqual(dois["guias"], ["skills/criar/3d.md", "skills/criar/texto.md"])
+
+    def test_auditar_abre_o_proprio_guia_nos_dois_modos(self):
+        for modo in ("casa", "rapido"):
+            self.assertEqual(rota("--modo", modo, "--risco", "baixo", intencao="auditar")["skills"][0], "auditar")
+        self.assertEqual(rota(intencao="entregar")["contrato_entrega"], "perfis/entrega.md")
+        self.assertEqual(rota("--risco", "alto", intencao="construir")["contrato_entrega"], "perfis/entrega.md")
+        self.assertNotIn("contrato_entrega", rota("--risco", "medio", intencao="construir"))
+
+    def test_memoria_ativa_diz_como_consultar(self):
+        self.assertIn("memoria contexto", rota()["comando_memoria"])
+        self.assertNotIn("comando_memoria", rota("--modo", "rapido"))
+        texto = subprocess.check_output([sys.executable, str(ROOT / "engstack.py"), "route", "--intencao", "construir"],
+                                        text=True, encoding="utf-8", timeout=10)
+        self.assertIn("memoria contexto", texto)
+
+    def test_comando_memoria_impresso_roda_de_outra_pasta(self):
+        texto = subprocess.check_output([sys.executable, str(ROOT / "engstack.py"), "route", "--intencao", "construir"],
+                                        text=True, encoding="utf-8", timeout=10)
+        linha = next(l for l in texto.splitlines() if l.startswith("memoria ativa: sim"))
+        comando = (linha.removeprefix("memoria ativa: sim (se o historico puder mudar a decisao: ")
+                   .removesuffix(")").replace("<a tarefa em uma frase>", "teste"))
+        self.assertFalse(comando.startswith("python "), comando)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as pasta:
+            subprocess.run(["git", "init", "-q", pasta], check=True)
+            proc = subprocess.run(comando, shell=True, cwd=pasta, capture_output=True, text=True,
+                                  encoding="utf-8", timeout=60)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+
+    def test_contrato_entrega_em_todo_alto_casa_e_entregar_em_rapido(self):
+        for intencao in INTENCOES:
+            with self.subTest(intencao=intencao):
+                self.assertEqual(rota("--risco", "alto", intencao=intencao)["contrato_entrega"], "perfis/entrega.md")
+        self.assertEqual(rota("--modo", "rapido", intencao="entregar")["contrato_entrega"], "perfis/entrega.md")
+        self.assertNotIn("contrato_entrega", rota("--modo", "rapido", intencao="construir"))
+        self.assertNotIn("contrato_entrega", rota("--risco", "medio", intencao="revisar"))
+        self.assertNotIn("contrato_entrega", rota("--modo", "livre", intencao="entregar"))
+
+    def test_provar_e_seguranca_linkam_o_contrato_de_entrega(self):
+        self.assertTrue((ROOT / "perfis" / "entrega.md").is_file())
+        for skill in ("provar", "seguranca"):
+            with self.subTest(skill=skill):
+                texto = (ROOT / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
+                self.assertIn("(../../perfis/entrega.md)", texto)
 
     def test_cli_json_equivale_a_build_route(self):
         self.assertEqual(

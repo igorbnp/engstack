@@ -54,6 +54,8 @@ O `check` procura CPF, CNPJ e cartao com digito verificador valido (tambem no te
 
 Configuracao de gerenciador de pacote so e recusada quando guarda credencial. O `audit-skill` nao abre arquivo proibido pelo nome: lista o caminho e recusa. Download de arquivo por `curl`, `wget` ou `Invoke-WebRequest` pede `REVISAR`.
 
+Para ativar ou entregar artefato com efeito externo ou dados duraveis, siga o [contrato de entrega](../../perfis/entrega.md) (sem ativar com evidencia ausente ou recibo de outra revisao).
+
 ## Prova de pronto
 
 - `engstack.py check` sem achados criticos e sem valores sensiveis impressos em logs.

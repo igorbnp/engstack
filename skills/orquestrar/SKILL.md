@@ -37,11 +37,17 @@ Papeis sao responsabilidades, nao quantidade minima de agentes. Em mudanca simpl
    - **Medio (`medium`, padrao de melhor custo-beneficio)**: implementacao com multiplos requisitos, otimizacao de testes/CI e revisao cega adversarial.
    - **Alto (`high`)**: concorrencia, locks, I/O, seguranca, migracoes ou investigacao profunda de desempenho.
 2. Declare explicitamente a **fronteira de arquivos** de cada worker para evitar sobrescrita silenciosa. Quando houver mais de um escritor em paralelo, isole cada um em **worktree proprio com base declarada**.
+   Uma delegacao que funciona cabe em poucas linhas:
+
+   > **Resultado:** `exportar()` aceita datas com fuso. **Pode editar:** `exportar.py`, `test_exportar.py`. **Nao pode:** mudar o formato do arquivo ja gravado. **Base:** `a1b2c3d`. **Prova:** teste que falha hoje com `-03:00` e passa depois; suite inteira. **Se travar:** pare e devolva o que descobriu.
+
+   "Arruma a exportacao" devolve meia entrega ou mexe onde nao devia.
 3. Passe apenas o contexto necessario: resultado, limite/efeito proibido, arquivos alvo, provas e revisao. Referencie o mesmo registro existente; ficha/ADR/recibo separado so quando resolve continuidade, decisao ou verificacao adicional.
 4. Exija retorno objetivo com o que mudou e saidas reais (`PASSOU` / `FALHOU` / `NAO_MEDIDO`).
-5. Para risco medio ou alto, acione o **Revisor Independente** em contexto limpo antes de integrar.
+5. Acione o **Revisor Independente** em contexto limpo antes de integrar; dispensa, so a do projeto e so em risco baixo.
 6. **Protocolo de Park (pausa limpa em execucao autonoma)**: se um worker encontrar conflito de seguranca, arquivo protegido, dependencia nova nao aprovada, bloqueio aberto ou ambiguidade critica, **nao chute nem aguarde indefinidamente** — persista um checkpoint sanitizado com nota curta de retomada (commit WIP isolado quando seguro, progresso verificado, motivo do bloqueio, opcoes concretas e comando exato de retomada) e encerre limpo; estacionar e um desfecho valido e retomavel por idempotencia.
-7. Nunca aceite "feito" sem verificacao reproduzivel pelo Integrador.
+7. Nunca aceite "feito" sem verificacao reproduzivel pelo Integrador. Voltou pela metade? Diga o que falta e mande **uma** vez de volta; na segunda, refaca voce ou troque quem executa.
+8. Outra IA ou modelo gasta cota do dono: use so com autorizacao, que nao se estende de uma para outra.
 
 ## Prova de pronto
 

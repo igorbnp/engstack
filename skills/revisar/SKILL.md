@@ -1,14 +1,16 @@
 ---
 name: revisar
-description: Revisao adversarial em contexto limpo, auditoria em fases com achados reproduziveis e discordancia com prova.
+description: Revisao adversarial de uma mudanca em contexto limpo, em fases, com achados reproduziveis e discordancia com prova.
 ---
 
 # Revisar
 
 ## Quando usar
 
-- Antes de integrar mudancas de risco medio ou alto.
-- Auditorias de seguranca, arquitetura, qualidade ou regressao (padrao `cloudflare/security-audit-skill`).
+- Antes de integrar qualquer mudanca; o projeto so pode dispensar risco baixo (regra unica no `AGENTS.md`).
+- Revisao de seguranca, arquitetura, qualidade ou regressao de uma mudanca (padrao `cloudflare/security-audit-skill`).
+
+Projeto, sistema ou processo inteiro: use [auditar](../auditar/SKILL.md).
 
 ## Quando NAO usar
 
@@ -17,6 +19,14 @@ description: Revisao adversarial em contexto limpo, auditoria em fases com achad
 ## Principio central
 
 **Discorde com prova.** Aponte defeitos reais, premissas quebradas ou riscos concretos com evidencia minima reproduzivel e alternativa mais segura. Elogios vagos nao sao revisao.
+
+| Achado fraco | Achado que da para agir |
+|---|---|
+| "O tratamento de erro pode melhorar" | "`salvar()` engole `OSError` na linha 88: com o disco cheio, a tela diz 'salvo' e o arquivo nao existe" |
+| "Falta teste" | "Troquei `>` por `>=` no limite de desconto e a suite continuou verde" |
+| "Acho a API confusa" | "Dois chamadores passam os argumentos invertidos (a.py:12, b.py:40); nomear os parametros resolve" (sugestao, nao bloqueio) |
+
+Os casos ilustram a forma do achado, nao o que procurar.
 
 ## Fluxo (em fases)
 
@@ -31,7 +41,7 @@ description: Revisao adversarial em contexto limpo, auditoria em fases com achad
 
 - **Camada 1 (mecanica, antes de opinar)**: rode a suite de testes nos SOs suportados (ex.: Linux + Windows), `engstack check --repo .`, `git diff --check` e verifique higiene (sem pastas de diario/laboratorio com hashes ausentes no repositorio publico).
 - **Camada 2 (merito independente)**: revisor distinto do autor avalia fronteira de escopo, anti-bloat e reproduz bloqueadores com contraprova executavel. Em PRs de skills ou metodo, verifique fronteira entre skills para nao duplicar nem absorver responsabilidade de outra skill.
-- **Ciclo assincrono**: comentarios de revisao ficam no fio do PR; apos ajustes ou discordancia tecnica fundamentada, o autor marca `PRONTO_PARA_REVISAO` com o novo SHA. Merge final e sempre decisao do mantenedor.
+- **Ciclo assincrono**: comentarios de revisao ficam no fio do PR; apos ajustes ou discordancia tecnica fundamentada, o autor marca `PRONTO_PARA_REVISAO` com o novo SHA. Merge final segue a autonomia definida pelo projeto; sem definicao, e do mantenedor.
 
 **Selecao de evidencia conforme a alegacao do PR**
 

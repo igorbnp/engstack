@@ -46,6 +46,8 @@ description: Separa check de proof, exige Errata executavel, provas positivas/ne
    - `FALHOU`: comando executado e falhou (nao esconda).
    - `NAO_MEDIDO`: nao foi possivel executar (ferramenta ausente, sem ambiente alvo). Nunca promova `NAO_MEDIDO` a `PASSOU`.
 
+Para promover artefato a ativacao ou uso real, siga o [contrato de entrega](../../perfis/entrega.md) (estados `PASSOU`/`FALHOU`/`NAO_MEDIDO` e recibos).
+
 ## Prova de pronto
 
 - `check` executado e limpo.

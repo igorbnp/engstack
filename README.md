@@ -40,7 +40,8 @@ python engstack.py route --intencao pesquisar --risco alto --modo livre
 | `python engstack.py check [--repo .] [--staged] [--alterados] [--pii-config PATH]` | Procura segredo, dado pessoal e arquivo proibido no indice do Git. Diz o que nao leu e o que ficou fora. `--alterados` olha so o que mudou no indice em relacao ao HEAD. Abre os textos de ZIP e DOCX/XLSX/PPTX/ODT/JAR com teto. `--historico` varre commits antigos; `--json` para maquina. |
 | `python engstack.py audit-skill <pasta>` | Aponta sinais de ataque em skill externa (alias: `audit`). `SEM_ACHADOS` nao prova que e segura: leia antes de adotar. |
 | `python engstack.py proof <inspect\|run\|verify> ...` | Executa, inspeciona e verifica provas funcionais e contraprovas. |
-| `python engstack.py errata <registrar\|verificar\|executar> ...` | Registra, valida integridade e executa contraprovas de Errata. |
+| `python engstack.py auditoria <preparar\|conferir\|dossie\|fechar> ...` | Divide a auditoria em partes para IA barata e junta o dossie para a IA forte; com as decisoes dela, monta o relatorio. |
+| `python engstack.py errata <registrar\|verificar\|executar\|corrigir> ...` | Registra, valida integridade e executa contraprovas de Errata. |
 | `python engstack.py memoria <operacao> ...` | Motor local do Engstack. Veja [quando consultar](skills/memoria/SKILL.md) e `python engstack.py memoria --help` para as operacoes disponiveis. |
 | `python engstack.py publicar --repo . --destino PATH --allowlist PATH` | Exporta uma arvore limpa orientada por allowlist, sem force-push. |
 
@@ -119,11 +120,13 @@ engstack/
 
 ## Skills disponiveis (`skills/`)
 
-`orquestrar`, `pesquisar`, `planejar`, `construir`, `criar`, `revisar`, `provar`, `memoria`, `seguranca`, `otimizar-ia`, [`enxugar`](skills/enxugar/SKILL.md).
+`orquestrar`, `pesquisar`, `planejar`, `construir`, `criar`, `auditar`, `revisar`, `provar`, `memoria`, `seguranca`, `otimizar-ia`, [`enxugar`](skills/enxugar/SKILL.md).
 
 Para otimizar codigo, testes, CI ou o [fluxo da Casa](skills/enxugar/fluxo.md), use `python engstack.py route --intencao enxugar --risco medio` ajustando o risco aos efeitos. A rota orienta o trabalho, sem coletar telemetria. Para ajustar inferencia e modelos, use `otimizar-ia`.
 
 Para escolhas estéticas e de interação, a skill `criar` aponta para o [repertório visual](skills/criar/repertorio/README.md): referências por finalidade, catálogo técnico, exercícios e protocolo de comparação. É consulta sob demanda, não dependência obrigatória nem tema do Engstack.
+
+Para ir direto ao guia de um assunto, use `route --intencao criar --assunto 3d`. Ha guias de tela, texto, 3D, som, dados, desempenho, testes, arquitetura, documentacao, entrega e producao (`route --help`).
 
 Guias modulares sob demanda (carregados apenas quando a superficie ou o risco exige):
 - [skills/seguranca/prontidao.md](skills/seguranca/prontidao.md) — checklist modular por superficie (AppSec/headers/CORS/SSRF, Auth/MFA/IDOR, webhooks, rate limit, SQLi/XSS/uploads, supply chain, dados, resiliencia/circuit breaker, memoria/streams, N+1/indices, CPU vs I/O, logs assincronos, APM/Golden Signals/alertas trash, budgets cloud/DB/IA, arquitetura e LGPD).

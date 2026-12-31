@@ -1,0 +1,281 @@
+"""Divisao em partes, buracos a vista e dossie para a IA forte."""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from ferramentas.qualidade import auditoria as a
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class AuditoriaTest(unittest.TestCase):
+    def setUp(self):
+        pasta = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(pasta.cleanup)
+        self.alvo, self.saida = Path(pasta.name) / "projeto", Path(pasta.name) / "saida"
+        for nome in ("app/caixa.py", "app/loja.py", "docs/guia.md", "README.md", "testes/test_caixa.py"):
+            p = self.alvo / nome
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(f"# {nome}\n", encoding="utf-8")
+        (self.alvo / ".env").write_text("MARCADOR_PRIVADO=1", encoding="utf-8")
+        (self.alvo / "foto.png").write_bytes(b"\x89PNG\r\n\x1a\n\0\0")
+
+    def git(self, *args):
+        subprocess.run(["git", "-C", str(self.alvo), "-c", "user.name=T", "-c", "user.email=t@example.invalid", *args], check=True, capture_output=True)
+
+    def responder(self, plano, texto="PECA | x | manter | bom\n"):
+        for nome in plano["partes"]:
+            (self.saida / "respostas" / f"{nome}.md").write_text(texto, encoding="utf-8")
+
+    def test_todo_arquivo_cai_em_uma_parte_e_segredo_nem_e_aberto(self):
+        plano = a.preparar(self.alvo, self.saida, pedido="fazer um caixa")
+        nomes = [n for p in plano["partes"].values() for n in p]
+        self.assertEqual(sorted(nomes), sorted(set(nomes)))
+        self.assertEqual({"app/caixa.py", "app/loja.py", "docs/guia.md", "README.md", "testes/test_caixa.py"}, set(nomes))
+        self.assertEqual(2, len(plano["fora"]))
+        tudo = "".join(p.read_text(encoding="utf-8") for p in self.saida.rglob("*") if p.is_file())
+        self.assertNotIn("MARCADOR_PRIVADO", tudo)
+        self.assertIn("fazer um caixa", tudo)
+
+    def test_partes_sao_pequenas_e_teste_fica_com_o_codigo(self):
+        for i in range(40):
+            (self.alvo / f"app/m{i:02d}.py").write_text("x = 1\n", encoding="utf-8")
+        partes = a.dividir(self.alvo, a.listar(self.alvo)[0])
+        self.assertLessEqual(max(map(len, partes)), a.MAX_ARQUIVOS)
+        juntos = [p for p in a.dividir(self.alvo, ["app/caixa.py", "docs/guia.md", "testes/test_caixa.py"])]
+        self.assertTrue(any({"app/caixa.py", "testes/test_caixa.py"} <= set(p) for p in juntos))
+
+    def test_base_audita_so_o_que_mudou(self):
+        for i in range(30):
+            (self.alvo / f"docs/d{i}.md").write_text("x", encoding="utf-8")
+        self.git("init", "-q")
+        self.git("add", "app", "docs", "README.md", "testes")
+        self.git("commit", "-qm", "base")
+        with self.assertRaisesRegex(ValueError, "foto|nada mudou|base"):
+            a.preparar(self.alvo, self.saida, base="nao-existe")
+        (self.alvo / "app/loja.py").write_text("mudou\n", encoding="utf-8")
+        plano = a.preparar(self.alvo, self.saida, base="HEAD")
+        self.assertEqual(["app/loja.py"], plano["mudou"])
+        partes = [p for p in plano["partes"].values() if p]
+        self.assertEqual(1, len(partes))
+        self.assertIn("app/loja.py", partes[0])
+
+    def test_buraco_nao_passa_calado(self):
+        plano = a.preparar(self.alvo, self.saida)
+        self.assertEqual(len(plano["partes"]), len(a.ler(self.saida)[2]))
+        self.responder(plano)
+        self.assertEqual([], a.ler(self.saida)[2])
+        (self.saida / "respostas/parte-01.md").write_text("achei tudo otimo", encoding="utf-8")
+        self.assertIn("fora do formato", a.ler(self.saida)[2][0])
+        self.responder(plano)
+        (self.alvo / "app/caixa.py").write_text("mudou depois\n", encoding="utf-8")
+        self.assertIn("mudou depois", a.ler(self.saida)[2][0])
+        self.assertIn("BURACO", a.dossie(self.saida))
+
+    def test_dossie_vem_em_ordem_de_gravidade_e_cabe_no_limite(self):
+        plano = a.preparar(self.alvo, self.saida, pedido="caixa", testes=f'"{sys.executable}" -c "raise SystemExit(3)"')
+        self.responder(plano, "LEVE | a.py:1 | detalhe | leu | trocar\n- GRAVE | app/caixa.py:9 | perde venda | rodou com 2 | guardar\n"
+                              "PECA | caixa | melhorar | perde venda\nPECA | loja | manter | boa\nDUVIDA | pode apagar?\n")
+        texto = a.dossie(self.saida)
+        self.assertLess(texto.index("**GRAVE**"), texto.index("**LEVE**"))
+        for termo in ("codigo 3", "Nao releia", "Manter, sem mexer: loja", "pode apagar?"):
+            self.assertIn(termo, texto)
+        self.assertEqual(1, texto.count("**GRAVE**"))
+        self.assertIn("visto por 3 partes", texto)
+        curto = a.dossie(self.saida, limite=100)
+        self.assertIn("**GRAVE**", curto)
+        self.assertIn("ficaram fora por tamanho", curto)
+
+    def test_relatorio_nao_perde_achado_nem_esconde_grave_sem_decisao(self):
+        plano = a.preparar(self.alvo, self.saida)
+        self.responder(plano, "GRAVE | app/caixa.py:9 | perde venda | rodou | guardar\nGRAVE | app/loja.py:2 | some estoque | rodou | travar\n"
+                              "MEDIO | docs/guia.md:1 | cita comando velho | leu | trocar\nLEVE | README.md:1 | erro de digitacao | leu | corrigir\n")
+        self.assertIn("A01 **GRAVE**", a.dossie(self.saida))
+        (self.saida / "decisoes.md").write_text("CONCLUSAO | O caixa perde venda.\nA01 | confirma | reproduzi\nA03 | recusa | comando existe\n"
+                                                "NOVO | GRAVE | app/caixa.py:1 | pedido mal entendido | leu | perguntar\nORDEM | consertar A01\n", encoding="utf-8")
+        texto, buracos = a.fechar(self.saida)
+        self.assertEqual(["grave sem decisao: A02"], buracos)
+        self.assertIn("# Auditoria parcial", texto)
+        for termo in ("perde venda", "some estoque", "cita comando velho", "erro de digitacao", "pedido mal entendido", "Recusado: comando existe", "1. consertar A01"):
+            self.assertIn(termo, texto)
+        with (self.saida / "decisoes.md").open("a", encoding="utf-8") as f:
+            f.write("A02 | leve | quase nunca acontece\n")
+        texto, buracos = a.fechar(self.saida)
+        self.assertEqual([], buracos)
+        self.assertLess(texto.index("pedido mal entendido"), texto.index("some estoque"))
+        self.assertIn("**LEVE** `app/loja.py:2`", texto)
+        with (self.saida / "decisoes.md").open("a", encoding="utf-8") as f:
+            f.write("A04 | repete | A01\n")
+        texto, buracos = a.fechar(self.saida)
+        self.assertEqual([], buracos)
+        self.assertIn("(mesmo defeito: A04 `README.md:1`)", texto)
+        self.assertNotIn("- A04 ", texto)
+        p = self.saida / "decisoes.md"
+        p.write_text(p.read_text(encoding="utf-8").replace("A03 | recusa | comando existe", "A03 | repete | A99"), encoding="utf-8")
+        texto, buracos = a.fechar(self.saida)
+        self.assertIn("A03: repete precisa apontar", buracos[0])
+        self.assertIn("cita comando velho", texto)
+
+    def _dois_graves(self):
+        plano = a.preparar(self.alvo, self.saida)
+        self.responder(plano, "GRAVE | app/caixa.py:9 | perde venda | rodou | guardar\nGRAVE | app/loja.py:2 | some estoque | rodou | travar\nMEDIO | README.md:1 | cita velho | leu | trocar\n")
+        a.dossie(self.saida)
+        return plano, self.saida / "decisoes.md"
+
+    def test_numero_fica_preso_ao_achado_que_a_forte_leu(self):
+        plano, decisoes = self._dois_graves()
+        decisoes.write_text("CONCLUSAO | resumo\nA01 | confirma | vi\nA02 | recusa | nao acontece\n", encoding="utf-8")
+        self.assertEqual([], a.fechar(self.saida)[1])
+        self.responder(plano, "GRAVE | app/loja.py:2 | some estoque | rodou | travar\nGRAVE | app/caixa.py:9 | perde venda | rodou | guardar\nMEDIO | README.md:1 | cita velho | leu | trocar\n")
+        texto, buracos = a.fechar(self.saida)
+        self.assertIn("respostas mudaram depois do dossie", buracos[0])
+        self.assertNotIn("Recusado:", texto)
+        a.dossie(self.saida)
+        self.assertTrue((self.saida / "decisoes-vencidas.md").is_file())
+        self.assertEqual("sem decisoes da IA forte", a.fechar(self.saida)[1][0])
+
+    def test_repetir_exige_decisao_propria_no_destino(self):
+        _, decisoes = self._dois_graves()
+        decisoes.write_text("CONCLUSAO | resumo\nA01 | repete | A03\nA02 | confirma | vi\n", encoding="utf-8")
+        texto, buracos = a.fechar(self.saida)
+        self.assertIn("A01: repete precisa apontar", buracos[0])
+        self.assertIn("perde venda", texto)
+        decisoes.write_text("CONCLUSAO | resumo\nA01 | repete | A03\nA02 | confirma | vi\nA03 | recusa | ja mudou\n", encoding="utf-8")
+        self.assertIn("app/caixa.py:9", a.fechar(self.saida)[0])
+
+    def test_linha_torta_e_falta_de_decisao_deixam_parcial(self):
+        plano = a.preparar(self.alvo, self.saida)
+        self.responder(plano, "PECA | x | manter | bom\nGRAVE | app/caixa.py:9 | perde venda | rodou\n")
+        self.assertIn("linha ilegivel: GRAVE", " ".join(a.ler(self.saida)[2]))
+        self.responder(plano, "MÉDIO | README.md:1 | cita velho | leu | trocar\n")
+        a.dossie(self.saida)
+        self.assertEqual(["sem decisoes da IA forte"], a.fechar(self.saida)[1])
+        (self.saida / "decisoes.md").write_text("CONCLUSAO | resumo\nA01 | confirma | vi\nNOVO | MÉDIO | a.py:1 | outro defeito | leu | arrumar\nNOVO | GRAVE | faltou campo\n", encoding="utf-8")
+        texto, buracos = a.fechar(self.saida)
+        self.assertIn("outro defeito", texto)
+        self.assertEqual(1, len(buracos))
+        self.assertIn("decisao ilegivel: NOVO | GRAVE", buracos[0])
+
+    def test_arquivo_apagado_e_arquivo_novo_nao_passam_calados(self):
+        self.git("init", "-q")
+        self.git("add", "app", "docs", "README.md", "testes")
+        self.git("commit", "-qm", "base")
+        (self.alvo / "testes/test_caixa.py").unlink()
+        plano = a.preparar(self.alvo, self.saida, base="HEAD", testes=f'"{sys.executable}" -c "raise SystemExit(1)"')
+        self.assertEqual(["testes/test_caixa.py"], plano["removidos"])
+        self.assertIn("APAGADOS", (self.saida / "pedidos/geral-caminho.md").read_text(encoding="utf-8"))
+        self.responder(plano, "LEVE | README.md:1 | x | leu | y\n")
+        a.dossie(self.saida)
+        (self.saida / "decisoes.md").write_text("CONCLUSAO | resumo\nA01 | confirma | vi\n", encoding="utf-8")
+        texto, buracos = a.fechar(self.saida)
+        self.assertEqual([], buracos)
+        self.assertIn("terminou com codigo 1", texto)
+        (self.alvo / "app/novo.py").write_text("x", encoding="utf-8")
+        self.assertIn("arquivo criado depois do preparo (app/novo.py)", a.fechar(self.saida)[1])
+
+    def test_qualquer_mudanca_na_resposta_vence_a_decisao(self):
+        plano, decisoes = self._dois_graves()
+        decisoes.write_text("CONCLUSAO | resumo\nA01 | confirma | vi\nA02 | confirma | vi\n", encoding="utf-8")
+        self.assertEqual([], a.fechar(self.saida)[1])
+        p = self.saida / "respostas/parte-01.md"
+        original = p.read_text(encoding="utf-8")
+        for velho, novo in (("rodou", "rodou diferente"), ("guardar", "apagar"), ("trocar", "deixar")):
+            with self.subTest(novo=novo):
+                p.write_text(original.replace(velho, novo), encoding="utf-8")
+                self.assertIn("respostas mudaram", " ".join(a.fechar(self.saida)[1]))
+
+    def test_enfeite_de_markdown_nao_some_com_achado(self):
+        plano = a.preparar(self.alvo, self.saida)
+        resto = "| a.py:1 | perde venda | rodou | guardar"
+        for linha in (f"**GRAVE** {resto}", f"* GRAVE {resto}", f"1. **Grave** {resto}", f"> `GRAVE` {resto}", f"| GRAVE {resto} |", f"- __grave__ {resto}", f"### GRAVE {resto}", f"## **Grave** {resto}"):
+            with self.subTest(linha=linha):
+                self.responder(plano, f"PECA | x | manter | bom\n{linha}\n")
+                _, respostas, buracos = a.ler(self.saida)
+                self.assertEqual([], buracos)
+                self.assertEqual(("GRAVE", "guardar"), (respostas["parte-01"]["achados"][0]["grau"], respostas["parte-01"]["achados"][0]["conserto"]))
+        for linha in ("GRAVE: a.py perde venda", "Achei um problema grave em a.py.", "CRITICO | a.py:1 | x | y | z", "| Grau | Onde |", "### GRAVE: perde venda", "NADA | GRAVE | a.py:1 | x | y | z", "NADA no teste. GRAVE | a.py:2 | x | y | z", "NADA. GRAVE: perde venda",
+                      "PECA | y | manter | bom. GRAVE | a.py:2 | x | y | z", "LEVE | b.py:1 | x | leu | trocar **Grave** | a.py:2 | x | y | z", "```GRAVE | a.py:1 | x", "<!-- GRAVE | a | b | c | d -->"):
+            with self.subTest(linha=linha):
+                self.responder(plano, f"PECA | x | manter | bom\n{linha}\n")
+                self.assertIn("linha ilegivel", " ".join(a.ler(self.saida)[2]))
+        for nada in ("NADA: li tudo e rodei os testes", "NADA | app/caixa.py:1-9 | nenhum defeito grave"):
+            self.responder(plano, f"# Parte\n\n{nada}\n")
+            self.assertEqual([], a.ler(self.saida)[2])
+
+    def test_duas_decisoes_para_o_mesmo_achado_nao_fecham(self):
+        _, decisoes = self._dois_graves()
+        decisoes.write_text("CONCLUSAO | x\n**A01** | confirma | vi\nA02 | confirma | vi\nA01 | recusa | nao\n", encoding="utf-8")
+        self.assertEqual(["duas decisoes para o mesmo achado: A01"], a.fechar(self.saida)[1])
+
+    def test_nenhuma_combinacao_de_escrita_perde_um_grave(self):
+        antes = ("", "- ", "* ", "1. ", "# ", "### ", "> ", "| ", "- [ ] ", "NADA. ", "NADA | ", "PECA | x | manter | bom ", "LEVE | a:1 | b | c | d ", "texto ", "```", "\ufeff")
+        for a1 in antes:
+            for palavra in ("GRAVE", "Grave", "**GRAVE**", "`GRAVE`", "__GRAVE__", "GRAVE:", "[GRAVE]", "CRÍTICO", "grave"):
+                for barra in (" | ", "|", " │ ", " ｜ "):
+                    linha = a1 + palavra + barra + barra.join(("a.py:1", "perde venda", "rodei", "guardar"))
+                    texto = a._normalizar("PECA | x | manter | bom\n" + linha)
+                    achou = any(x[0] == "GRAVE" for x in a.LINHA.findall(texto))
+                    self.assertTrue(achou or a._tortas(texto, (a.LINHA, a.VEREDITO, a.CAMPO)), linha)
+
+    def test_titulo_com_item_nas_decisoes_conta(self):
+        _, decisoes = self._dois_graves()
+        decisoes.write_text("# Decisoes\nCONCLUSAO | x\n## A01 | confirma | vi\nA02 | confirma | vi\n## NOVO | GRAVE | a.py:1 | defeito novo | leu | arrumar\n", encoding="utf-8")
+        texto, buracos = a.fechar(self.saida)
+        self.assertEqual([], buracos)
+        self.assertIn("defeito novo", texto)
+
+    def test_veredito_duplo_vale_o_que_pede_acao(self):
+        self.responder(a.preparar(self.alvo, self.saida), "PECA | x | manter, melhorar | bom, mas falta teste\n")
+        _, respostas, buracos = a.ler(self.saida)
+        self.assertEqual(([], "melhorar"), (buracos, respostas["parte-01"]["pecas"][0]["veredito"]))
+
+    def test_campo_em_branco_e_conversa_solta_nao_fecham(self):
+        plano = a.preparar(self.alvo, self.saida)
+        for linha in ("GRAVE | a.py:1 | defeito |   | conserto", "GRAVE | a.py:1 |  | leu | conserto", "GRAVE | a.py:1 | defeito | leu |  ", "PECA |  | manter | bom", "DUVIDA |  "):
+            with self.subTest(linha=linha):
+                self.responder(plano, f"PECA | x | manter | bom\n{linha}\nLEVE | b.py:1 | outro | leu | y\n")
+                self.assertIn("linha ilegivel", " ".join(a.ler(self.saida)[2]))
+        self.responder(plano, "MEDIO | README.md:1 | cita velho | leu | trocar\n")
+        a.dossie(self.saida)
+        for texto in ("Nao conclui o julgamento.\n", "CONCLUSAO | nada a dizer\n", "A01 | confirma |  \nCONCLUSAO | x\n", "A01 | confirma | vi\n", "CONCLUSAO | x\nA01 | confirma | vi\nfalta julgar o resto\n"):
+            with self.subTest(texto=texto):
+                (self.saida / "decisoes.md").write_text(texto, encoding="utf-8")
+                saida, buracos = a.fechar(self.saida)
+                self.assertTrue(buracos)
+                self.assertIn("parcial", saida.splitlines()[0])
+
+    def test_mudanca_posterior_fora_da_parte_escolhida_aparece(self):
+        for i in range(30):
+            (self.alvo / f"docs/d{i}.md").write_text("x", encoding="utf-8")
+        self.git("init", "-q")
+        self.git("add", "app", "docs", "README.md", "testes")
+        self.git("commit", "-qm", "base")
+        (self.alvo / "app/loja.py").write_text("mudou\n", encoding="utf-8")
+        plano = a.preparar(self.alvo, self.saida, base="HEAD")
+        self.responder(plano)
+        self.assertEqual([], a.ler(self.saida)[2])
+        self.assertNotIn("docs/d29.md", {m for x in plano["partes"].values() for m in x})
+        (self.alvo / "docs/d29.md").write_text("outro", encoding="utf-8")
+        self.assertEqual(["arquivo mudado depois do preparo (docs/d29.md)"], a.ler(self.saida)[2])
+        (self.alvo / "docs/d29.md").unlink()
+        self.assertEqual(["arquivo apagado depois do preparo (docs/d29.md)"], a.ler(self.saida)[2])
+
+    def test_saida_dentro_do_projeto_e_recusada_e_cli_responde(self):
+        with self.assertRaises(ValueError):
+            a.preparar(self.alvo, self.alvo / "auditoria")
+        r = subprocess.run([sys.executable, str(ROOT / "engstack.py"), "auditoria", "preparar", "--alvo", str(self.alvo), "--saida", str(self.saida)],
+                           capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(0, r.returncode, r.stderr)
+        r = subprocess.run([sys.executable, str(ROOT / "engstack.py"), "auditoria", "conferir", "--saida", str(self.saida)], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(1, r.returncode)
+        self.assertIn("sem resposta", r.stdout)
+        self.assertEqual(1, json.loads((self.saida / "plano.json").read_text(encoding="utf-8"))["versao"])
+
+
+if __name__ == "__main__":
+    unittest.main()

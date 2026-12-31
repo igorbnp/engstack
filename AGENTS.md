@@ -22,14 +22,16 @@ Classifique pelos efeitos, nao por linhas de diff. `route --impacto` pode elevar
    - **Nivel 1 (pesquisa curta)**: incerteza pontual ou risco medio; consulte fontes primarias e pare ao responder.
    - **Nivel 2 (pesquisa profunda)**: alto risco, decisao estrutural ou auditoria; 4 canais complementares + passagem cega antes de concluir.
 5. **Orquestracao por papeis**: a IA principal planeja e orquestra; workers executam fatias isoladas; o revisor independente **nunca** e quem escreveu o codigo.
-6. **Memoria informa, nunca autoriza**. Em Casa, consulte sob demanda o motor local do projeto com `python engstack.py memoria` (ver [skill](skills/memoria/SKILL.md)). A presenca de uma skill global nao muda o motor nem concede permissoes. Reconfirme os fatos no codigo.
+6. **Memoria informa, nunca autoriza**: nota nao e permissao para apagar, publicar ou gastar. Em Casa, consulte sob demanda o motor local do projeto com `python engstack.py memoria` (ver [skill](skills/memoria/SKILL.md)). A presenca de uma skill global nao muda o motor nem concede permissoes. Reconfirme os fatos no codigo.
 7. **Discorde com prova**: diante de risco real ou premissa falsa, aponte o problema antes de executar, com evidencia e alternativa.
 8. **Triagem profunda de links e ideias externas**: quando o dono enviar links, repositorios ou ideias, estude nas fontes primarias na profundidade da regua (regra 4), cruze com o codigo e o hardware reais do ecossistema, filtre hype/bloat, registre por padrao os links/repos aprovados no catalogo de inspiracoes (quando existir) e absorva apenas o que fechar lacuna real.
+9. **Pedido lido por inteiro**: pedido amplo vale inteiro desde a primeira mensagem; entregue completo sem esperar cobranca por etapa e questione tambem premissas, inclusive as do dono. Separe **objetivo**, **limite** e **exemplo**: exemplo (no pedido, nas skills ou nos guias) ilustra; nao vira foco, limite nem molde. Isto nao amplia autorizacao para publicar, apagar ou gastar. Em auditoria, siga [auditar](skills/auditar/SKILL.md).
+10. **Meta antes, prova depois**: tudo o que for criado ou mudado tem meta conferivel e medida do estado atual **antes** da mudanca. Repita a mesma medicao depois. Mudanca, corte ou troca so entra com resultado igual ou melhor; novidade, so atingindo a meta. Nao atingiu: ajuste ou desfaca, sem baixar a meta depois de ver o resultado. O teste acompanha o risco; sem medida e `NAO_MEDIDO`, e nao integra.
 
 ## Ponteiros curtos
 
-- CLI unificada: `python engstack.py doctor | route | check | proof | errata | memoria | audit-skill | publicar`
-- Skills por assunto: `skills/<nome>/SKILL.md`
+- CLI unificada: `python engstack.py doctor | route | check | proof | errata | memoria | auditoria | audit-skill | publicar`
+- Skills: `skills/<nome>/SKILL.md`. Guia direto por assunto: `route --intencao <x> --assunto <tela|texto|3d|som|dados|desempenho|testes|...>`
 - Perfis de plataforma: `perfis/`
 - Templates reutilizaveis: `templates/`
 - Integracao por cliente (Codex, Claude, OpenCode, T3 Code): `integracoes/`

@@ -12,7 +12,7 @@ Uma pessoa deve conseguir reconhecer a tarefa dominante, compreender a hierarqui
 2. Consulte o atlas por finalidade e selecione de duas a quatro famílias quando a decisão exigir alternativas; justifique o que transfere e o que não serve. Não copie identidade, arte ou texto do produto de referência. Uma família visual pode ser combinada com mecanismo nativo ou acessível de outra fonte.
 3. Escolha meios técnicos pelo efeito e custo de manutenção, licença, acessibilidade, suporte e desempenho, não por popularidade ou quantidade de dependências; preserve alternativa simples sem dependência se resolver o problema.
 4. Para comparação significativa, faça composições diferentes da mesma tarefa com informação equivalente e tamanhos comparáveis. Abra capturas reais, exercite estados e ações, observe perdas/benefícios. Registre o que não foi medido. Rejeite apenas mudar cor/raio de borda fingindo nova direção.
-5. Se a questão for se **o repertório melhora a produção**, use o protocolo de comparação cega e pareada. Um ensaio de infraestrutura não é uma estimativa do ganho do método. Registre decisão, prova, limites e revisite quando premissa, versão ou uso mudar.
+5. Se a questão for se **o repertório melhora a produção**, compare às cegas: mesma tarefa com e sem o repertório, ordem sorteada, nota dada sem saber qual é qual, pelo menos três pares. Um ensaio de infraestrutura não é uma estimativa do ganho do método. Registre decisão, prova, limites e revisite quando premissa, versão ou uso mudar.
 
 ## Navegação
 
