@@ -23,6 +23,8 @@ Adapte o registro já existente da tarefa (contrato, teste, nota, recibo ou PR).
 
 Referencie evidências realmente produzidas no espaço apropriado, sem declarar recibo validado se não executou `proof verify`. Um digest prova identidade de bytes, não sua semântica. O nível de independência é informativo: autor próprio, revisão posterior independente, holdout genuinamente reservado; não são equivalentes.
 
+**Independência observada:** declare separadamente autoria, holdouts não compartilhados por procedimento e isolamento técnico realmente imposto. Workspace compartilhado, ainda que os autores não tenham recebido testes, não prova isolamento técnico nem anonimato do autor. Registre acesso possível, momento do congelamento e o que o árbitro verificou.
+
 ## Fechamento
 
 - **Placar/cobertura:** numerador, denominador, ausências, por critério, sem compensar gates; ganhos e regressoes medidos contra base.

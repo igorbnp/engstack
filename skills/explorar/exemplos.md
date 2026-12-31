@@ -44,3 +44,17 @@ A primeira instrução registra seleção, risco e provas, sem executar agentes.
 Guarde no [registro](registro.md) os comandos realmente executados, versão Python/OS, resultados observados e códigos de retorno. Se a prova falhar ou o orçamento acabar, não declare o exemplo aprovado. Decisão: aprofundar quando a tarefa real exigir escopo além destes casos; nenhum resultado autoriza mudança no ambiente.
 
 A [nota de evidência da campanha piloto](../../docs/provas/explorar-campanha.md) registra resultados observados separadamente destes controles portáteis e seus limites.
+
+## Contraprovas adicionais — lições das ondas
+
+`python -B -m unittest testes.test_explorar_contraprovas -v` executa seis controles sintéticos, sem rede/dependências. Eles ilustram o contrato, não implementam um árbitro, comparador JSON universal ou serviço bibliográfico.
+
+- Garimpo: par com chave duplicada, decimal arredondado, ordem, multiconjunto, nulo/ausência, tipos e ID textual. Política explícita de equivalência; comparadores permissivos podem ignorar diferenças materiais.
+- Investigação: IDs sintéticos dirigem a retratação ao objeto correto mesmo com títulos iguais; corrigendum não herda nem propaga status por nome. Não é verificador de status editorial real.
+- Competição: scan e conjunto com mesmo resultado; contagem de operações, incluindo preparação, varia por perfil. Não é estudo de latência/memória nem prova que cada operação tem custo igual.
+- Independência: classificação didática de autoria, congelamento, reserva procedimental e isolamento; não verifica permissões reais nem anonimato do árbitro.
+
+- Garimpo de arquivos: ZIP com nomes e bytes iguais mas timestamp distinto; duplicata idêntica passa dicionário ingênuo e falha na checagem por membro. Não é empacotador de backup.
+- Provar: uma suíte mata 2/2 mutantes escolhidos, mas não detecta outra quebra de requisito; um mutante equivalente é demonstrado por enumeração finita. Não prova eficácia longitudinal da ferramenta.
+
+A [nota das ondas experimentais](../../docs/provas/explorar-ondas.md) registra por que os refinamentos foram feitos.
