@@ -48,7 +48,7 @@ class GitSeguroTest(unittest.TestCase):
                 auditoria._git(raiz, "rev-parse", "--is-inside-work-tree")
                 errata._git(raiz, "rev-parse", "--is-inside-work-tree")
                 memoria_cli._nome_git(raiz)
-        self.assertGreaterEqual(len(chamadas), 3)
+        self.assertEqual(4, len(chamadas))
 
 
 if __name__ == "__main__":

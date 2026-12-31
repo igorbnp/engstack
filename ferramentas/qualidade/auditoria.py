@@ -201,9 +201,17 @@ def _sha(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
+def _argumentos(comando: str) -> list[str]:
+    """Separa a linha de comando sem shell; no Windows preserva barras e aspas externas."""
+    if os.name != "nt":
+        return shlex.split(comando, posix=True)
+    argv = shlex.split(comando, posix=False)
+    return [t[1:-1] if len(t) >= 2 and t[0] == t[-1] and t[0] in "\"'" else t for t in argv]
+
+
 def _rodar_testes(alvo: Path, comando: str, limite: int) -> dict[str, Any]:
     try:
-        argv = shlex.split(comando, posix=True)
+        argv = _argumentos(comando)
         if not argv:
             return {"comando": comando, "codigo": None, "fim": "comando de teste vazio"}
         r = subprocess.run(argv, shell=False, cwd=alvo, capture_output=True, timeout=limite, check=False, stdin=subprocess.DEVNULL)
@@ -332,11 +340,10 @@ def dossie(saida: Path, limite: int = 24_000) -> str:
     pecas = list({(p["nome"], p["veredito"]): p for r in respostas.values() for p in r["pecas"]}.values())
     lidos = sum(len(v) for v in plano["partes"].values())
     linhas = ["# Dossie para a IA forte", "",
-              "O levantamento ja foi feito por outra IA. **Nao releia o projeto inteiro nem refaca o inventario.** Seu trabalho e julgar e melhorar:", "",
-              "1. Abra so os trechos citados. Confirme cada GRAVE e MEDIO antes de mexer; descarte o que nao se sustenta e diga por que.",
+              "O levantamento ja foi feito por outra IA. **Nao releia o projeto inteiro nem refaca o inventario.** Seu trabalho e julgar e decidir:", "",
+              "1. Abra so os trechos citados. Confirme cada GRAVE e MEDIO antes de decidir; descarte o que nao se sustenta e diga por que.",
               "2. Procure o que um levantamento por partes nao ve: decisao de projeto errada, solucao mais simples, pedido mal entendido, risco entre pecas.",
-              "3. Conserte o que exige criterio. Trabalho repetitivo volta para a IA barata com instrucao exata e teste.",
-              "4. Meca antes e depois. So fica o que saiu igual ou melhor; o que ja estava bom nao se reescreve.", "",
+              "3. Voce so julga e decide aqui, sem editar arquivos nem medir de novo. Conserto e medicao antes/depois ficam para a etapa Melhore, somente com pedido de melhoria ou autorizacao explicita (ver skill auditar).", "",
               DECIDIR.format(saida=(saida.resolve() / "decisoes.md").as_posix()),
               f"Projeto: `{plano['alvo']}`"]
     if plano["pedido"]:
@@ -453,7 +460,7 @@ def cli_auditoria(argv: list[str] | None = None) -> int:
     a.add_argument("--saida", required=True, type=Path, help="Pasta nova, fora do projeto.")
     a.add_argument("--pedido", default="", help="O pedido original, para julgar se foi atendido.")
     a.add_argument("--base", default="", help="So as partes que mudaram desde esta revisao do Git.")
-    a.add_argument("--testes", default="", help="Comando de teste do projeto; roda uma vez, aqui.")
+    a.add_argument("--testes", default="", help="Linha de comando de teste do projeto, sem operadores de shell (&&, |, redirecionamento); roda uma vez, aqui. Para shell explicito use `cmd /c ...` ou `sh -c ...`.")
     for nome, ajuda in (("conferir", "Diz que partes faltam."), ("dossie", "Junta tudo para a IA forte."),
                         ("fechar", "Monta o relatorio com as decisoes da IA forte.")):
         b = sub.add_parser(nome, help=ajuda)

@@ -73,6 +73,29 @@ class AuditoriaTest(unittest.TestCase):
             self.assertEqual(0, r["codigo"])
             self.assertFalse((alvo / "marcador.txt").exists())
 
+    def test_comando_de_teste_aceita_executavel_sem_aspas(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            alvo = Path(tmp)
+            comando = f'{sys.executable} -c "print(1)"'
+            r = a._rodar_testes(alvo, comando, 30)
+            self.assertEqual(0, r["codigo"], r["fim"])
+            self.assertIn("1", r["fim"])
+
+    def test_dossie_so_julga_e_nao_manda_consertar_sem_autorizacao(self):
+        base = self.saida.parent
+        for i, pedido in enumerate(("avalie sem editar", "melhore", "")):
+            with self.subTest(pedido=pedido):
+                saida = base / f"saida-julgar-{i}"
+                plano = a.preparar(self.alvo, saida, pedido=pedido)
+                for nome in plano["partes"]:
+                    (saida / "respostas" / f"{nome}.md").write_text(
+                        "GRAVE | app/caixa.py:9 | perde venda | rodou | guardar\n", encoding="utf-8"
+                    )
+                texto = a.dossie(saida)
+                self.assertIn("julgar e decidir", texto)
+                for ordem in ("Conserte", "Meca antes e depois", "julgar e melhorar", "antes de mexer"):
+                    self.assertNotIn(ordem, texto)
+
     def test_buraco_nao_passa_calado(self):
         plano = a.preparar(self.alvo, self.saida)
         self.assertEqual(len(plano["partes"]), len(a.ler(self.saida)[2]))

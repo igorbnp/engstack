@@ -46,6 +46,7 @@ Pedido amplo do dono vale para todas as etapas. Outra IA gasta cota: use as auto
 
 1. **Prepare.** Escreva objetivo, limites e exemplos citados em separado; exemplo não reduz o escopo.
    `python engstack.py auditoria preparar --alvo <projeto> --saida <pasta fora dele> --pedido "<pedido original>" --testes "<comando>"`
+   `--testes` e linha de comando sem operadores de shell (`&&`, `|`, redirecionamento); para shell explicito, use `cmd /c ...` no Windows ou `sh -c ...` no Linux.
    Só o que mudou desde uma revisão: acrescente `--base <revisão>`.
 2. **Levante.** Entregue cada arquivo de `pedidos/` a uma IA de contexto limpo, sem mostrar as respostas das outras. `geral-escrito` e `geral-caminho` olham o conjunto; não pule nenhum.
 3. **Confira a cobertura.** `auditoria conferir --saida <pasta>`. Parte sem resposta é buraco: refaça só ela. Não diga "auditei tudo" com buraco aberto.
