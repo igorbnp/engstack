@@ -27,7 +27,7 @@ MAX_ARQUIVOS, MAX_BYTES = 12, 90_000
 ORDEM = {"GRAVE": 0, "MEDIO": 1, "LEVE": 2}
 PULAR = {".git", "node_modules", "__pycache__", ".venv", "dist", "build", ".godot", "target"}
 # Campo sempre na mesma linha e com conteudo: espaco em branco nao e prova.
-_C, _FIM = r"[ \t]*([^|\s][^|\n]*?)[ \t]*", r"[ \t]*(\S[^\n]*?)[ \t]*$"
+_C, _FIM = r"[ \t]*([^|\s][^|\n]*?)[ \t]*", r"[ \t]*([^|\s][^|\n]*?)[ \t]*$"
 _INICIO, _GRAU = r"^[ \t]*(?:- )?", r"[ \t]*(GRAVE|MEDIO|MÉDIO|LEVE)[ \t]*"
 LINHA = re.compile(_INICIO + _GRAU + r"\|" + _C + r"\|" + _C + r"\|" + _C + r"\|" + _FIM, re.M)
 _JUIZO = r"(?:manter|melhorar|fundir|remover|criar)"
@@ -151,7 +151,8 @@ def dividir(alvo: Path, nomes: list[str]) -> list[list[str]]:
 def _normalizar(texto: str) -> str:
     """Tira enfeite de Markdown do comeco da linha, sem tocar no conteudo."""
     linhas = []
-    for linha in texto.splitlines():
+    # Barras parecidas e marca invisivel de arquivo: para quem le, sao a mesma coisa.
+    for linha in re.sub(r"[\u2502\u2503\uff5c\u00a6]", "|", texto.replace("\ufeff", "")).splitlines():
         m = _ENFEITE.match(linha)
         palavra = "".join(c for c in unicodedata.normalize("NFKD", m[1].upper()) if not unicodedata.combining(c)) if m else ""
         if m and (palavra in _PALAVRAS or re.fullmatch(r"A\d+", palavra)):
@@ -168,10 +169,12 @@ def _tortas(texto: str, formatos: tuple[re.Pattern[str], ...]) -> list[str]:
     def neutra(linha: str) -> bool:
         if re.match(r"[ \t]*(```\w*|\|?[-: |]+\|?)[ \t]*$", linha):
             return True
-        # Titulo e NADA nao carregam item: com barra ou palavra-chave, algo se perderia.
-        titulo = re.match(r"[ \t]*#{1,6}[ \t]", linha) and not re.search(r"\b(grave|critic[oa]|m[eé]dio|leve|novo|A\d+)\b", linha, re.I)
-        nada = re.match(r"[ \t]*NADA\b", linha) and not re.search(r"\|[ \t*_`]*(grave|critic[oa]|m[eé]dio|leve|novo|pe[cç]a)[ \t*_`]*\|", linha, re.I)
-        return bool(nada or (titulo and "|" not in linha))
+        # Titulo e NADA nao carregam item: palavra-chave em destaque ou jeito de tabela, algo se perderia.
+        simples = "".join(c for c in unicodedata.normalize("NFKD", linha) if not unicodedata.combining(c))
+        palavra = r"(?<![^\W_])(?:GRAVE|CRITIC[OA]|MEDIO|LEVE|NOVO|PECA)(?![^\W_])"
+        if re.match(r"[ \t]*NADA\b", linha):
+            return not re.search(palavra, simples) and not re.search(palavra + r"[^\w|]*\|", simples, re.I)
+        return bool(re.match(r"[ \t]*#{1,6}[ \t]", linha)) and "|" not in linha and not re.search(palavra, simples, re.I)
 
     return [x.strip()[:80] for x in texto.splitlines() if x.strip() and not neutra(x) and not any(f.match(x) for f in formatos)]
 

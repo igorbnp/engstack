@@ -198,7 +198,8 @@ class AuditoriaTest(unittest.TestCase):
                 _, respostas, buracos = a.ler(self.saida)
                 self.assertEqual([], buracos)
                 self.assertEqual(("GRAVE", "guardar"), (respostas["parte-01"]["achados"][0]["grau"], respostas["parte-01"]["achados"][0]["conserto"]))
-        for linha in ("GRAVE: a.py perde venda", "Achei um problema grave em a.py.", "CRITICO | a.py:1 | x | y | z", "| Grau | Onde |", "### GRAVE: perde venda", "NADA | GRAVE | a.py:1 | x | y | z", "```GRAVE | a.py:1 | x", "<!-- GRAVE | a | b | c | d -->"):
+        for linha in ("GRAVE: a.py perde venda", "Achei um problema grave em a.py.", "CRITICO | a.py:1 | x | y | z", "| Grau | Onde |", "### GRAVE: perde venda", "NADA | GRAVE | a.py:1 | x | y | z", "NADA no teste. GRAVE | a.py:2 | x | y | z", "NADA. GRAVE: perde venda",
+                      "PECA | y | manter | bom. GRAVE | a.py:2 | x | y | z", "LEVE | b.py:1 | x | leu | trocar **Grave** | a.py:2 | x | y | z", "```GRAVE | a.py:1 | x", "<!-- GRAVE | a | b | c | d -->"):
             with self.subTest(linha=linha):
                 self.responder(plano, f"PECA | x | manter | bom\n{linha}\n")
                 self.assertIn("linha ilegivel", " ".join(a.ler(self.saida)[2]))
@@ -210,6 +211,16 @@ class AuditoriaTest(unittest.TestCase):
         _, decisoes = self._dois_graves()
         decisoes.write_text("CONCLUSAO | x\n**A01** | confirma | vi\nA02 | confirma | vi\nA01 | recusa | nao\n", encoding="utf-8")
         self.assertEqual(["duas decisoes para o mesmo achado: A01"], a.fechar(self.saida)[1])
+
+    def test_nenhuma_combinacao_de_escrita_perde_um_grave(self):
+        antes = ("", "- ", "* ", "1. ", "# ", "### ", "> ", "| ", "- [ ] ", "NADA. ", "NADA | ", "PECA | x | manter | bom ", "LEVE | a:1 | b | c | d ", "texto ", "```", "\ufeff")
+        for a1 in antes:
+            for palavra in ("GRAVE", "Grave", "**GRAVE**", "`GRAVE`", "__GRAVE__", "GRAVE:", "[GRAVE]", "CRÍTICO", "grave"):
+                for barra in (" | ", "|", " │ ", " ｜ "):
+                    linha = a1 + palavra + barra + barra.join(("a.py:1", "perde venda", "rodei", "guardar"))
+                    texto = a._normalizar("PECA | x | manter | bom\n" + linha)
+                    achou = any(x[0] == "GRAVE" for x in a.LINHA.findall(texto))
+                    self.assertTrue(achou or a._tortas(texto, (a.LINHA, a.VEREDITO, a.CAMPO)), linha)
 
     def test_titulo_com_item_nas_decisoes_conta(self):
         _, decisoes = self._dois_graves()
