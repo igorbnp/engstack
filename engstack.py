@@ -354,6 +354,10 @@ def build_route(
         if risco == "alto" and "orquestrar" not in skills:
             skills.append("orquestrar")
         provas = list(_PROVAS_POR_INTENCAO[intencao])
+        if intencao in {"construir", "criar"} and "arquitetura" in (assuntos or ()):
+            skills.insert(0, "planejar")
+        if "planejar" in skills:
+            provas.append("decisao estrutural: alternativas, criterio de escolha e contraprova")
         if risco == "medio" and intencao in {"construir", "criar", "entregar", "enxugar", "otimizar-ia"}:
             provas.append("revisao independente da mudanca material")
         if risco == "alto":
