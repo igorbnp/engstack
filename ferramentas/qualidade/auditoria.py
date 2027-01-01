@@ -241,18 +241,37 @@ _VAGAS = {
 _PARADAS = {"de", "da", "do", "das", "dos", "em", "no", "na", "nos", "nas", "para", "por", "com", "e", "ou", "o", "a", "os", "as", "um", "uma", "que"}
 
 
+def _tem_marcador_evidencia(texto: str) -> bool:
+    """Forma verificavel (caminho, arquivo ou literal entre crases); nao julga se e verdade."""
+    normal = _texto_simples(texto)
+    if re.search(r"`[^`]*[a-z0-9][^`]*`", normal):
+        return True
+    if re.search(r"(?<![\w-])[\w.-]*[a-z][\w.-]*/[a-z0-9_.-]{2,}", normal):
+        return True
+    if re.search(r"(?:^|\s)[\w.-]*[a-z][\w.-]*/(?:\s|$)", normal):
+        return True
+    return bool(re.search(r"(?<![\w-])[a-z0-9_-]{2,}\.[a-z][a-z0-9]{0,5}(?::\d+)?(?![\w-])", normal))
+
+
 def _concreto(texto: str, minimo: int = 12) -> bool:
-    """Prova ou motivo concreto: rejeita alegacao vaga, sem proprio se tornar oraculo semantico."""
+    """Rejeita vazio, generico e repeticao; exige evidencia verificavel ou vocabulos especificos. Nao verifica verdade semantica."""
     base = re.sub(r"[^a-z0-9/._:-]+", " ", _texto_simples(texto)).strip()
     if len(base) < minimo:
         return False
     palavras = [p for p in re.split(r"[\s,;:]+", base) if p]
     if not palavras:
         return False
-    significativas = [p for p in palavras if len(p) >= 4 and p not in _VAGAS and p not in _PARADAS]
-    if significativas:
+    significativas = []
+    for p in palavras:
+        if len(p) < 4 or p in _VAGAS or p in _PARADAS:
+            continue
+        letras = "".join(c for c in p if c.isalpha())
+        if not letras or len(set(letras)) <= 1:
+            continue
+        significativas.append(p)
+    if len(set(significativas)) >= 4:
         return True
-    return bool(re.search(r"[/\\]|\.\w{1,6}\b|`[^`]+`", base))
+    return _tem_marcador_evidencia(texto)
 
 
 def _classificar_testes(codigo: int | None, texto: str) -> str:
@@ -280,7 +299,7 @@ def _situacao_testes(prova: dict[str, Any] | None) -> str:
 
 def _validar_dimensoes(plano: dict[str, Any], respostas: dict[str, dict[str, Any]]) -> tuple[dict[str, dict[str, Any]], list[str]]:
     escopo = plano.get("escopo", "delimitado")
-    exigidas = set(plano.get("dimensoes") or (DIMENSOES if escopo == "completo" else ()))
+    exigidas = set(DIMENSOES) if escopo == "completo" else set(plano.get("dimensoes") or ())
     entradas: dict[str, list[dict[str, Any]]] = {chave: [] for chave in DIMENSOES}
     problemas: list[str] = []
     for parte, resposta in respostas.items():
@@ -302,24 +321,31 @@ def _validar_dimensoes(plano: dict[str, Any], respostas: dict[str, dict[str, Any
         cobertas = [x for x in validas if x["estado"] == "COBERTO"]
         excluidas = [x for x in validas if x["estado"] == "EXCLUIDO"]
         nao_medidas = [x for x in validas if x["estado"] == "NAO_MEDIDO"]
-        if cobertas:
+        estados = {x["estado"] for x in validas}
+        if not validas:
+            estado, amostra = ("invalido" if itens else "ausente"), (itens if itens else [])
+        elif len(estados) > 1:
+            estado = "NAO_MEDIDO" if nao_medidas else "conflito"
+            amostra = nao_medidas if nao_medidas else validas
+        elif nao_medidas:
+            estado, amostra = "NAO_MEDIDO", nao_medidas
+        elif cobertas:
             estado, amostra = "coberto", cobertas
         elif excluidas:
             estado, amostra = "excluido", excluidas
-        elif nao_medidas:
-            estado, amostra = "NAO_MEDIDO", nao_medidas
-        elif itens:
-            estado, amostra = "invalido", itens
         else:
-            estado, amostra = "ausente", []
+            estado, amostra = "invalido", itens
         resumo[chave] = {"estado": estado, "entradas": itens, "amostra": amostra}
-        if chave in exigidas and estado in {"NAO_MEDIDO", "ausente"}:
-            if estado == "NAO_MEDIDO":
-                partes = ", ".join(dict.fromkeys(x["parte"] for x in amostra))
-                motivos = "; ".join(dict.fromkeys(x["prova"] for x in amostra))
-                problemas.append(f"dimensao {chave}: NAO_MEDIDO ({partes}): {motivos}")
-            else:
-                problemas.append(f"dimensao {chave}: ausente (sem cobertura, exclusao justificada ou NAO_MEDIDO)")
+        for x in validas:
+            if x["estado"] == "NAO_MEDIDO":
+                problemas.append(f"dimensao {chave}: NAO_MEDIDO ({x['parte']}): {x['prova']}")
+        if len(estados) > 1:
+            detalhes = "; ".join(
+                f"{x['parte']} ({x['estado'].lower()}): {x['prova']}" for x in validas
+            )
+            problemas.append(f"dimensao {chave}: conflito entre partes ({detalhes})")
+        if chave in exigidas and estado == "ausente":
+            problemas.append(f"dimensao {chave}: ausente (sem cobertura, exclusao justificada ou NAO_MEDIDO)")
     return resumo, problemas
 
 
@@ -381,11 +407,50 @@ def _rodar_testes(alvo: Path, comando: str, limite: int) -> dict[str, Any]:
         return {"comando": comando, "codigo": None, "situacao": "NAO_MEDIDO", "fim": f"nao executou: {type(exc).__name__}"}
 
 
+def _pedido_pede_completo(pedido: str) -> bool:
+    """So pedido inequivoco de auditoria completa vira completo; negacao, duvida ou recorte ficam delimitados."""
+    if not pedido or not pedido.strip() or "?" in pedido:
+        return False
+    simples = " ".join(_texto_simples(pedido).split())
+    if not re.search(r"\b(?:complet[ao]s?|integral)\b", simples):
+        return False
+    if re.search(r"\b(?:delimitad\w*|focad\w*|pequen[ao]s?|apenas|somente|exceto|limitad\w*|recorte|parcial)\b|\bso\b", simples):
+        return False
+    if re.search(
+        r"\b(?:talvez|seria|poderia|pode ser|acho|acha|acham|acredito|acredita|imagina|imaginam|"
+        r"parece|possivelmente|provavelmente|opcional|na duvida|quando)\b|\bse\b",
+        simples,
+    ):
+        return False
+    if _tem_marcador_evidencia(pedido):
+        return False
+    if re.search(
+        r"\b(?:este|deste|desse|neste|nesse|aquele|daquele)\s+"
+        r"(?:arquivo|pasta|modulo|diretorio|subpasta|componente)s?\b"
+        r"|\b(?:do|da|no|na)\s+(?:arquivo|pasta|modulo|diretorio|subpasta|componente)\b"
+        r"|\b(?:pasta|modulo|diretorio|subpasta|componente)s?\b"
+        r"|\barquivos?\s+(?:alvo|listados?|indicados?|especificados?)\b",
+        simples,
+    ):
+        return False
+    for clausula in re.split(r"[.!?,;:\n]+", simples):
+        if not re.search(r"\b(?:complet[ao]s?|integral)\b", clausula):
+            continue
+        if re.search(r"\b(?:nao|nunca|jamais|dispens\w*|evit\w*)\b", clausula):
+            return False
+        if re.search(r"\bsem\s+(?:\w+\s+){0,2}(?:auditoria|complet\w*|escopo|fazer|realizar)\b", clausula):
+            return False
+    return True
+
+
 def preparar(alvo: Path, saida: Path, *, pedido: str = "", base: str = "", testes: str = "", limite: int = 600,
-             escopo: str = "delimitado") -> dict[str, Any]:
-    escopo = (escopo or "delimitado").strip().lower()
-    if escopo not in ESCOPOS:
-        raise ValueError("escopo invalido: use delimitado ou completo")
+             escopo: str | None = None) -> dict[str, Any]:
+    if escopo is None:
+        escopo = "completo" if _pedido_pede_completo(pedido) else "delimitado"
+    else:
+        escopo = (escopo or "").strip().lower()
+        if escopo not in ESCOPOS:
+            raise ValueError("escopo invalido: use delimitado ou completo")
     alvo, saida = alvo.resolve(), saida.resolve()
     if saida == alvo or alvo in saida.parents:
         raise ValueError("a saida precisa ficar fora do projeto auditado")
@@ -663,8 +728,8 @@ def cli_auditoria(argv: list[str] | None = None) -> int:
     a.add_argument("--saida", required=True, type=Path, help="Pasta nova, fora do projeto.")
     a.add_argument("--pedido", default="", help="O pedido original, para julgar se foi atendido.")
     a.add_argument("--base", default="", help="So as partes que mudaram desde esta revisao do Git.")
-    a.add_argument("--escopo", choices=ESCOPOS, default="delimitado",
-                   help="delimitado (padrao, pequeno ou focado) ou completo (dimensoes universais e medicao de testes).")
+    a.add_argument("--escopo", choices=ESCOPOS, default=None,
+                   help="omitido: delimitado, salvo pedido inequivoco de completa; delimitado (pequeno ou focado) ou completo (dimensoes universais e medicao de testes).")
     a.add_argument("--testes", default="", help="Linha de comando de teste do projeto, sem operadores de shell (&&, |, redirecionamento); roda uma vez, aqui. Para shell explicito use `cmd /c ...` ou `sh -c ...`.")
     for nome, ajuda in (("conferir", "Diz que partes faltam."), ("dossie", "Junta tudo para a IA forte."),
                         ("fechar", "Monta o relatorio com as decisoes da IA forte.")):

@@ -511,6 +511,150 @@ class AuditoriaTest(unittest.TestCase):
             self.assertNotEqual(0, r.returncode)
             self.assertIn("invalid choice", r.stderr)
 
+    def test_concreto_recusa_vazio_generico_repeticao_e_aceita_evidencia(self):
+        for texto in ("", "   ", "NADA em todo o projeto", "------------", "............",
+                      "nao se aplica neste projeto", "N/A / N/A / N/A / N/A", "teste teste teste teste"):
+            for minimo in (12, 20):
+                with self.subTest(texto=texto, minimo=minimo):
+                    self.assertFalse(a._concreto(texto, minimo))
+        for texto in (
+            "conferido em app/caixa.py:1 e comando rodado",
+            "custo nao medido nesta rodada porque faltou tarifa",
+            "repositorio local sem servico nem rotina; conferido em README.md",
+            "conferido em app/caixa.py:42",
+        ):
+            with self.subTest(texto=texto):
+                self.assertTrue(a._concreto(texto, 12))
+                self.assertTrue(a._concreto(texto, 20))
+
+    def test_dimensao_nao_medida_ou_conflito_com_partes_validas_obriga_parcial(self):
+        exe = f'"{sys.executable}"' if " " in sys.executable else sys.executable
+        testes = f'{exe} -c "print(1 + 1)"'
+        for estado, prova in (("coberto", "conferido em app/caixa.py:1 e comando rodado"),
+                              ("excluido", "repositorio local sem servico nem rotina; conferido em README.md")):
+            with self.subTest(estado_geral=estado):
+                saida = self.saida.parent / f"nao-medido-{estado}"
+                plano = a.preparar(self.alvo, saida, pedido="auditoria completa", escopo="completo", testes=testes)
+                self.responder_completo(plano, saida, estado_extra={"tokens-cache-custo": estado},
+                                        prova_extra={"tokens-cache-custo": prova})
+                parte = sorted(n for n in plano["partes"] if n.startswith("parte-"))[0]
+                with (saida / "respostas" / f"{parte}.md").open("a", encoding="utf-8") as fh:
+                    fh.write("\nDIMENSAO | tokens-cache-custo | NAO_MEDIDO | custo nao medido nesta rodada porque faltou tarifa\n")
+                _, _, buracos = a.ler(saida)
+                self.assertTrue(any(
+                    "tokens-cache-custo" in b and "NAO_MEDIDO" in b and parte in b and "faltou tarifa" in b
+                    for b in buracos
+                ), buracos)
+                self.assertTrue(any(
+                    "conflito" in b and "tokens-cache-custo" in b and "geral-dimensoes" in b and parte in b
+                    for b in buracos
+                ), buracos)
+                dossie = a.dossie(saida)
+                self.assertIn("Dimensoes resolvidas: 15 de 16", dossie)
+                self.assertIn("Dimensoes pendentes: tokens-cache-custo.", dossie)
+                (saida / "decisoes.md").write_text("CONCLUSAO | cobertura com conflito.\n", encoding="utf-8")
+                texto, buracos_f = a.fechar(saida)
+                self.assertTrue(buracos_f)
+                self.assertTrue(texto.startswith("# Auditoria parcial"))
+                self.assertIn(parte, texto)
+                self.assertIn("faltou tarifa", texto)
+
+        saida = self.saida.parent / "conflito"
+        plano = a.preparar(self.alvo, saida, pedido="auditoria completa", escopo="completo", testes=testes)
+        self.responder_completo(plano, saida, estado_extra={"uso-real": "excluido"},
+                                prova_extra={"uso-real": "repositorio local sem servico nem rotina; conferido em README.md"})
+        parte = sorted(n for n in plano["partes"] if n.startswith("parte-"))[0]
+        with (saida / "respostas" / f"{parte}.md").open("a", encoding="utf-8") as fh:
+            fh.write("\nDIMENSAO | uso-real | coberto | conferido em app/caixa.py:1 e comando rodado\n")
+        _, _, buracos = a.ler(saida)
+        self.assertTrue(any("conflito" in b and "uso-real" in b and parte in b and "geral-dimensoes" in b for b in buracos), buracos)
+        dossie = a.dossie(saida)
+        self.assertIn("Dimensoes resolvidas: 15 de 16", dossie)
+        self.assertIn("Dimensoes pendentes: uso-real.", dossie)
+
+    def test_pedido_completo_inferido_sem_ampliar_negacoes_ambiguidades_ou_alvo(self):
+        base = self.saida.parent
+        for i, pedido in enumerate((
+            "Faça uma auditoria completa de todo o projeto",
+            "Auditoria completa do projeto inteiro",
+            "auditoria completa",
+        )):
+            with self.subTest(pedido=pedido):
+                plano = a.preparar(self.alvo, base / f"ok-{i}", pedido=pedido)
+                self.assertEqual("completo", plano["escopo"])
+                self.assertEqual(set(a.DIMENSOES), set(plano["dimensoes"]))
+                self.assertIn("geral-dimensoes", plano["partes"])
+        for i, pedido in enumerate((
+            "Não faça uma auditoria completa de todo o projeto",
+            "Nunca faça auditoria completa",
+            "Auditoria completa não é necessária",
+            "Talvez uma auditoria completa de todo o projeto",
+            "Faça uma auditoria completa se der tempo",
+            "Você acha que uma auditoria completa é necessária?",
+            "Faça uma auditoria completa apenas do módulo app",
+            "Auditoria completa do escopo delimitado",
+            "Faça uma auditoria completa de app/caixa.py",
+            "Faça uma auditoria completa dos arquivos app/caixa.py e README.md",
+            "Faça uma auditoria completa deste arquivo",
+            "Revisar app",
+        )):
+            with self.subTest(pedido=pedido):
+                plano = a.preparar(self.alvo, base / f"neg-{i}", pedido=pedido)
+                self.assertEqual("delimitado", plano["escopo"])
+                self.assertEqual({}, plano["dimensoes"])
+                self.assertNotIn("geral-dimensoes", plano["partes"])
+        plano = a.preparar(self.alvo, base / "explicito-delim",
+                           pedido="Faça uma auditoria completa de todo o projeto", escopo="delimitado")
+        self.assertEqual("delimitado", plano["escopo"])
+        plano = a.preparar(self.alvo, base / "explicito-completo",
+                           pedido="Não faça auditoria completa", escopo="completo")
+        self.assertEqual("completo", plano["escopo"])
+
+    def test_escopo_completo_exige_catalogo_integral_mesmo_com_plano_reduzido(self):
+        exe = f'"{sys.executable}"' if " " in sys.executable else sys.executable
+        testes = f'{exe} -c "print(1 + 1)"'
+        plano = a.preparar(self.alvo, self.saida, pedido="auditoria completa", escopo="completo", testes=testes)
+        arquivo = self.saida / "plano.json"
+        dados = json.loads(arquivo.read_text(encoding="utf-8"))
+        primeira = next(iter(a.DIMENSOES))
+        dados["dimensoes"] = {primeira: a.DIMENSOES[primeira]}
+        arquivo.write_text(json.dumps(dados, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        for nome in plano["partes"]:
+            corpo = "PECA | x | manter | bom\n"
+            if nome == "geral-dimensoes":
+                corpo += f"DIMENSAO | {primeira} | coberto | conferido em app/caixa.py:1 e comando rodado\n"
+            (self.saida / "respostas" / f"{nome}.md").write_text(corpo, encoding="utf-8")
+        _, _, buracos = a.ler(self.saida)
+        ausentes = [b for b in buracos if b.startswith("dimensao ") and b.endswith(
+            "ausente (sem cobertura, exclusao justificada ou NAO_MEDIDO)")]
+        self.assertEqual(len(a.DIMENSOES) - 1, len(ausentes), buracos)
+        self.assertFalse(any(b.startswith(f"dimensao {primeira}:") for b in buracos), buracos)
+        dossie = a.dossie(self.saida)
+        self.assertIn("Dimensoes resolvidas: 1 de 16", dossie)
+
+    def test_cli_preparar_infere_completo_pelo_pedido_sem_escopo(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            saida = Path(tmp) / "saida"
+            r = subprocess.run([sys.executable, str(ROOT / "engstack.py"), "auditoria", "preparar",
+                                "--alvo", str(self.alvo), "--saida", str(saida),
+                                "--pedido", "Faça uma auditoria completa de todo o projeto"],
+                               capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(0, r.returncode, r.stderr)
+            plano = json.loads((saida / "plano.json").read_text(encoding="utf-8"))
+            self.assertEqual("completo", plano["escopo"])
+            self.assertEqual(set(a.DIMENSOES), set(plano["dimensoes"]))
+            self.assertIn("geral-dimensoes", plano["partes"])
+            saida2 = Path(tmp) / "saida2"
+            r2 = subprocess.run([sys.executable, str(ROOT / "engstack.py"), "auditoria", "preparar",
+                                 "--alvo", str(self.alvo), "--saida", str(saida2),
+                                 "--pedido", "Faça uma auditoria completa de todo o projeto",
+                                 "--escopo", "delimitado"],
+                                capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(0, r2.returncode, r2.stderr)
+            plano2 = json.loads((saida2 / "plano.json").read_text(encoding="utf-8"))
+            self.assertEqual("delimitado", plano2["escopo"])
+            self.assertNotIn("geral-dimensoes", plano2["partes"])
+
 
 if __name__ == "__main__":
     unittest.main()

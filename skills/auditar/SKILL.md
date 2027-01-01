@@ -24,7 +24,7 @@ O levantamento barato custa Ã  parte, US$ 4 a 5 nesse projeto inteiro. O ganho Ã
 - Pedirem para auditar, avaliar por inteiro, dizer o que falta ou o que melhorar.
 - Uma IA mais fraca construiu e uma mais forte vai revisar e melhorar.
 - Pedido so de avaliar ou analisar (sem autorizar edicao) termina no relatorio e nas decisoes; a etapa 6 (**Melhore**) so executa quando o pedido pedir melhoria ou houver autorizacao explicita.
-- Auditoria completa usa `--escopo completo`: exige as dimensoes universais e a medicao de testes. Auditoria pequena ou delimitada usa `--escopo delimitado` (padrao) e nao pode ser chamada de completa.
+- Auditoria completa usa `--escopo completo` ou, sem `--escopo`, pedido inequivoco de auditoria completa: exige as dimensoes universais e a medicao de testes. Negacao, duvida, recorte, arquivo alvo ou `--escopo delimitado` usam o escopo delimitado e nao podem ser chamados de completa.
 
 ## Quando NAO usar
 
