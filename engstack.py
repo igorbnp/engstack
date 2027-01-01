@@ -394,6 +394,10 @@ def build_route(
     if intencao == "entregar" or (modo == "casa" and risco == "alto"):
         payload["contrato_entrega"] = "perfis/entrega.md"
     if modo == "casa":
+        payload["uso_de_skills"] = (
+            "Leia e aplique a skill pertinente. Pesquise antes de inventar. "
+            "Se houver alternativa melhor, lacuna complexa ou improviso recorrente, proponha PR com prova."
+        )
         interpretador = _caminho_de_comando(sys.executable)
         motor = _caminho_de_comando(ROOT / "engstack.py")
         payload["comando_memoria"] = f'{interpretador} {motor} memoria contexto "<a tarefa em uma frase>"'
@@ -457,6 +461,8 @@ def run_route(args: argparse.Namespace) -> int:
     else:
         print("memoria ativa: nao")
     print(f"skills: {', '.join(payload['skills_caminhos'])}")
+    if "uso_de_skills" in payload:
+        print(payload["uso_de_skills"])
     if payload.get("guias"):
         print(f"guias do assunto: {', '.join(payload['guias'])}")
     if payload.get("contrato_entrega"):

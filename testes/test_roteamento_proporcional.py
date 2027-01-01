@@ -38,6 +38,24 @@ def rota_cli(*args: str, intencao: str = "construir") -> dict:
 
 
 class RoteamentoProporcional(unittest.TestCase):
+    def test_reuso_e_proposta_acompanham_a_rota_efetiva(self):
+        for intencao in INTENCOES:
+            with self.subTest(intencao=intencao):
+                guia = rota(intencao=intencao)["uso_de_skills"]
+                for trecho in ("skill", "melhor", "complexa", "recorrente", "proponha PR"):
+                    self.assertIn(trecho, guia)
+                for modo in ("rapido", "livre"):
+                    self.assertNotIn("uso_de_skills", rota("--modo", modo, intencao=intencao))
+
+        args = ["--modo", "rapido", "--impacto", "dados-duraveis"]
+        casa = rota_cli(*args, "--entrada")
+        self.assertIn(casa["skills_caminhos"][0], casa["entrada"])
+        texto = subprocess.check_output(
+            [sys.executable, str(ROOT / "engstack.py"), "route", "--intencao", "construir", *args],
+            text=True, encoding="utf-8", timeout=10,
+        )
+        self.assertIn(casa["uso_de_skills"], texto)
+
     def test_decisao_antes_de_construir_arquitetura(self):
         for intencao in ("construir", "criar", "planejar"):
             with self.subTest(intencao=intencao):
