@@ -479,6 +479,12 @@ class IndiceMemoria:
                 raise ErroValidacao(
                     f"indice SQLite do escopo '{self.escopo}' sem tabela meta valida"
                 ) from exc
+            versao_db = meta.get("versao_esquema")
+            if versao_db != VERSAO_ESQUEMA:
+                raise ErroValidacao(
+                    f"integridade do indice violada: versao_esquema no SQLite "
+                    f"'{versao_db}' diverge de '{VERSAO_ESQUEMA}'"
+                )
             escopo_db = meta.get("escopo")
             if escopo_db != self.escopo:
                 raise ErroValidacao(
