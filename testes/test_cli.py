@@ -525,6 +525,9 @@ class TestCorrecoesDeDocumentacao(unittest.TestCase):
     def test_runtime_godot_declara_ausencia_de_verificador_de_produto(self) -> None:
         doc = (ROOT / "docs" / "provas" / "runtime-godot.md").read_text(encoding="utf-8")
         self.assertIn("Não há verificador de produto para runtime Godot", doc)
+        alvo = "docs/provas/exemplos/test_prova_runtime.py"
+        self.assertIn(f"`{alvo}` testa o oráculo", doc)
+        self.assertTrue((ROOT / alvo).is_file())
 
 
 def _texto(rel: str) -> str:
