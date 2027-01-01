@@ -1,6 +1,6 @@
 ---
 name: provar
-description: Use ao provar uma entrega antes de declarar PASSOU: separa check de proof, exige Errata executavel, provas positivas/negativas e saude funcional real.
+description: Use ao provar uma entrega antes de declarar PASSOU; separa check de proof, exige Errata executavel, provas positivas/negativas e saude funcional real.
 ---
 
 # Provar

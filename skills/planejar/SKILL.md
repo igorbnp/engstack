@@ -1,6 +1,6 @@
 ---
 name: planejar
-description: Use ao planejar mudanca media ou grande: fecha contrato curto (resultado, autoridade, efeito proibido), ADRs, fatias reversiveis e ficha duravel de tarefa.
+description: Use ao planejar mudanca media ou grande; fecha contrato curto (resultado, autoridade, efeito proibido), ADRs, fatias reversiveis e ficha duravel de tarefa.
 ---
 
 # Planejar

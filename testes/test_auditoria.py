@@ -116,6 +116,19 @@ class AuditoriaTest(unittest.TestCase):
             with self.subTest(linha=linha):
                 self.assertEqual(esperado, a._argumentos(linha))
 
+    def test_comando_com_espaco_ou_tab_inicial_roda_python_sem_shell(self):
+        exe = f'"{sys.executable}"' if " " in sys.executable else sys.executable
+        for prefixo in (" ", "\t", "  \t"):
+            with self.subTest(prefixo=repr(prefixo)):
+                self.assertEqual(
+                    [sys.executable, "-c", "print(1 + 1)"],
+                    a._argumentos(f'{prefixo}{exe} -c "print(1 + 1)"'),
+                )
+                with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+                    r = a._rodar_testes(Path(tmp), f'{prefixo}{exe} -c "print(1 + 1)"', 30)
+                    self.assertEqual(0, r["codigo"], r["fim"])
+                    self.assertIn("2", r["fim"])
+
     def test_dossie_so_julga_e_nao_manda_consertar_sem_autorizacao(self):
         base = self.saida.parent
         for i, pedido in enumerate(("avalie sem editar", "melhore", "")):

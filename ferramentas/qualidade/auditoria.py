@@ -205,6 +205,7 @@ def _argumentos(comando: str) -> list[str]:
     """Separa a linha de comando sem shell, seguindo a convencao da plataforma."""
     if not comando.strip():
         return []
+    comando = comando.lstrip()
     if os.name != "nt":
         return shlex.split(comando, posix=True)
     import ctypes
