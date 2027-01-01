@@ -24,6 +24,7 @@ O levantamento barato custa à parte, US$ 4 a 5 nesse projeto inteiro. O ganho �
 - Pedirem para auditar, avaliar por inteiro, dizer o que falta ou o que melhorar.
 - Uma IA mais fraca construiu e uma mais forte vai revisar e melhorar.
 - Pedido so de avaliar ou analisar (sem autorizar edicao) termina no relatorio e nas decisoes; a etapa 6 (**Melhore**) so executa quando o pedido pedir melhoria ou houver autorizacao explicita.
+- Auditoria completa usa `--escopo completo`: exige as dimensoes universais e a medicao de testes. Auditoria pequena ou delimitada usa `--escopo delimitado` (padrao) e nao pode ser chamada de completa.
 
 ## Quando NAO usar
 
@@ -47,11 +48,11 @@ Pedido amplo do dono vale para todas as etapas. Outra IA gasta cota: use as auto
 1. **Prepare.** Escreva objetivo, limites e exemplos citados em separado; exemplo não reduz o escopo.
    `python engstack.py auditoria preparar --alvo <projeto> --saida <pasta fora dele> --pedido "<pedido original>" --testes "<comando>"`
    `--testes` e linha de comando sem operadores de shell (`&&`, `|`, redirecionamento); para shell explicito, use `cmd /c ...` no Windows ou `sh -c ...` no Linux.
-   Só o que mudou desde uma revisão: acrescente `--base <revisão>`.
-2. **Levante.** Entregue cada arquivo de `pedidos/` a uma IA de contexto limpo, sem mostrar as respostas das outras. `geral-escrito` e `geral-caminho` olham o conjunto; não pule nenhum.
-3. **Confira a cobertura.** `auditoria conferir --saida <pasta>`. Parte sem resposta é buraco: refaça só ela. Não diga "auditei tudo" com buraco aberto.
-4. **Junte.** `auditoria dossie --saida <pasta>`.
-5. **Julgue, com a IA forte.** Abra só os trechos citados. Confirme cada achado grave e médio, descarte o que não se sustenta e procure o que as partes não veem: pedido mal entendido, solução mais simples, risco entre peças, peça que não deveria existir. Ela grava `decisoes.md` no formato do dossiê, sem reescrever os achados, e `auditoria fechar --saida <pasta>` monta o relatório com tudo.
+   Só o que mudou desde uma revisão: acrescente `--base <revisão>`. Para auditoria completa, use `--escopo completo`; os detalhes das dimensões universais ficam em [dimensoes.md](dimensoes.md) e só entram quando esse escopo é pedido.
+2. **Levante.** Entregue cada arquivo de `pedidos/` a uma IA de contexto limpo, sem mostrar as respostas das outras. `geral-escrito` e `geral-caminho` olham o conjunto; com `--escopo completo`, `geral-dimensoes` cobre as dimensões universais e partes manuais entram em `plano.json`. Não pule nenhuma.
+3. **Confira a cobertura.** `auditoria conferir --saida <pasta>`. Parte sem resposta, linha inválida, dimensão sem prova/motivo concreto, `NAO_MEDIDO` ou medição de testes ausente (inclusive execução sem casos) é buraco: refaça só ela. Não diga "auditei tudo" com buraco aberto.
+4. **Junte.** `auditoria dossie --saida <pasta>` mostra escopo, cobertura das dimensões e resultado dos testes separados.
+5. **Julgue, com a IA forte.** Abra só os trechos citados. Confirme cada achado grave e médio, descarte o que não se sustenta e procure o que as partes não veem: pedido mal entendido, solução mais simples, risco entre peças, peça que não deveria existir. Ela grava `decisoes.md` no formato do dossiê, sem reescrever os achados, e `auditoria fechar --saida <pasta>` monta o relatório com tudo; decisões não fecham buraco de cobertura nem medição ausente.
 6. **Melhore** (so com pedido de melhoria ou autorizacao explicita; pedido so de avaliar/analisar termina na etapa 5 com relatorio e decisoes). A forte conserta o que exige critério; o repetitivo volta para a barata com ordem exata: arquivos permitidos, comportamento esperado, casos que devem continuar passando e um teste que falha antes. A forte lê o diff, não refaz o trabalho. Meça antes e depois: só fica o que saiu igual ou melhor, e o que já estava bom não se reescreve.
 7. **Prove o conserto com quem não o fez.** Outra IA refaz a reprodução e tenta a variante mais simples do mesmo defeito. "Resolvido" dito por quem corrigiu não conta.
 
@@ -65,7 +66,7 @@ O programa só vê o projeto. Em casa, serviço ou processo, some à mão uma pa
 - **o que o dono pede de novo e de novo:** pedido repetido aponta peça que falta;
 - **o que se perde:** o que só existe em um lugar; procure a cópia nas outras máquinas antes de alarmar.
 
-Para entrar na cobertura e no relatorio, a parte manual tambem precisa constar em `plano.json` (chave `partes`), alem dos arquivos em `pedidos/` e `respostas/`.
+Para entrar na cobertura e no relatorio, a parte manual tambem precisa constar em `plano.json` (chave `partes`) e declarar `DIMENSAO` em `respostas/` com prova ou motivo concreto; ausência, `NAO_MEDIDO` ou exclusão vaga deixam o relatório `PARCIAL`.
 
 ## Perguntas para cada peça
 
@@ -73,9 +74,9 @@ Funciona de verdade? O teste falha quando o código quebra? Alguém usa? Deveria
 
 ## Prova de pronto
 
-- Cobertura em números, sem buraco: partes, arquivos, o que ficou fora e por quê.
+- Escopo explícito e cobertura em números, sem buraco; auditoria completa só fecha sem "parcial" com todas as dimensões cobertas ou exclusões justificadas e teste medido. Cobertura não é sucesso do projeto.
 - Achados graves confirmados por quem não os escreveu; consertos provados por quem não os fez.
 - Um resultado só, em linguagem que o dono entende: conclusão, tabela com veredito e ação, o que falta, plano em ordem e as decisões que são mesmo dele. O detalhe vai para arquivo.
-- Se o orçamento acabou antes, o título diz "auditoria parcial" e lista os buracos.
+- Sem prova, omissão, `NAO_MEDIDO`, execução sem casos ou orçamento esgotado: o título diz "auditoria parcial" e lista os buracos rastreáveis; nunca chame de completa só por ter olhado arquivos ou PRs.
 
 Fontes do método: [security-audit-skill](https://github.com/cloudflare/security-audit-skill) da Cloudflare (divisão em unidades, MIT), [skills da Trail of Bits](https://github.com/trailofbits/skills) (uma IA por requisito) e [estudo de revisão com outro modelo](https://arxiv.org/abs/2610.01471).
