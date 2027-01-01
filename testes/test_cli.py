@@ -348,7 +348,10 @@ class TestEngstackDocumentos(unittest.TestCase):
                     self.assertNotIn(frase, texto)
                 self.assertIn("autorizacao explicita do usuario ou do projeto", texto)
                 if rel.endswith("orquestrar/SKILL.md"):
-                    self.assertIn("risco baixo", texto)
+                    item5 = next((l for l in texto.splitlines() if l.startswith("5. Acione o **Revisor Independente**")), "")
+                    self.assertIn("`AGENTS.md` do projeto", item5)
+                    self.assertIn("regra unica", item5)
+                    self.assertNotIn("usuario", item5)
 
     def test_doctor_avisa_da_versao_do_sqlite_com_defeito(self) -> None:
         import engstack
