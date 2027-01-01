@@ -230,9 +230,12 @@ def cli_memoria(argv: list[str] | None = None) -> int:
             fluxo.reconfigure(encoding="utf-8")
     parser = _construir_parser()
     bruto = list(sys.argv[1:] if argv is None else argv)
-    # --json vale em qualquer posicao, como nos outros comandos da casa.
-    como_json = "--json" in bruto
-    bruto = [a for a in bruto if a != "--json"]
+    # --json vale em qualquer posicao antes do separador '--', como nos outros comandos da casa.
+    # Depois de '--' tudo e argumento literal e nunca pode ser removido.
+    separador = bruto.index("--") if "--" in bruto else len(bruto)
+    prefixo, resto = bruto[:separador], bruto[separador:]
+    como_json = "--json" in prefixo
+    bruto = [a for a in prefixo if a != "--json"] + resto
     try:
         args = parser.parse_args(bruto)
         args.json = como_json

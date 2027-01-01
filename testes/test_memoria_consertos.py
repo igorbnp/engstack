@@ -272,5 +272,45 @@ class TestIndiceVersaoDivergente(_Base):
         self.assertTrue(self.motor._indice_atual("projeto"))
 
 
+class TestJsonLiteral(_Base):
+    def test_json_depois_do_separador_preserva_texto_literal(self) -> None:
+        rc, saida, erro = self.cli("lembrar", "--", "--json")
+        self.assertEqual(rc, 0, erro)
+        ficha = self.motor.obter("json", "projeto")
+        self.assertEqual((ficha.id, ficha.corpo), ("json", "--json"))
+        self.assertTrue(saida.startswith("guardada:"))
+
+        rc, saida, erro = self.cli("buscar", "--", "--json")
+        self.assertEqual(rc, 0, erro)
+        self.assertIn('"id": "json"', saida)
+
+        rc, saida, erro = self.cli("buscar", "--json", "--", "--json")
+        self.assertEqual(rc, 0, erro)
+        self.assertEqual([r["id"] for r in json.loads(saida)["resultados"]], ["json"])
+
+    def test_json_em_posicoes_aceitas_e_casos_invalidos(self) -> None:
+        for args in (
+            ("--json", "listar"),
+            ("listar", "--json"),
+            ("lembrar", "--json", "texto entre opcoes"),
+            ("lembrar", "texto depois", "--json"),
+        ):
+            with self.subTest(args=args):
+                rc, saida, erro = self.cli(*args)
+                self.assertEqual(rc, 0, erro)
+                self.assertIsInstance(json.loads(saida), (dict, list))
+
+        rc, _saida, erro = self.cli("buscar", "--", "--json", "extra")
+        self.assertEqual(rc, 2)
+        self.assertNotIn("Traceback", erro)
+
+        rc, saida, erro = self.cli(
+            "guardar", "--id", "lit", "--tipo", "decisao", "--origem", "s",
+            "--corpo=--json", "--json",
+        )
+        self.assertEqual(rc, 0, erro)
+        self.assertEqual(json.loads(saida)["corpo"], "--json")
+
+
 if __name__ == "__main__":
     unittest.main()
