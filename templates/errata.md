@@ -1,5 +1,7 @@
 # Errata Executavel — <ERRATA-001>
 
+> Relato humano. O registro executavel que `engstack.py errata` lê é JSON (`errata.json`), criado por `errata registrar`; este Markdown nao e aceito como `--registro`. Guia: [errata-concorrente.md](../docs/provas/errata-concorrente.md).
+
 - **Data**: `AAAA-MM-DD`
 - **Commit defeituoso exato**: `<SHA-curto-ou-completo>`
 - **Commit corrigido**: `<SHA-ou-pendente>`
