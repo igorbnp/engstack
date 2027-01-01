@@ -38,6 +38,45 @@ def rota_cli(*args: str, intencao: str = "construir") -> dict:
 
 
 class RoteamentoProporcional(unittest.TestCase):
+    def test_reuso_e_proposta_acompanham_a_rota_efetiva(self):
+        for intencao in INTENCOES:
+            with self.subTest(intencao=intencao):
+                guia = rota(intencao=intencao)["uso_de_skills"]
+                for trecho in ("skill", "melhor", "complexa", "recorrente", "proponha PR"):
+                    self.assertIn(trecho, guia)
+                for modo in ("rapido", "livre"):
+                    self.assertNotIn("uso_de_skills", rota("--modo", modo, intencao=intencao))
+
+        args = ["--modo", "rapido", "--impacto", "dados-duraveis"]
+        casa = rota_cli(*args, "--entrada")
+        self.assertIn(casa["skills_caminhos"][0], casa["entrada"])
+        texto = subprocess.check_output(
+            [sys.executable, str(ROOT / "engstack.py"), "route", "--intencao", "construir", *args],
+            text=True, encoding="utf-8", timeout=10,
+        )
+        self.assertIn(casa["uso_de_skills"], texto)
+
+    def test_decisao_antes_de_construir_arquitetura(self):
+        for intencao in ("construir", "criar", "planejar"):
+            with self.subTest(intencao=intencao):
+                args = [] if intencao == "planejar" else ["--assunto", "arquitetura"]
+                dados = rota_cli(*args, "--entrada", intencao=intencao)
+                self.assertEqual(dados["skills"][0], "planejar")
+                self.assertEqual(dados["skills"].count("planejar"), 1)
+                self.assertIn("skills/planejar/SKILL.md", dados["entrada"])
+                self.assertTrue(any("alternativas" in p and "contraprova" in p
+                                    for p in dados["provas_minimas"]))
+                self.assertTrue(set(rota(intencao=intencao)["skills"]) <= set(dados["skills"]))
+
+        for modo in ("rapido", "livre"):
+            self.assertNotIn("planejar", rota("--modo", modo, "--assunto", "arquitetura")["skills"])
+        self.assertNotIn("planejar", rota()["skills"])
+        self.assertNotIn("planejar", rota("--assunto", "arquitetura", intencao="revisar")["skills"])
+        alto = rota("--assunto", "arquitetura", "--modo", "rapido", "--risco", "alto")
+        self.assertEqual(alto["skills"][0], "planejar")
+        self.assertIn("orquestrar", alto["skills"])
+        self.assertIn("seguranca", alto["skills"])
+
     def test_enxugar_preserva_prova_local_e_limita_medicao_do_fluxo(self):
         casa = rota_cli("--risco", "medio", intencao="enxugar")
         self.assertIn("skills/enxugar/SKILL.md", casa["skills_caminhos"])
