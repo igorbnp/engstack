@@ -55,7 +55,7 @@ Fixe revisao, escopo permitido, exclusoes, metricas, contratos e orcamento cumul
 
 ## 10x Win Hunt
 
-- Meca o gargalo dominante e fixe carga, resultado esperado e limites de memoria e qualidade. Teste uma hipotese por rodada, alternando referencia e variante ao menos 3 vezes cada.
+- Meca o gargalo dominante e fixe carga, resultado esperado e limites de memoria e qualidade. Em experimentos concorrentes no mesmo executor, aplique a admissao e folga de [orquestrar](../orquestrar/SKILL.md); controle a concorrencia para que pressao de RAM/CPU/disco nao confunda comparacao de desempenho ou provoque retrabalho caro. Teste uma hipotese por rodada, alternando referencia e variante ao menos 3 vezes cada.
 - **Alavancas prioritarias antes de micro-otimizar:** (1) subprocessos repetidos em loops/testes (mover combinacoes internas para chamada em processo mantendo provas ponta a ponta pela CLI, ou agrupar chamadas Git/I/O em lote); (2) buscas quadraticas (`in lista`, `realpath`/stat repetido dentro de loop -> particao linear, `set` ou pre-calculo); (3) leituras redundantes de disco/SQLite (projecao minima de colunas e hashing em streaming); (4) esperas independentes em rede/servico (concorrencia limitada com timeout explicito).
 - Calcule a razao entre medianas (tempo anterior / novo ou vazao nova / anterior). So declare 10x se medido acima do ruido, com resultado equivalente e limites respeitados.
 - Se o ganho estiver perto do ruido ou exigir complexidade permanente, aplique o delta minimo material e os limites cumulativos do [contrato de ciclo](../../docs/provas/ciclo-contrato.md).
