@@ -24,7 +24,7 @@ description: 3 camadas sem garras no HOME, precedencia de guardrails (Camada 1 >
 
 1. **Higiene local do repositorio**: regras declaradas no proprio projeto (`engstack.py check`, `.gitignore`, allowlist) — sem hooks globais ocultos no `HOME`.
 2. **Inspecao de fronteira e skills externas**: antes de adotar qualquer skill, prompt ou script de terceiros, rode `python engstack.py audit-skill <pasta>` para detectar instrucoes maliciosas, exfiltracao ou acesso a segredos.
-3. **Publicacao controlada**: exportacao limpa via `python engstack.py publicar --repo . --destino PATH --allowlist PATH`, nunca usando `force-push` nem copiando historico privado.
+3. **Publicacao controlada**: exportacao limpa via `python engstack.py publicar --repo . --destino PATH --allowlist PATH`, nunca usando `force-push` nem copiando historico privado. A fronteira de publicacao inclui blobs enviados por API, arquivos, docs, testes, fixtures, exemplos, logs, metadados e a ancestralidade Git, nao apenas o PR final. Separe provas privadas de uma reproduzivel publica: mesmo hashes, caminhos, IDs e detalhes de execucao de fixtures privadas podem identificar dados e nao sao autorizados por permissao de publicar codigo. Gere fixtures sinteticas autonomas com a mesma finalidade ou preserve apenas resultados agregados explicitamente autorizados, com escopo e limites. Inspecione a arvore exata antes do primeiro envio; nao copie commits que reintroduzam evidencia privada.
 
 ## Fluxo
 

@@ -38,6 +38,37 @@ def visitar(arquivo, reter, bloquear_no_teto):
     return "concluída" if rota["feitas"] == rota["total"] else "avançou"
 
 
+def registrar(arquivo, evento, limite, guardar_fonte=False):
+    """Janela de consulta e fonte de autorização têm vidas diferentes."""
+    estado = ler(arquivo)
+    estado["seq"] += 1
+    evento = dict(evento, id=estado["seq"])
+    estado["recentes"] = (estado["recentes"] + [evento])[-limite:]
+    if guardar_fonte:
+        estado["fontes"][str(evento["id"])] = evento
+    gravar(arquivo, estado)
+    return evento["id"]
+
+
+def concluir(arquivo, apenas_janela=False, aceitar_ausencia=False):
+    estado = ler(arquivo)
+    pedido = estado["pedido"]
+    if pedido["concluido"]:
+        return "repetição"
+    if apenas_janela:  # Mutante: a fonte some quando a exibição roda.
+        fonte = next((e for e in estado["recentes"] if e["id"] == pedido["fonte"]), None)
+    else:
+        fonte = estado["fontes"].get(str(pedido["fonte"]))
+    esperado = {"id": pedido["fonte"], "tipo": "autorização",
+                "pedido": "A", "autor": "recebedor", "dia": 1, "quantidade": 3}
+    if fonte != esperado and not (aceitar_ausencia and fonte is None):
+        return "fonte inválida"
+    pedido["concluido"] = True
+    estado["entregas"] += 1
+    gravar(arquivo, estado)
+    return "concluída"
+
+
 class Durabilidade(unittest.TestCase):
     defeituoso = False
 
@@ -74,6 +105,59 @@ class Durabilidade(unittest.TestCase):
             atual = visitar(self.arquivo, 2, bloquear_no_teto)
             self.assertEqual(atual, resultado, f"próxima visita sem efeito: {feitas}")
             self.assertEqual(ler(self.arquivo), {"total": 4, "feitas": feitas, "recentes": recentes})
+
+    def preparar_referencia(self):
+        gravar(self.arquivo, {"seq": 0, "recentes": [], "fontes": {},
+                             "pedido": {"fonte": None, "concluido": False}, "entregas": 0})
+        fonte = registrar(self.arquivo, {"tipo": "autorização", "pedido": "A",
+                                          "autor": "recebedor", "dia": 1, "quantidade": 3},
+                           2, guardar_fonte=True)
+        estado = ler(self.arquivo)
+        estado["pedido"]["fonte"] = fonte
+        gravar(self.arquivo, estado)
+        registrar(self.arquivo, {"tipo": "consulta", "dia": 2}, 2)
+        self.assertEqual([e["id"] for e in ler(self.arquivo)["recentes"]], [1, 2])
+        registrar(self.arquivo, {"tipo": "consulta", "dia": 3}, 2)
+        depois = ler(self.arquivo)
+        self.assertEqual([e["id"] for e in depois["recentes"]], [2, 3])
+        self.assertEqual(depois["fontes"]["1"]["pedido"], "A")
+        return depois
+
+    def conferir_fonte_retirada_da_janela(self, apenas_janela):
+        self.preparar_referencia()
+        self.assertEqual(concluir(self.arquivo, apenas_janela), "concluída",
+                         "fonte durável bloqueada após sair da janela")
+        self.assertEqual(ler(self.arquivo)["entregas"], 1)
+        self.assertEqual(concluir(self.arquivo, apenas_janela), "repetição")
+        self.assertEqual(ler(self.arquivo)["entregas"], 1)
+
+    def conferir_fonte_ausente(self, aceitar_ausencia):
+        estado = self.preparar_referencia()
+        for campo, valor in [(None, None), ("id", 2), ("autor", "outro"),
+                            ("pedido", "B"), ("dia", 2), ("quantidade", 4)]:
+            mutado = json.loads(json.dumps(estado))
+            if campo is None:
+                del mutado["fontes"]["1"]
+            else:
+                mutado["fontes"]["1"][campo] = valor
+            gravar(self.arquivo, mutado)
+            self.assertEqual(concluir(self.arquivo, aceitar_ausencia=aceitar_ausencia),
+                             "fonte inválida", "fonte ausente ou errada autorizou efeito")
+            self.assertEqual(ler(self.arquivo), mutado)
+
+    def test_referencia_duravel_apos_evicao(self):
+        self.conferir_fonte_retirada_da_janela(self.defeituoso)
+
+    def test_referencia_ausente_ou_errada_falha_fechada(self):
+        self.conferir_fonte_ausente(False)
+
+    def test_oraculo_detecta_janela_como_autoridade(self):
+        with self.assertRaisesRegex(AssertionError, "fonte durável bloqueada"):
+            self.conferir_fonte_retirada_da_janela(True)
+
+    def test_oraculo_detecta_aceite_sem_fonte(self):
+        with self.assertRaisesRegex(AssertionError, "fonte ausente ou errada autorizou efeito"):
+            self.conferir_fonte_ausente(True)
 
     def test_edicoes_validas(self):
         self.conferir_edicoes(self.defeituoso)

@@ -36,6 +36,7 @@ python engstack.py route --intencao pesquisar --risco alto --modo livre
 | Comando | O que faz |
 | --- | --- |
 | `python engstack.py doctor [--json]` | Preflight minimo: versao Python/Git, consulta SQLite FTS5 e versao de ferramentas opcionais (`node`, `godot`, `playwright`). O uso funcional de CLIs permanece NAO_MEDIDO. |
+| `python engstack.py checkout --repo RAIZ --head SHA [--branch NOME] [--source RAIZ] [--clean]` | Confere identidade do checkout atribuido, detecta gitfile copiado, branch duplicada e precondicoes da prova congelada; nao altera Git. [Escopo](docs/provas/checkout-isolado.md). |
 | `python engstack.py route --intencao <...> [--risco ...] [--perfil ...] [--modo ...] [--impacto ...]` | Devolve nivel de pesquisa (`0`, `1` ou `2`), skills, perfil e provas minimas em texto ou JSON. |
 | `python engstack.py check [--repo .] [--staged] [--pii-config PATH]` | Verificacoes rapidas de seguranca, segredos e higiene de repositorio. |
 | `python engstack.py audit-skill <pasta>` | Audita uma skill externa antes de adota-la (alias: `audit`). |
