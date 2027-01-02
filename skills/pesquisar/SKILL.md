@@ -1,6 +1,6 @@
 ---
 name: pesquisar
-description: Regua mecanica de pesquisa em 3 niveis (0/1/2), 4 canais complementares e passagem cega.
+description: Use ao pesquisar incerteza, API mutavel ou risco medio/alto (3 niveis, 4 canais, passagem cega); nao para fato local reversivel.
 ---
 
 # Pesquisar
@@ -36,14 +36,16 @@ Os 4 canais e a passagem cega são conferidos por quem revisa, sem comando mecâ
 
 ## Repertorio opcional
 
-Para documentacao publica, verificacao do escopo de fontes e continuidade de pesquisas, consulte [Documentacao e pesquisa](../../docs/repertorio/documentacao/README.md) quando ajudar a tarefa. O guia traz alternativas e ensaios portateis; nao cria novo gate.
+Para documentacao publica ou continuidade de pesquisas, consulte [Documentacao e pesquisa](../../docs/repertorio/documentacao/README.md) quando ajudar. O guia traz alternativas e ensaios portateis; nao cria novo gate.
+
+Com rede e pedido explicito, consulte sob demanda a API REST da Genesis (`skill.genesisinnovation.io/api/v1/buscar?q=...`); o padrao e offline, sem MCP fixo e sem segredo ou PII.
 
 ## Saida esperada
 
 - Fato confirmado com fonte e data/versao quando aplicavel.
 - Separacao explicita entre o que foi **verificado** (`PASSOU`/`FALHOU`) e o que ficou **`NAO_MEDIDO`**.
 - Decisao recomendada e o que invalidaria a conclusao.
-- Para propostas novas, confronte a recomendacao com os principios e metas aplicaveis do produto, identifique a evidencia que mudaria a escolha e marque efeitos nao observados como `NAO_MEDIDO`.
+- Para propostas novas, confronte a recomendacao com principios e metas do produto, diga a evidencia que mudaria a escolha e marque efeitos nao observados como `NAO_MEDIDO`.
 
 ## Triagem de links, repositorios e ideias
 

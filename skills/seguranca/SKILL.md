@@ -1,6 +1,6 @@
 ---
 name: seguranca
-description: 3 camadas sem garras no HOME, precedencia de guardrails (Camada 1 > Camada 2), auditoria de skills externas, PII/segredos sem eco, prontidao de producao sob demanda e publicacao limpa.
+description: Use ao lidar com segredos, PII, entrada externa, skills externas ou publicacao; precedencia 1 > 2, sem garras no HOME, sem eco e prontidao sob demanda; nunca se pula.
 ---
 
 # Seguranca
@@ -48,11 +48,11 @@ description: 3 camadas sem garras no HOME, precedencia de guardrails (Camada 1 >
 | `REVISAR` (skill) | mencao ou sinal ambiguo | leia a linha apontada e decida |
 | `SEM_ACHADOS` (skill) | nenhum padrao conhecido | leia a skill inteira antes de adotar |
 
-Em docx, xlsx, pptx, odt, zip e jar, os textos (xml, rels, txt, csv, json, md) sao lidos em memoria, com teto de 200 entradas, 5 MB por entrada, 20 MB no total e razao de compressao 100.
+Em docx, xlsx, pptx, odt, zip e jar, os textos (xml, rels, txt, csv, json, md) sao lidos em memoria, com teto de 200 entradas, 5 MB cada, 20 MB no total e compressao 100.
 
-O `check` procura CPF, CNPJ e cartao com digito verificador valido (tambem no texto legivel de binario). Nao procura telefone, endereco nem dado pessoal em prosa. Nome proprio so com a lista local de `--pii-config`.
+O `check` procura CPF, CNPJ e cartao com digito verificador valido (tambem em texto legivel de binario); nao procura telefone, endereco nem dado pessoal em prosa. Nome proprio so com lista local via `--pii-config`.
 
-Configuracao de gerenciador de pacote so e recusada quando guarda credencial. O `audit-skill` nao abre arquivo proibido pelo nome: lista o caminho e recusa. Download de arquivo por `curl`, `wget` ou `Invoke-WebRequest` pede `REVISAR`.
+Configuracao de gerenciador de pacote so e recusada quando guarda credencial. O `audit-skill` nao abre arquivo proibido pelo nome: lista o caminho e recusa. Download por `curl`, `wget` ou `Invoke-WebRequest` pede `REVISAR`.
 
 Para ativar ou entregar artefato com efeito externo ou dados duraveis, siga o [contrato de entrega](../../perfis/entrega.md) (sem ativar com evidencia ausente ou recibo de outra revisao).
 

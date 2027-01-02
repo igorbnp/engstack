@@ -29,7 +29,7 @@ Em contexto limpo, o revisor independente tenta refutar o ganho e defender cada 
 
 Fixe revisao, escopo permitido, exclusoes, metricas, contratos e orcamento cumulativo. Na Camada 0, liste arquivos rastreados elegiveis, referencias e resultados iniciais. Gere um digest por candidato com local, evidencia, risco e comando de reproducao. Exclua segredos e dados pessoais.
 
-Ritmos sao escolhas internas desta skill e nao substituem os modos Casa, Rapido e Livre.
+Ritmos sao internos e nao substituem os modos Casa, Rapido e Livre.
 
 - **Ritmo economico** (padrao) — Fase 0 → digest → revisao cetica. Aprofunde apenas candidatos sustentados por evidencia, em ate 15 minutos e uma rodada.
 - **Ritmo cota abundante/local** — com cota perto de resetar ou IA local/gratuita, distribua tarefas mecanicas em fatias disjuntas para varredura ampla. Agrupe duplicatas por causa, limite a 30 minutos ou 3 rodadas, o que vier primeiro.
@@ -39,7 +39,7 @@ Ritmos sao escolhas internas desta skill e nao substituem os modos Casa, Rapido 
 
 1. Concilie o inventario com os arquivos examinados. Informe examinados/total e lacunas. So declare 100% com o denominador completo.
 2. Cruze busca textual, referencias estruturais, pontos de entrada e testes para identificar codigo morto, duplicacao e abstracoes sem uso.
-3. Para uma integracao antiga, confira entrada, registro, instalador, hooks, servicos e instrucao global. Separe arquivos rastreados de instalacoes locais. Confirme propriedade e preserve dados unicos. Remocao local exige escopo autorizado, simulacao, recuperacao e verificacao de ausencia com controle positivo do substituto.
+3. Para integracao antiga, confira entrada, registro, instalador, hooks, servicos e instrucao global; separe rastreados de instalacoes locais. Preserve dados unicos. Remocao local exige escopo autorizado, simulacao, recuperacao e verificacao de ausencia com controle positivo do substituto.
 4. O advogado procura consumidores externos, reflexao, registro por efeito colateral, compatibilidade e caminhos de erro. Na duvida, preserve.
 5. Remova uma causa por vez. Compare a saida e os erros com a referencia e rode a suite completa. Reverta a fatia se houver regressao.
 
@@ -48,7 +48,7 @@ Ritmos sao escolhas internas desta skill e nao substituem os modos Casa, Rapido 
 1. Rode a mesma suite pelo menos 3 vezes antes e depois, no mesmo ambiente. Compare mediana, pior tempo, falhas, pulos e testes efetivos. Isole instabilidade antes de concluir.
 2. Proteja os bons testes (good tests) de contrato, regressao, integracao, bordas e erros. Mapeie cada assercao candidata a outra que cubra o mesmo comportamento.
    Se a expectativa vier da propria implementacao ou mock, exija oraculo independente ou perturbacao localizada de predicado em copia isolada, sem tocar em producao.
-3. Reintroduza o defeito em copia isolada. O substituto deve falhar sozinho e passar com a correcao. Sem essa contraprova, mantenha o teste mesmo com cobertura de linhas identica.
+3. Reintroduza o defeito em copia isolada e corte o teste so depois dessa contraprova, com o substituto falhando sozinho e passando com a correcao. Sem ela, mantenha o teste mesmo com cobertura de linhas identica.
 
 ## CI Win
 
