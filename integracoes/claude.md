@@ -17,7 +17,7 @@ Siga as orientacoes curtas de `AGENTS.md` (metodo opcional: Casa, Rapido ou Livr
 
 ## Fluxo sugerido no Claude
 
-1. Em tarefa nao trivial, rode `python <engstack>/engstack.py route --intencao ... --risco ...` e abra so o que ele indicar.
+1. Em tarefa nao trivial, escolha o guia pela tabela de rota do `AGENTS.md` (substitui rodar `route` so para selecao de guia); para risco, impacto ou perfil use `python <engstack>/engstack.py route --intencao ... --risco ...` e abra so o que ele indicar.
 2. Planeje e feche o contrato curto (`templates/contrato.md`) antes de editar varios arquivos.
 3. Use delegacao para subagentes apenas quando houver fatias com fronteira de arquivo clara.
 4. Use um subagente ou sessao separada em contexto limpo para revisao adversarial (`skills/revisar/SKILL.md`).

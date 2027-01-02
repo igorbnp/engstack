@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -14,7 +15,50 @@ if str(ROOT) not in sys.path:
 
 import engstack  # noqa: E402
 
-INTENCOES = ("pesquisar", "planejar", "construir", "criar", "revisar", "auditar", "entregar", "enxugar", "otimizar-ia")
+INTENCOES = engstack.INTENCOES
+LIMITE_BYTES_TABELA = 1300
+LIMITE_BYTES_AGENTS = 9500
+LIMITE_BYTES_SKILLS = 68447
+
+# Dez tarefas reais da Fila 20: todos os fluxos da tabela de 8 linhas,
+# incluindo criar/alterar ou apagar dado e memoria.
+CASOS_FILA_20 = (
+    {"tarefa": "pesquisar como uma API externa se comporta", "intencoes": ("pesquisar",),
+     "guias": ("pesquisar",), "args": ()},
+    {"tarefa": "planejar arquitetura e alternativas", "intencoes": ("planejar",),
+     "guias": ("planejar",), "args": ("--assunto", "arquitetura")},
+    {"tarefa": "criar bloco de notas novo (dado novo = risco medio)", "intencoes": ("construir",),
+     "guias": ("construir",), "args": ("--modo", "rapido", "--impacto", "dado-novo"),
+     "modo": "casa", "risco": "medio"},
+    {"tarefa": "alterar ou apagar dado existente (risco alto)", "intencoes": ("construir",),
+     "guias": ("construir",), "args": ("--modo", "rapido", "--impacto", "dado-existente"),
+     "modo": "casa", "risco": "alto"},
+    {"tarefa": "criar tela de app", "intencoes": ("criar",),
+     "guias": ("criar",), "args": ("--assunto", "tela")},
+    {"tarefa": "revisar ou auditar antes de integrar", "intencoes": ("revisar", "auditar"),
+     "guias": ("revisar", "auditar"), "args": ()},
+    {"tarefa": "entregar e publicar versao", "intencoes": ("entregar",),
+     "guias": ("provar",), "args": ()},
+    {"tarefa": "enxugar fluxo e codigo", "intencoes": ("enxugar",),
+     "guias": ("enxugar",), "args": ()},
+    {"tarefa": "otimizar modelo de IA local", "intencoes": ("otimizar-ia",),
+     "guias": ("otimizar-ia",), "args": ()},
+    {"tarefa": "consultar ou manter memoria", "intencoes": ("memoria",),
+     "guias": ("memoria",), "args": ()},
+)
+
+
+def _tabela_de_rota() -> tuple[str, list[tuple[str, str]]]:
+    linhas = (ROOT / "AGENTS.md").read_text(encoding="utf-8").splitlines()
+    inicio = next(i for i, linha in enumerate(linhas) if linha.startswith("| Fluxo |"))
+    bloco: list[str] = []
+    for linha in linhas[inicio:]:
+        if not linha.startswith("|"):
+            break
+        bloco.append(linha)
+    linhas_dados = bloco[2:]
+    rotulos = [tuple(c.strip() for c in linha.strip("|").split("|", 1)) for linha in linhas_dados]
+    return "\n".join(bloco), rotulos
 
 
 def rota(*args: str, intencao: str = "construir") -> dict:
@@ -266,3 +310,72 @@ class RoteamentoProporcional(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 2)
         self.assertFalse(proc.stdout)
+
+    def test_intencao_e_assunto_memoria_sem_guia_errado(self):
+        casa = rota(intencao="memoria")
+        self.assertEqual(casa["skills"], ["memoria"])
+        self.assertEqual(casa["skills_caminhos"], ["skills/memoria/SKILL.md"])
+        self.assertNotIn("guias", casa)
+        self.assertEqual(rota("--modo", "rapido", intencao="memoria")["skills"], ["memoria"])
+        com_assunto = rota("--assunto", "memoria", intencao="memoria")
+        self.assertEqual(com_assunto["skills"], ["memoria"])
+        self.assertEqual(com_assunto["guias"], ["skills/memoria/SKILL.md"])
+        self.assertEqual(rota_cli(intencao="memoria")["skills"], ["memoria"])
+
+    def test_tabela_enxuta_e_orcamento_de_agentes_e_skills(self):
+        texto = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertLess(len(texto.splitlines()), 60)
+        self.assertLessEqual(len(texto.encode("utf-8")), LIMITE_BYTES_AGENTS)
+        tabela, linhas = _tabela_de_rota()
+        self.assertEqual(len(linhas), 8, "tabela de roteamento deve ter 8 linhas de dados")
+        self.assertLessEqual(len(tabela.encode("utf-8")), LIMITE_BYTES_TABELA)
+        self.assertIn("dado novo = medio", tabela)
+        self.assertIn("alterar/apagar dado existente = alto", tabela)
+        intencoes_tabela = []
+        for fluxo, _ in linhas:
+            intencoes_tabela.extend(t for t in re.findall(r"`([^`]+)`", fluxo) if t in INTENCOES)
+        self.assertEqual(intencoes_tabela, list(INTENCOES))
+        for linha in linhas:
+            for alvo in re.findall(r"`([^`]+)`", linha[1]):
+                if alvo.startswith("skills/") and "<" not in alvo:
+                    self.assertTrue((ROOT / alvo).is_file(), alvo)
+
+        skills = sorted((ROOT / "skills").glob("*/SKILL.md"))
+        self.assertEqual(len(skills), 12)
+        self.assertLessEqual(sum(p.stat().st_size for p in skills), LIMITE_BYTES_SKILLS)
+        for nome in INTENCOES:
+            if nome == "entregar":
+                continue
+            self.assertTrue((ROOT / "skills" / nome / "SKILL.md").is_file(), nome)
+
+    def test_dez_casos_fila20_tabela_e_roteador_concordam(self):
+        self.assertEqual(len(CASOS_FILA_20), 10)
+        _, linhas = _tabela_de_rota()
+        for caso in CASOS_FILA_20:
+            with self.subTest(tarefa=caso["tarefa"]):
+                for intencao, guia in zip(caso["intencoes"], caso["guias"]):
+                    linha = next((col for fluxo, col in linhas if f"`{intencao}`" in fluxo), None)
+                    self.assertIsNotNone(linha, f"intencao ausente da tabela: {intencao}")
+                    caminho = f"skills/{guia}/SKILL.md"
+                    self.assertIn(caminho, re.findall(r"`([^`]+)`", linha))
+                    dados = rota(*caso["args"], intencao=intencao)
+                    self.assertEqual(dados["skills_caminhos"][0], caminho)
+                    if "risco" in caso:
+                        self.assertEqual(dados["risco"], caso["risco"])
+                        self.assertEqual(dados["modo"], caso["modo"])
+                    if caso["args"] and "--assunto" in caso["args"]:
+                        self.assertTrue((ROOT / dados["guias"][0]).is_file())
+
+    def test_risco_de_dado_separa_novo_de_existente(self):
+        novo = rota("--modo", "rapido", "--impacto", "dado-novo")
+        self.assertEqual(novo["risco"], "medio")
+        self.assertEqual(novo["modo"], "casa")
+        self.assertTrue(novo["escalonamentos"])
+        self.assertIn("dado-novo", novo["impactos"])
+        for nome in ("dado-existente", "alterar-dado", "apagar-dado", "dados-duraveis"):
+            with self.subTest(impacto=nome):
+                alto = rota("--modo", "rapido", "--impacto", nome)
+                self.assertEqual(alto["risco"], "alto")
+                self.assertEqual(alto["modo"], "casa")
+                self.assertIn(nome, alto["impactos"])
+        self.assertEqual(rota("--risco", "baixo", "--impacto", "dado-existente")["risco"], "alto")
