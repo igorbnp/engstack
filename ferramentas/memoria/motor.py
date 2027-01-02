@@ -594,76 +594,106 @@ class MotorMemoria:
         self._exigir_nao_quarentena(escopo)
         with trava_arquivo(self._caminho_lock(escopo)):
             self._exigir_nao_quarentena(escopo)
+            instante = agora or agora_utc()
             try:
                 self._validar_nao_esquecida(escopo, id)
                 atual = self._ler_ficha_disco(escopo, id)
+                substituicao_pendente = (
+                    atual.estado == "ativa"
+                    and bool(atual.substitui)
+                    and self._estado_em_disco(escopo, atual.substitui) == "ativa"
+                )
+            except OSError as exc:
+                raise ErroMemoria(
+                    f"falha de I/O ao ler '{id}'; a aprovacao nao foi gravada; tente novamente"
+                ) from exc
+
+            # Caso 1 (retomada idempotente): a nova ja foi gravada como ativa,
+            # mas a antiga ainda esta ativa porque a aposentadoria falhou antes.
+            # Nao recuse como "esperado proposta": conclua a aposentadoria.
+            if substituicao_pendente:
                 if revisao_esperada is not None:
                     if isinstance(revisao_esperada, bool) or not isinstance(revisao_esperada, int):
                         raise ErroValidacao("revisao_esperada deve ser inteiro exato")
-                    if atual.revisao != revisao_esperada:
+                    if revisao_esperada not in (atual.revisao, atual.revisao - 1):
                         raise ErroConflitoCAS(
                             f"conflito CAS ao aprovar '{id}': esperada revisao {revisao_esperada}, atual {atual.revisao}"
                         )
-                if atual.estado != "proposta":
-                    raise ErroValidacao(f"ficha '{id}' esta em estado '{atual.estado}', esperado 'proposta'")
-                instante = agora or agora_utc()
-                if atual.expirada_em(instante):
-                    raise ErroValidacao(f"ficha '{id}' ja esta expirada em {formatar_iso_utc(instante)}")
-                if atual.substitui:
-                    self._recusar_ja_substituida(escopo, atual.substitui, id)
-                extras = {**atual.extras, "aprovado_em": formatar_iso_utc(instante)}
-                extras.pop("aprovado_por", None)
-                if por:
-                    extras["aprovado_por"] = por
-                aprovada = Ficha(
-                    id=atual.id,
-                    escopo=atual.escopo,
-                    tipo=atual.tipo,
-                    estado="ativa",
-                    origem=atual.origem,
-                    criado_em=atual.criado_em,
-                    revisao=atual.revisao + 1,
-                    revisar_em=atual.revisar_em,
-                    substitui=atual.substitui,
-                    titulo=atual.titulo,
-                    tags=atual.tags,
-                    corpo=atual.corpo,
-                    extras=extras,
-                )
-                # Primeiro aposenta a antiga como "substituida", depois ativa a nova:
-                # falha de I/O na antiga nunca deixa duas fichas ativas e o retry conclui.
-                rollback_antiga: tuple[str, Path, str] | None = None
-                if atual.substitui and self._estado_em_disco(escopo, atual.substitui) == "ativa":
+                try:
                     antiga = self._ler_ficha_disco(escopo, atual.substitui)
-                    caminho_antiga = self._caminho_ficha(escopo, antiga.id)
-                    texto_antiga_original = caminho_antiga.read_text(encoding="utf-8")
                     escrever_atomico(
-                        caminho_antiga, self._aposentar(antiga, id, instante).para_markdown()
+                        self._caminho_ficha(escopo, antiga.id),
+                        self._aposentar(antiga, id, instante).para_markdown(),
                     )
-                    rollback_antiga = (antiga.id, caminho_antiga, texto_antiga_original)
-            except OSError as exc:
-                raise ErroMemoria(
-                    f"falha de I/O ao aprovar '{id}'; a aprovacao nao foi gravada; tente novamente"
-                ) from exc
+                except OSError as exc:
+                    raise ErroMemoria(
+                        f"'{id}' ja esta ativa, mas falhou ao aposentar '{atual.substitui}' como substituida; "
+                        f"repita 'aprovar {id}' para concluir a aposentadoria"
+                    ) from exc
+                try:
+                    self._reindexar_sem_lock(escopo)
+                except OSError as exc:
+                    raise ErroMemoria(
+                        f"aprovacao de '{id}' ja foi gravada; apenas o indice precisa ser refeito: "
+                        f"rode 'memoria reindexar --escopo {escopo}'"
+                    ) from exc
+                return atual
+
+            if revisao_esperada is not None:
+                if isinstance(revisao_esperada, bool) or not isinstance(revisao_esperada, int):
+                    raise ErroValidacao("revisao_esperada deve ser inteiro exato")
+                if atual.revisao != revisao_esperada:
+                    raise ErroConflitoCAS(
+                        f"conflito CAS ao aprovar '{id}': esperada revisao {revisao_esperada}, atual {atual.revisao}"
+                    )
+            if atual.estado != "proposta":
+                raise ErroValidacao(f"ficha '{id}' esta em estado '{atual.estado}', esperado 'proposta'")
+            if atual.expirada_em(instante):
+                raise ErroValidacao(f"ficha '{id}' ja esta expirada em {formatar_iso_utc(instante)}")
+            if atual.substitui:
+                self._recusar_ja_substituida(escopo, atual.substitui, id)
+            extras = {**atual.extras, "aprovado_em": formatar_iso_utc(instante)}
+            extras.pop("aprovado_por", None)
+            if por:
+                extras["aprovado_por"] = por
+            aprovada = Ficha(
+                id=atual.id,
+                escopo=atual.escopo,
+                tipo=atual.tipo,
+                estado="ativa",
+                origem=atual.origem,
+                criado_em=atual.criado_em,
+                revisao=atual.revisao + 1,
+                revisar_em=atual.revisar_em,
+                substitui=atual.substitui,
+                titulo=atual.titulo,
+                tags=atual.tags,
+                corpo=atual.corpo,
+                extras=extras,
+            )
+            # Write-ahead: grava a nova como ativa PRIMEIRO. Se falhar aqui, a
+            # antiga nunca foi tocada e continua ativa mesmo com disco quebrado.
             try:
                 escrever_atomico(self._caminho_ficha(escopo, id), aprovada.para_markdown())
             except OSError as exc:
-                if rollback_antiga is not None:
-                    antiga_id, caminho_antiga, texto_antiga_original = rollback_antiga
-                    try:
-                        escrever_atomico(caminho_antiga, texto_antiga_original)
-                    except OSError as exc_rollback:
-                        raise ErroMemoria(
-                            f"falha de I/O ao ativar '{id}' e ao restaurar '{antiga_id}' como ativa; "
-                            "verifique o estado das fichas antes de tentar novamente"
-                        ) from exc_rollback
-                    raise ErroMemoria(
-                        f"falha de I/O ao ativar '{id}'; '{antiga_id}' foi restaurada como ativa; "
-                        "a aprovacao nao foi gravada; tente novamente"
-                    ) from exc
                 raise ErroMemoria(
                     f"falha de I/O ao gravar a aprovacao de '{id}'; a aprovacao nao foi gravada; tente novamente"
                 ) from exc
+            # Aposenta a antiga DEPOIS. Se falhar, a nova ja esta ativa; repetir
+            # aprovar(id) cai no Caso 1 e conclui a aposentadoria.
+            if atual.substitui:
+                try:
+                    if self._estado_em_disco(escopo, atual.substitui) == "ativa":
+                        antiga = self._ler_ficha_disco(escopo, atual.substitui)
+                        escrever_atomico(
+                            self._caminho_ficha(escopo, antiga.id),
+                            self._aposentar(antiga, id, instante).para_markdown(),
+                        )
+                except OSError as exc:
+                    raise ErroMemoria(
+                        f"'{id}' foi ativada, mas falhou ao aposentar '{atual.substitui}' como substituida; "
+                        f"repita 'aprovar {id}' para concluir a aposentadoria"
+                    ) from exc
             try:
                 self._reindexar_sem_lock(escopo)
             except OSError as exc:

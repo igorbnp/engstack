@@ -13,6 +13,7 @@ import sys
 import tempfile
 import unittest
 import zipfile
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -319,56 +320,73 @@ class TestAprovarAtomico(_PastaTmp):
         self.raiz.mkdir()
         self.motor = MotorMemoria(self.raiz)
         self.motor.guardar("v1", "projeto", "preferencia", "s", "Azul.")
-        self.motor.propor("v2", "projeto", "preferencia", "s", "Verde.", substitui="v1")
+        self.motor.propor(
+            "v2", "projeto", "preferencia", "s", "Verde.",
+            substitui="v1", revisar_em="2099-01-01T00:00:00Z",
+        )
         self.alvo_antiga = self.raiz / "fichas" / "v1.md"
+        self.alvo_nova = self.raiz / "fichas" / "v2.md"
 
-    def test_falha_io_na_antiga_nao_deixa_duas_ativas_e_retry_funciona(self) -> None:
+    def _ativas(self) -> list[str]:
+        return [
+            f.id
+            for f in (self.motor.obter("v1", "projeto"), self.motor.obter("v2", "projeto"))
+            if f.estado == "ativa"
+        ]
+
+    def test_falha_io_persistente_ao_gravar_nova_mantem_antiga_ativa(self) -> None:
+        original = impl_motor.escrever_atomico
+        texto_antiga_antes = self.alvo_antiga.read_text(encoding="utf-8")
+
+        def falha_nova(destino, texto):
+            if Path(destino) == self.alvo_nova:
+                raise OSError("falha simulada persistente na nova")
+            return original(destino, texto)
+
+        t0 = datetime(2027, 1, 1, tzinfo=timezone.utc)
+        t_depois = datetime(2100, 1, 1, tzinfo=timezone.utc)
+        with mock.patch.object(impl_motor, "escrever_atomico", side_effect=falha_nova):
+            with self.assertRaises(ErroMemoria) as ctx:
+                self.motor.aprovar("v2", "projeto", agora=t0)
+        self.assertIn("nao foi gravada", str(ctx.exception))
+        self.assertEqual(self.alvo_antiga.read_text(encoding="utf-8"), texto_antiga_antes)
+        self.assertEqual(self.motor.obter("v1", "projeto").estado, "ativa")
+        self.assertEqual(self.motor.obter("v2", "projeto").estado, "proposta")
+        # Mesmo depois de vencida a nova, a antiga segue ativa e nunca ha 0 ativas.
+        res = self.motor.buscar("Azul", "projeto", agora=t_depois)
+        self.assertEqual([r["id"] for r in res["resultados"]], ["v1"])
+        self.assertEqual([r["id"] for r in self.motor.listar("projeto", agora=t_depois)], ["v1"])
+        self.assertEqual(self._ativas(), ["v1"])
+
+    def test_falha_io_ao_aposentar_antiga_mantem_nova_ativa_e_retry_conclui(self) -> None:
         original = impl_motor.escrever_atomico
 
         def falha_antiga(destino, texto):
             if Path(destino) == self.alvo_antiga:
-                raise OSError("falha simulada")
+                raise OSError("falha simulada persistente na antiga")
             return original(destino, texto)
 
         with mock.patch.object(impl_motor, "escrever_atomico", side_effect=falha_antiga):
             with self.assertRaises(ErroMemoria) as ctx:
                 self.motor.aprovar("v2", "projeto")
-        self.assertIn("nao foi gravada", str(ctx.exception))
-        ativas = [f.id for f in (self.motor.obter("v1", "projeto"), self.motor.obter("v2", "projeto"))
-                  if f.estado == "ativa"]
-        self.assertEqual(ativas, ["v1"])
-        self.assertEqual(self.motor.obter("v2", "projeto").estado, "proposta")
-        self.motor.aprovar("v2", "projeto")
-        self.assertEqual(self.motor.obter("v1", "projeto").estado, "substituida")
-        self.assertEqual(self.motor.obter("v1", "projeto").extras.get("substituida_por"), "v2")
-        ativas = [f.id for f in (self.motor.obter("v1", "projeto"), self.motor.obter("v2", "projeto"))
-                  if f.estado == "ativa"]
-        self.assertEqual(ativas, ["v2"])
-
-    def test_falha_io_na_nova_restaura_antiga_com_rollback(self) -> None:
-        alvo_nova = self.raiz / "fichas" / "v2.md"
-        original = impl_motor.escrever_atomico
-        texto_antiga_antes = self.alvo_antiga.read_text(encoding="utf-8")
-
-        def falha_nova(destino, texto):
-            if Path(destino) == alvo_nova:
-                raise OSError("falha simulada na nova")
-            return original(destino, texto)
-
-        with mock.patch.object(impl_motor, "escrever_atomico", side_effect=falha_nova):
-            with self.assertRaises(ErroMemoria) as ctx:
-                self.motor.aprovar("v2", "projeto")
-        self.assertIn("restaurada como ativa", str(ctx.exception))
-        self.assertEqual(self.alvo_antiga.read_text(encoding="utf-8"), texto_antiga_antes)
+            msg = str(ctx.exception)
+            self.assertIn("v2", msg)
+            self.assertIn("aposentar", msg)
+            self.assertIn("aprovar", msg)
+            # A nova ja e ativa; a antiga fica pendente mas nunca ha 0 ativas.
+            self.assertEqual(self.motor.obter("v2", "projeto").estado, "ativa")
+            self.assertEqual(self.motor.obter("v1", "projeto").estado, "ativa")
+            self.assertEqual(self._ativas(), ["v1", "v2"])
+            self.assertIn("v2", [r["id"] for r in self.motor.buscar("Verde", "projeto")["resultados"]])
+            self.assertIn("v2", [r["id"] for r in self.motor.listar("projeto")])
+        # Liberado o disco, repetir aprovar(nova) conclui a aposentadoria.
+        self.motor.aprovar("v2", "projeto", revisao_esperada=1)
         antiga = self.motor.obter("v1", "projeto")
-        self.assertEqual((antiga.estado, antiga.revisao), ("ativa", 1))
-        self.assertNotIn("substituida_por", antiga.extras)
-        self.assertEqual(self.motor.obter("v2", "projeto").estado, "proposta")
-        res = self.motor.buscar("Azul", "projeto")
-        self.assertEqual([r["id"] for r in res["resultados"]], ["v1"])
-        self.motor.aprovar("v2", "projeto")
-        self.assertEqual(self.motor.obter("v1", "projeto").estado, "substituida")
+        self.assertEqual((antiga.estado, antiga.extras.get("substituida_por")), ("substituida", "v2"))
         self.assertEqual(self.motor.obter("v2", "projeto").estado, "ativa")
+        self.assertEqual(self._ativas(), ["v2"])
+        self.assertEqual([r["id"] for r in self.motor.listar("projeto")], ["v2"])
+        self.assertTrue(self.motor.verificar("projeto")["ok"])
 
     def test_falha_reindexacao_depois_de_gravar_informa_aprovacao_ja_gravada(self) -> None:
         with mock.patch.object(self.motor, "_reindexar_sem_lock", side_effect=OSError("falha no indice")):
@@ -388,7 +406,7 @@ class TestAprovarAtomico(_PastaTmp):
         original = impl_motor.escrever_atomico
 
         def falha(destino, texto):
-            if Path(destino) == self.alvo_antiga:
+            if Path(destino) == self.alvo_nova:
                 raise OSError("falha simulada")
             return original(destino, texto)
 
