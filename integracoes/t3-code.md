@@ -27,5 +27,5 @@
    - Nova thread solicitada em outro repositorio: use `t3_thread_launch` com o `projectId` do repositorio alvo e `workspaceStrategy: { type: "worktree", ... }`.
    - Tirar a thread atual da raiz para um branch isolado: use `t3_worktree_handoff` por ultimo no turno.
 4. Em toda delegacao, passe repositorio alvo, fronteira de arquivos, criterio de pronto e comando de prova; **nunca** inclua segredos, arquivos de ambiente ou dados pessoais no `task`. Em apps paralelos, isole tambem portas e bancos locais por worktree.
-5. Aguarde conclusao reativamente (sem loops ou polling de `task_status`) e feche a entrega com `check`, `proof verify` e verdade operacional (`PASSOU` / `FALHOU` / `NAO_MEDIDO`).
+5. Aguarde conclusao reativamente (sem loops ou polling de `task_status`) e feche a entrega com `check`, testes reais, revisao independente/sandbox e verdade operacional (`PASSOU` / `FALHOU` / `NAO_MEDIDO`).
 6. Trate a barra lateral como **Inbox Zero**: titulos `[repo] objetivo curto` (`t3_thread_update`), triagem via `t3_thread_organize` (`pin` para 3–5 ativas, `snooze` para adiadas, `settle` para concluidas, `archive` para historico) e `schedule_task` com `bindToCurrentThread: true` + `freshSession: true` para rotinas recorrentes sem multiplicar threads.

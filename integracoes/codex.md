@@ -13,7 +13,7 @@
 1. Em tarefa nao trivial, escolha o guia pela tabela de rota do `AGENTS.md` (substitui rodar `route` so para selecao de guia); para risco, impacto ou perfil use `python <engstack>/engstack.py route --intencao ... --risco ... --perfil ...` e abra so o que ele indicar.
 2. Se o usuario disser *"nao use a casa"*, passe `--modo livre` e siga direto sem carregar skills nem memoria.
 3. Antes de integrar, conforme a regra de revisao do `AGENTS.md`, use uma segunda sessao limpa do Codex como **Revisor Independente** (recebendo apenas diff, contrato e provas).
-4. Feche a entrega com `check` e `proof verify`, reportando `PASSOU`, `FALHOU` ou `NAO_MEDIDO`.
+4. Feche a entrega com `check`, testes reais e revisao independente/sandbox, reportando `PASSOU`, `FALHOU` ou `NAO_MEDIDO`.
 
 ## Armadilhas comuns
 

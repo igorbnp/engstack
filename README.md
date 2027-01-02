@@ -31,7 +31,7 @@ python engstack.py route --intencao pesquisar --risco alto --modo livre
 | **Rapido** (`--modo rapido`) | Baixo risco e reversivel | Menos skills e registros; mantem prova proporcional do efeito e verdade operacional. Risco medio/alto recomenda Casa. |
 | **Livre** (`--modo livre` / *"nao use a casa"*) | Quando quiser agir sem o metodo | Desativa metodo, memoria e orquestracao **naquela tarefa**, preservando restricoes fisicas e regras do servidor Git. |
 
-`--risco` omitido significa baixo quando Rapido foi pedido, medio em Casa; risco medio/alto declarado ou piso material acima de baixo recomenda Casa. `--impacto` e repetivel: `incerteza` e `dado-novo` (criar dado novo) elevam ao menos a medio; `dado-existente` (alterar ou apagar dado existente, aceitando tambem `alterar-dado`, `apagar-dado` e `dados-duraveis`), `contrato-publico`, `permissoes`, `efeito-externo` e `irreversivel` elevam a alto. Declare apenas efeitos reais/materialmente relevantes. `modo` e `risco` no JSON sao efetivos; `modo_solicitado`, `risco_informado` e `escalonamentos` aparecem quando ha efeitos ou escalonamento, explicando a recomendacao (`risco_informado: null` quando omitido). Livre permanece explicito e separado. A rota nao le o codigo nem concede autorizacao. Em Rapido, use a prova de efeito ja disponivel; nao se exige novo recibo nem publicacao. Se o projeto ja exige `proof verify` ou outro gate, ele continua obrigatorio.
+`--risco` omitido significa baixo quando Rapido foi pedido, medio em Casa; risco medio/alto declarado ou piso material acima de baixo recomenda Casa. `--impacto` e repetivel: `incerteza` e `dado-novo` (criar dado novo) elevam ao menos a medio; `dado-existente` (alterar ou apagar dado existente, aceitando tambem `alterar-dado`, `apagar-dado` e `dados-duraveis`), `contrato-publico`, `permissoes`, `efeito-externo` e `irreversivel` elevam a alto. Declare apenas efeitos reais/materialmente relevantes. `modo` e `risco` no JSON sao efetivos; `modo_solicitado`, `risco_informado` e `escalonamentos` aparecem quando ha efeitos ou escalonamento, explicando a recomendacao (`risco_informado: null` quando omitido). Livre permanece explicito e separado. A rota nao le o codigo nem concede autorizacao. Em Rapido, use a prova de efeito ja disponivel; nao se exige novo recibo nem publicacao. O portao real de entrega da casa e `check` + testes reais + revisao independente/sandbox; o subcomando `proof` permanece como utilitario experimental/opcional por retrocompatibilidade, nao como portao de seguranca. Se o projeto ja exige um gate proprio, ele continua obrigatorio.
 
 ## Subcomandos da CLI (`engstack.py`)
 
@@ -41,7 +41,7 @@ python engstack.py route --intencao pesquisar --risco alto --modo livre
 | `python engstack.py route --intencao <...> [--risco ...] [--perfil ...] [--modo ...] [--impacto ...]` | Devolve nivel de pesquisa (`0`, `1` ou `2`), skills, perfil e provas minimas em texto ou JSON. A tabela de rota em `AGENTS.md` e a fonte primaria para escolher o guia; o comando continua compativel para scripts e detalhes. |
 | `python engstack.py check [--repo .] [--staged] [--alterados] [--pii-config PATH]` | Procura segredo, dado pessoal e arquivo proibido no indice do Git. Diz o que nao leu e o que ficou fora. `--alterados` olha so o que mudou no indice em relacao ao HEAD. Abre os textos de ZIP e DOCX/XLSX/PPTX/ODT/JAR com teto. `--historico` varre commits antigos; `--json` para maquina. |
 | `python engstack.py audit-skill <pasta>` | Aponta sinais de ataque em skill externa (alias: `audit`). `SEM_ACHADOS` nao prova que e segura: leia antes de adotar. |
-| `python engstack.py proof <inspect\|run\|verify> ...` | Executa, inspeciona e verifica provas funcionais e contraprovas. |
+| `python engstack.py proof <inspect\|run\|verify> ...` | Utilitario experimental/opcional por retrocompatibilidade; executa, inspeciona e verifica provas funcionais sem ser portao de seguranca. |
 | `python engstack.py auditoria <preparar\|conferir\|dossie\|fechar> ...` | Divide a auditoria em partes para IA barata e junta o dossie para a IA forte; com as decisoes dela, monta o relatorio. |
 | `python engstack.py errata <registrar\|verificar\|executar\|corrigir> ...` | Registra, valida integridade e executa contraprovas de Errata. |
 | `python engstack.py memoria <operacao> ...` | Motor local do Engstack. Veja [quando consultar](skills/memoria/SKILL.md) e `python engstack.py memoria --help` para as operacoes disponiveis. |
@@ -159,9 +159,9 @@ O modelo `decisao.html` e offline e acessivel: pergunta/decisao e status, contex
 
 O modelo `ficha-tarefa.json` e o unico formato de ficha de tarefa; `memoria tarefa ler --arquivo templates/ficha-tarefa.json` o aceita. O modelo `errata.md` e o relato humano; o registro executavel de Errata e o JSON (`errata.json`) criado por `engstack.py errata registrar`, com o fluxo em [errata-concorrente.md](docs/provas/errata-concorrente.md).
 
-### Executar o exemplo de prova
+### Utilitario opcional `proof` (experimental)
 
-Na raiz do Engstack, usando o Python disponivel (em Linux sem alias, use `python3`):
+O subcomando `proof` permanece por retrocompatibilidade e fora do caminho padrao: o portao real de entrega e `check` + testes reais + revisao independente/sandbox. Na raiz do Engstack, usando o Python disponivel (em Linux sem alias, use `python3`):
 
 ```bash
 python engstack.py proof inspect templates/prova.json --json
@@ -186,7 +186,7 @@ Use um comando que execute casos positivo e negativo e retorne nao zero
 quando algum falhar. Nao inclua o proprio teste de ciclo de prova no argv
 do exemplo. `outputs: []` indica que o comando nao gera arquivos de resultado;
 o recibo e salvo separadamente. Rode `python engstack.py check --staged` para
-higiene; nao substitui a prova funcional.
+higiene e os testes reais do produto para o comportamento funcional.
 
 Errata: no commit `1e5203921d4b33108c12887057099b9877c019ca` o
 template usava `comandos`, incompatível com o campo `comando` da CLI.

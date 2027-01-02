@@ -15,6 +15,8 @@ Esta tabela é das ferramentas de prova. Um programa comum que sai com `2` costu
 
 Nunca transforme `NAO_MEDIDO` em `PASSOU`.
 
+**Portão real de entrega da casa:** `check` + testes reais + revisão independente/sandbox. O subcomando `proof` permanece apenas como utilitário experimental/opcional por retrocompatibilidade — não é portão de segurança nem passo padrão.
+
 ## Não faça
 
 - Não ative versão com evidência ausente ou recibo de outra revisão.
