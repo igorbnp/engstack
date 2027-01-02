@@ -1,6 +1,6 @@
 ---
 name: memoria
-description: Memoria local do Engstack para consultar decisoes, manter fichas de projeto e distinguir retirada de esquecimento.
+description: Use ao consultar decisoes e manter fichas (retirar ou esquecer); nao no Modo Livre nem como permissao.
 ---
 
 # Memoria
@@ -28,7 +28,7 @@ Em Casa, quando o historico puder mudar a decisao:
 python engstack.py memoria contexto "<a tarefa em uma frase>"
 ```
 
-Rode de qualquer pasta do repositorio (ou use `--raiz <projeto>` antes do subcomando). Fora de um repositorio Git e sem `--raiz`, o escopo projeto sai com codigo 2; o privado funciona, e `buscar` sem `--escopo` consulta so o privado e avisa. Projeto sem fichas nao ganha arquivo nenhum; com fichas, a consulta pode criar uma trava e refazer o indice. Se nenhuma escrita for permitida, use copia descartavel autorizada ou declare `NAO_MEDIDO`.
+Rode de qualquer pasta do repositorio, ou use `--raiz <projeto>`. Fora de um repositorio Git e sem `--raiz`, o escopo projeto sai com codigo 2; o privado funciona, e `buscar` sem `--escopo` consulta so o privado e avisa. Projeto sem fichas nao ganha arquivo nenhum; com fichas, a consulta pode criar uma trava e refazer o indice. Se nenhuma escrita for permitida, use copia descartavel autorizada ou declare `NAO_MEDIDO`.
 
 | `correspondencia` | O que fazer |
 |---|---|

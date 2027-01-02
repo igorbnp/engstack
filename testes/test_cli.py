@@ -43,7 +43,11 @@ EXPECTED_TEMPLATES = [
     "revisao.md",
     "prova.json",
     "critica.md",
+    "decisao.html",
 ]
+
+LIMITE_BYTES_SKILLS = 68447
+LIMITE_CHARS_DESCRICOES = 1664
 
 EXPECTED_INTEGRACOES = [
     "principios.md",
@@ -368,6 +372,124 @@ class TestEngstackDocumentos(unittest.TestCase):
         tpl_dir = ROOT / "templates"
         encontrados = sorted(p.name for p in tpl_dir.iterdir() if p.is_file())
         self.assertEqual(encontrados, sorted(EXPECTED_TEMPLATES))
+
+    def test_peso_e_descricoes_de_skills(self) -> None:
+        skills_dir = ROOT / "skills"
+        pastas = sorted(p.name for p in skills_dir.iterdir() if p.is_dir())
+        self.assertEqual(len(pastas), 12)
+        self.assertEqual(pastas, sorted(EXPECTED_SKILLS))
+
+        total_bytes = 0
+        total_descricoes = 0
+        links_quebrados = []
+        for nome in pastas:
+            path = skills_dir / nome / "SKILL.md"
+            bruto = path.read_bytes()
+            texto = bruto.decode("utf-8")
+            total_bytes += len(bruto)
+
+            bloco = texto.split("---", 2)[1]
+            campos = {}
+            for linha in bloco.strip().splitlines():
+                chave, sep, valor = linha.partition(":")
+                self.assertTrue(sep and valor.startswith(" "), f"{nome}: frontmatter invalido: {linha}")
+                campos[chave] = valor.strip()
+            self.assertEqual(campos.get("name"), nome)
+            descricao = campos.get("description", "")
+            self.assertTrue(
+                descricao.startswith(("Use ao ", "Use para ")),
+                f"{nome}: description deve comecar com 'Use ao ' ou 'Use para ': {descricao[:40]!r}",
+            )
+            total_descricoes += len(descricao)
+
+            for alvo in re.findall(r"\]\((?!https?:|mailto:)([^)#\s]*)(?:#[^)\s]+)?\)", texto):
+                if alvo and not (path.parent / alvo).exists():
+                    links_quebrados.append(f"{nome} -> {alvo}")
+
+        self.assertLessEqual(total_bytes, LIMITE_BYTES_SKILLS, f"soma dos 12 SKILL.md = {total_bytes} bytes")
+        self.assertLessEqual(total_descricoes, LIMITE_CHARS_DESCRICOES,
+                             f"soma das 12 descriptions = {total_descricoes} chars")
+        self.assertEqual(links_quebrados, [])
+
+    def test_template_decisao_offline(self) -> None:
+        from html.parser import HTMLParser
+
+        path = ROOT / "templates" / "decisao.html"
+        self.assertTrue(path.is_file(), "templates/decisao.html ausente")
+        texto = path.read_text(encoding="utf-8")
+        minusculo = texto.lower()
+
+        self.assertTrue(texto.startswith("<!DOCTYPE html>"))
+        self.assertIn('<html lang="pt-BR">', texto)
+        self.assertIn('<meta charset="utf-8">', texto)
+
+        estilo = re.search(r"<style[^>]*>(.*?)</style>", texto, re.S)
+        self.assertIsNotNone(estilo, "faltou bloco <style>")
+        self.assertIn("@media print", estilo.group(1))
+        self.assertRegex(
+            estilo.group(1),
+            r"section\s*\{[^}]*min-width: *0",
+            "section precisa de min-width: 0 para nao estourar viewport estreito",
+        )
+        self.assertRegex(
+            estilo.group(1),
+            r"\.tabela-envoltoria\s*\{[^}]*overflow-x: *auto",
+            "tabela precisa rolar dentro do container",
+        )
+
+        for proibido in ("<script", "<link", "@import", "fetch(", "http://", "https://"):
+            self.assertNotIn(proibido, minusculo, f"conteudo nao offline: {proibido}")
+        for atributo in ("href=", "src="):
+            self.assertNotIn(atributo, minusculo, f"referencia externa: {atributo}")
+
+        void = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
+
+        class Coletor(HTMLParser):
+            def __init__(self) -> None:
+                super().__init__(convert_charrefs=True)
+                self.pilha: list[str] = []
+                self.erros: list[str] = []
+                self.doctype: str | None = None
+                self.tags: list[str] = []
+                self.html_attrs: dict[str, str | None] = {}
+
+            def handle_decl(self, decl: str) -> None:
+                self.doctype = decl
+
+            def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+                self.tags.append(tag)
+                if tag == "html":
+                    self.html_attrs = dict(attrs)
+                if tag not in void:
+                    self.pilha.append(tag)
+
+            def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+                self.tags.append(tag)
+                if tag == "html":
+                    self.html_attrs = dict(attrs)
+
+            def handle_endtag(self, tag: str) -> None:
+                if tag in void:
+                    return
+                if not self.pilha or self.pilha[-1] != tag:
+                    self.erros.append(f"fechamento de <{tag}> nao combina com {self.pilha[-1:]}")
+                else:
+                    self.pilha.pop()
+
+        coletor = Coletor()
+        coletor.feed(texto)
+        coletor.close()
+        self.assertEqual((coletor.doctype or "").lower(), "doctype html")
+        self.assertEqual(coletor.html_attrs.get("lang"), "pt-BR")
+        self.assertEqual(coletor.erros, [])
+        self.assertEqual(coletor.pilha, [], "tags abertas sem fechamento")
+        for tag in ("html", "head", "body", "style", "main", "section", "table"):
+            self.assertIn(tag, coletor.tags, f"tag semantica ausente: <{tag}>")
+
+        for termo in ("Pergunta", "Status", "Fato verificado", "Premissa", "Manter", "Corrigir",
+                      "Substituir", "Critério comum", "Perdas", "Custo", "Porta de mão única",
+                      "Evidência", "Contraprova", "NAO_MEDIDO", "Escolha do dono"):
+            self.assertIn(termo, texto, f"bloco obrigatorio ausente: {termo}")
 
     def test_modelo_ficha_tarefa_json_e_lido_pela_cli(self) -> None:
         proc = _run_cli("memoria", "tarefa", "ler", "--arquivo", "templates/ficha-tarefa.json")

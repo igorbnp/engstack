@@ -115,7 +115,7 @@ engstack/
   LICENSE                # MIT (Engstack Contributors)
   engstack.py            # CLI unificada (stdlib + Git)
   skills/<nome>/SKILL.md # skills enxutas por assunto
-  templates/             # 7 templates prontos (contrato, ADR, tarefa, errata, revisao, prova, critica)
+  templates/             # 8 templates prontos (contrato, ADR, tarefa, errata, revisao, prova, critica, decisao)
   integracoes/           # 7 guias de integracao (principios, entrada minima, Codex, Claude, OpenCode, T3 Code, testes)
   perfis/                # Guias dos 8 perfis de plataforma
   ferramentas/           # Implementacoes de seguranca, qualidade e memoria
@@ -151,7 +151,9 @@ Guias modulares sob demanda (carregados apenas quando a superficie ou o risco ex
 
 ## Templates (`templates/`)
 
-`contrato.md`, `adr.md`, `ficha-tarefa.json`, `errata.md`, `revisao.md`, `prova.json`, `critica.md`.
+`contrato.md`, `adr.md`, `ficha-tarefa.json`, `errata.md`, `revisao.md`, `prova.json`, `critica.md`, `decisao.html`.
+
+O modelo `decisao.html` e offline e acessivel: pergunta/decisao e status, contexto com fato verificado x premissa, opcoes manter/corrigir/substituir pelo mesmo criterio (perdas, custo e porta de mao unica), evidencia/contraprova, area `NAO_MEDIDO` e escolha do dono.
 
 O modelo `ficha-tarefa.json` e o unico formato de ficha de tarefa; `memoria tarefa ler --arquivo templates/ficha-tarefa.json` o aceita. O modelo `errata.md` e o relato humano; o registro executavel de Errata e o JSON (`errata.json`) criado por `engstack.py errata registrar`, com o fluxo em [errata-concorrente.md](docs/provas/errata-concorrente.md).
 
