@@ -27,6 +27,7 @@ INTENCOES = (
     "entregar",
     "enxugar",
     "otimizar-ia",
+    "memoria",
 )
 
 RISCOS = ("baixo", "medio", "alto")
@@ -48,6 +49,10 @@ MODOS = ("casa", "rapido", "livre")
 # Nao detectam efeitos no codigo nem concedem autoridade para a acao.
 _PISOS_IMPACTO = {
     "incerteza": "medio",
+    "dado-novo": "medio",
+    "dado-existente": "alto",
+    "alterar-dado": "alto",
+    "apagar-dado": "alto",
     "dados-duraveis": "alto",
     "contrato-publico": "alto",
     "permissoes": "alto",
@@ -66,6 +71,7 @@ _NIVEL_PESQUISA: dict[str, dict[str, int]] = {
     "entregar": {"baixo": 0, "medio": 1, "alto": 2},
     "enxugar": {"baixo": 0, "medio": 1, "alto": 2},
     "otimizar-ia": {"baixo": 1, "medio": 2, "alto": 2},
+    "memoria": {"baixo": 0, "medio": 1, "alto": 2},
 }
 
 _DESCRICAO_PESQUISA: dict[int, str] = {
@@ -84,6 +90,7 @@ _SKILLS_POR_INTENCAO: dict[str, list[str]] = {
     "entregar": ["provar", "seguranca", "revisar"],
     "enxugar": ["enxugar", "revisar", "provar"],
     "otimizar-ia": ["otimizar-ia", "pesquisar", "provar"],
+    "memoria": ["memoria"],
 }
 
 _SKILLS_RAPIDO: dict[str, list[str]] = {
@@ -96,6 +103,7 @@ _SKILLS_RAPIDO: dict[str, list[str]] = {
     "entregar": ["provar"],
     "enxugar": ["enxugar"],
     "otimizar-ia": ["otimizar-ia"],
+    "memoria": ["memoria"],
 }
 
 _PROVAS_POR_INTENCAO: dict[str, list[str]] = {
@@ -111,6 +119,11 @@ _PROVAS_POR_INTENCAO: dict[str, list[str]] = {
         "ao otimizar o fluxo, custo por entrega aceita e qualidade por etapa",
     ],
     "otimizar-ia": ["linha de base medida", "1 variavel por vez com controles intercalados", "teto de memoria"],
+    "memoria": [
+        "contexto carregado em ~5 fichas / ~1000 tokens",
+        "nenhum segredo gravado nem item retirado/esquecido volta em buscar",
+        "decisao critica reconferida no codigo real",
+    ],
 }
 
 # Um arquivo por assunto: leva direto ao guia, sem passar por indice.
@@ -126,6 +139,7 @@ _GUIA_POR_ASSUNTO: dict[str, str] = {
     "documentacao": "docs/repertorio/documentacao/README.md",
     "entrega": "docs/repertorio/automacao-entrega/README.md",
     "producao": "skills/seguranca/prontidao.md",
+    "memoria": "skills/memoria/SKILL.md",
 }
 
 # Prova do efeito em Rapido, sem impor artefatos ou publicacao de Casa.
@@ -139,6 +153,7 @@ _PROVAS_RAPIDO: dict[str, list[str]] = {
     "entregar": ["check limpo (--staged ou repo)", "prova do resultado entregue (reusar a existente)"],
     "enxugar": ["comparacao antes/depois com contraprova de comportamento preservado"],
     "otimizar-ia": ["comparacao antes/depois com controle"],
+    "memoria": ["consulta ou ficha registrada com escopo e fonte"],
 }
 
 _PROVAS_RISCO_ALTO = [

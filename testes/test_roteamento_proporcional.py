@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -14,7 +15,203 @@ if str(ROOT) not in sys.path:
 
 import engstack  # noqa: E402
 
-INTENCOES = ("pesquisar", "planejar", "construir", "criar", "revisar", "auditar", "entregar", "enxugar", "otimizar-ia")
+INTENCOES = engstack.INTENCOES
+LIMITE_BYTES_TABELA = 1300
+LIMITE_BYTES_AGENTS = 9500
+LIMITE_BYTES_SKILLS = 68447
+
+# Caminhos-base da tabela (guia principal + apoios), na ordem em que aparecem.
+CAMINHOS_BASE = {
+    "pesquisar": ("skills/pesquisar/SKILL.md",),
+    "planejar": (
+        "skills/planejar/SKILL.md",
+        "skills/pesquisar/SKILL.md",
+        "skills/orquestrar/SKILL.md",
+    ),
+    "construir": (
+        "skills/construir/SKILL.md",
+        "skills/provar/SKILL.md",
+        "skills/seguranca/SKILL.md",
+    ),
+    "criar": (
+        "skills/criar/SKILL.md",
+        "skills/construir/SKILL.md",
+        "skills/provar/SKILL.md",
+    ),
+    "revisar": (
+        "skills/revisar/SKILL.md",
+        "skills/seguranca/SKILL.md",
+        "skills/provar/SKILL.md",
+    ),
+    "auditar": (
+        "skills/auditar/SKILL.md",
+        "skills/revisar/SKILL.md",
+        "skills/seguranca/SKILL.md",
+        "skills/pesquisar/SKILL.md",
+        "skills/provar/SKILL.md",
+    ),
+    "entregar": (
+        "skills/provar/SKILL.md",
+        "skills/seguranca/SKILL.md",
+        "skills/revisar/SKILL.md",
+    ),
+    "enxugar": (
+        "skills/enxugar/SKILL.md",
+        "skills/revisar/SKILL.md",
+        "skills/provar/SKILL.md",
+    ),
+    "otimizar-ia": (
+        "skills/otimizar-ia/SKILL.md",
+        "skills/pesquisar/SKILL.md",
+        "skills/provar/SKILL.md",
+    ),
+    "memoria": ("skills/memoria/SKILL.md",),
+}
+EXTRAS_BASE = {
+    "construir": ("perfis/",),
+    "criar": ("skills/criar/<assunto>.md",),
+    "entregar": ("perfis/entrega.md",),
+}
+PLACEHOLDER_ASSUNTO = "skills/criar/<assunto>.md"
+
+# Dez tarefas reais da Fila 20: todos os fluxos da tabela de 8 linhas,
+# incluindo criar/alterar ou apagar dado e memoria.
+CASOS_FILA_20 = (
+    {"tarefa": "pesquisar como uma API externa se comporta", "intencoes": ("pesquisar",),
+     "caminhos": {"pesquisar": CAMINHOS_BASE["pesquisar"]}, "args": ()},
+    {"tarefa": "planejar arquitetura e alternativas", "intencoes": ("planejar",),
+     "caminhos": {"planejar": CAMINHOS_BASE["planejar"]},
+     "guias": ("docs/repertorio/arquitetura/catalogo.md",), "args": ("--assunto", "arquitetura")},
+    {"tarefa": "criar bloco de notas novo (dado novo = risco medio)", "intencoes": ("construir",),
+     "caminhos": {"construir": CAMINHOS_BASE["construir"]},
+     "args": ("--modo", "rapido", "--impacto", "dado-novo"), "modo": "casa", "risco": "medio"},
+    {"tarefa": "alterar ou apagar dado existente (risco alto)", "intencoes": ("construir",),
+     "caminhos": {"construir": CAMINHOS_BASE["construir"]},
+     "dinamicos": ("skills/pesquisar/SKILL.md", "skills/orquestrar/SKILL.md"),
+     "contrato": "perfis/entrega.md",
+     "args": ("--modo", "rapido", "--impacto", "dado-existente"), "modo": "casa", "risco": "alto"},
+    {"tarefa": "criar tela de app", "intencoes": ("criar",),
+     "caminhos": {"criar": CAMINHOS_BASE["criar"]},
+     "guias": ("skills/criar/tela.md",), "args": ("--assunto", "tela")},
+    {"tarefa": "revisar ou auditar antes de integrar", "intencoes": ("revisar", "auditar"),
+     "caminhos": {"revisar": CAMINHOS_BASE["revisar"], "auditar": CAMINHOS_BASE["auditar"]},
+     "args": ()},
+    {"tarefa": "entregar e publicar versao", "intencoes": ("entregar",),
+     "caminhos": {"entregar": CAMINHOS_BASE["entregar"]},
+     "contrato": "perfis/entrega.md", "args": ()},
+    {"tarefa": "enxugar fluxo e codigo", "intencoes": ("enxugar",),
+     "caminhos": {"enxugar": CAMINHOS_BASE["enxugar"]}, "args": ()},
+    {"tarefa": "otimizar modelo de IA local", "intencoes": ("otimizar-ia",),
+     "caminhos": {"otimizar-ia": CAMINHOS_BASE["otimizar-ia"]}, "args": ()},
+    {"tarefa": "consultar ou manter memoria", "intencoes": ("memoria",),
+     "caminhos": {"memoria": CAMINHOS_BASE["memoria"]}, "args": ()},
+)
+
+
+def _ler_tabela_de_rota(agents_text: str) -> tuple[str, list[tuple[str, str]]]:
+    linhas = agents_text.splitlines()
+    inicio = next(i for i, linha in enumerate(linhas) if linha.startswith("| Fluxo |"))
+    bloco: list[str] = []
+    for linha in linhas[inicio:]:
+        if not linha.startswith("|"):
+            break
+        bloco.append(linha)
+    if len(bloco) < 2 or not re.fullmatch(r"\|(?:\s*---\s*\|)+", bloco[1]):
+        raise AssertionError("tabela de roteamento sem separador valido")
+    rotulos: list[tuple[str, str]] = []
+    for linha in bloco[2:]:
+        celulas = [c.strip() for c in linha.strip("|").split("|")]
+        if len(celulas) != 2:
+            raise AssertionError(f"linha da tabela fora do formato de 2 colunas: {linha}")
+        rotulos.append((celulas[0], celulas[1]))
+    return "\n".join(bloco), rotulos
+
+
+def _validar_caminho_citado(alvo: str) -> None:
+    if alvo == PLACEHOLDER_ASSUNTO:
+        guias_criar = sorted({
+            caminho for caminho in engstack._GUIA_POR_ASSUNTO.values()
+            if caminho.startswith("skills/criar/")
+        })
+        if not guias_criar:
+            raise AssertionError("tabela cita placeholder sem guias de assunto")
+        for caminho in guias_criar:
+            if not (ROOT / caminho).is_file():
+                raise AssertionError(f"guia de assunto citado na tabela nao existe: {caminho}")
+        return
+    if "<" in alvo or ">" in alvo:
+        raise AssertionError(f"placeholder de caminho desconhecido na tabela: {alvo}")
+    destino = ROOT / alvo
+    if alvo.endswith("/"):
+        if not destino.is_dir():
+            raise AssertionError(f"diretorio citado na tabela nao existe: {alvo}")
+    elif not destino.is_file():
+        raise AssertionError(f"arquivo citado na tabela nao existe: {alvo}")
+
+
+def _validar_tabela_roteamento(agents_text: str) -> dict[str, dict[str, tuple[str, ...]]]:
+    _tabela, linhas = _ler_tabela_de_rota(agents_text)
+    if len(linhas) != 8:
+        raise AssertionError("tabela de roteamento deve ter 8 linhas de dados")
+
+    # Todo caminho de skill, doc ou perfil citado na tabela precisa existir.
+    for fluxo, celula in linhas:
+        for coluna in (fluxo, celula):
+            for alvo in re.findall(r"`([^`]+)`", coluna):
+                if alvo in INTENCOES:
+                    continue
+                if alvo.startswith(("skills/", "docs/", "perfis/")) or "/" in alvo:
+                    _validar_caminho_citado(alvo)
+                else:
+                    raise AssertionError(f"token nao reconhecido na tabela: {alvo}")
+
+    grupos: dict[str, dict[str, tuple[str, ...]]] = {}
+    ordem: list[str] = []
+    for fluxo, celula in linhas:
+        tokens_fluxo = re.findall(r"`([^`]+)`", fluxo)
+        desconhecidos = [t for t in tokens_fluxo if t not in INTENCOES]
+        if desconhecidos:
+            raise AssertionError(f"intencao desconhecida na tabela: {desconhecidos}")
+        intencoes = [t for t in tokens_fluxo if t in INTENCOES]
+        if not intencoes or len(intencoes) != len(set(intencoes)):
+            raise AssertionError(f"fluxo sem intencoes unicas: {fluxo}")
+        ordem.extend(intencoes)
+        partes = [parte.strip() for parte in celula.split(";")]
+        if len(intencoes) > 1:
+            if len(partes) != len(intencoes):
+                raise AssertionError(
+                    f"grupos por intencao mal separados em `{fluxo}`: "
+                    f"{len(partes)} partes para {len(intencoes)} intencoes"
+                )
+            pares = [(intencao, partes[i], ()) for i, intencao in enumerate(intencoes)]
+        else:
+            pares = [(intencoes[0], partes[0], tuple(partes[1:]))]
+        for intencao, parte_skills, partes_extras in pares:
+            alvos = re.findall(r"`([^`]+)`", parte_skills)
+            for alvo in alvos:
+                if not re.fullmatch(r"skills/[^/]+/SKILL\.md", alvo):
+                    raise AssertionError(f"caminho de skill invalido para `{intencao}`: {alvo}")
+            esperado_skills = CAMINHOS_BASE[intencao]
+            if tuple(alvos) != esperado_skills:
+                raise AssertionError(
+                    f"tabela divergente para `{intencao}`: "
+                    f"esperado {esperado_skills}, obtido {tuple(alvos)}"
+                )
+            extras: list[str] = []
+            for parte_extra in partes_extras:
+                extras.extend(re.findall(r"`([^`]+)`", parte_extra))
+            esperado_extras = EXTRAS_BASE.get(intencao, ())
+            if tuple(extras) != esperado_extras:
+                raise AssertionError(
+                    f"extras divergentes para `{intencao}`: "
+                    f"esperado {esperado_extras}, obtido {tuple(extras)}"
+                )
+            grupos[intencao] = {"skills": tuple(alvos), "extras": tuple(extras)}
+    if tuple(ordem) != tuple(INTENCOES):
+        raise AssertionError(f"ordem/intencoes da tabela divergem: {tuple(ordem)}")
+    if set(grupos) != set(INTENCOES):
+        raise AssertionError(f"intencoes ausentes da tabela: {set(INTENCOES) - set(grupos)}")
+    return grupos
 
 
 def rota(*args: str, intencao: str = "construir") -> dict:
@@ -266,3 +463,115 @@ class RoteamentoProporcional(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 2)
         self.assertFalse(proc.stdout)
+
+    def test_intencao_e_assunto_memoria_sem_guia_errado(self):
+        casa = rota(intencao="memoria")
+        self.assertEqual(casa["skills"], ["memoria"])
+        self.assertEqual(casa["skills_caminhos"], ["skills/memoria/SKILL.md"])
+        self.assertNotIn("guias", casa)
+        self.assertEqual(rota("--modo", "rapido", intencao="memoria")["skills"], ["memoria"])
+        com_assunto = rota("--assunto", "memoria", intencao="memoria")
+        self.assertEqual(com_assunto["skills"], ["memoria"])
+        self.assertEqual(com_assunto["guias"], ["skills/memoria/SKILL.md"])
+        self.assertEqual(rota_cli(intencao="memoria")["skills"], ["memoria"])
+
+    def test_tabela_enxuta_e_orcamento_de_agentes_e_skills(self):
+        texto = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertLess(len(texto.splitlines()), 60)
+        self.assertLessEqual(len(texto.encode("utf-8")), LIMITE_BYTES_AGENTS)
+        tabela, linhas = _ler_tabela_de_rota(texto)
+        self.assertEqual(len(linhas), 8, "tabela de roteamento deve ter 8 linhas de dados")
+        self.assertLessEqual(len(tabela.encode("utf-8")), LIMITE_BYTES_TABELA)
+        self.assertIn("dado novo = medio", tabela)
+        self.assertIn("alterar/apagar dado existente = alto", tabela)
+        grupos = _validar_tabela_roteamento(texto)
+        self.assertEqual(tuple(grupos), INTENCOES)
+        for intencao, grupo in grupos.items():
+            with self.subTest(intencao=intencao):
+                self.assertEqual(grupo["skills"], CAMINHOS_BASE[intencao])
+                self.assertEqual(grupo["extras"], EXTRAS_BASE.get(intencao, ()))
+
+        skills = sorted((ROOT / "skills").glob("*/SKILL.md"))
+        self.assertEqual(len(skills), 12)
+        self.assertLessEqual(sum(p.stat().st_size for p in skills), LIMITE_BYTES_SKILLS)
+        for nome in INTENCOES:
+            if nome == "entregar":
+                continue
+            self.assertTrue((ROOT / "skills" / nome / "SKILL.md").is_file(), nome)
+
+    def test_dez_casos_fila20_tabela_e_roteador_concordam(self):
+        self.assertEqual(len(CASOS_FILA_20), 10)
+        grupos = _validar_tabela_roteamento((ROOT / "AGENTS.md").read_text(encoding="utf-8"))
+        for caso in CASOS_FILA_20:
+            with self.subTest(tarefa=caso["tarefa"]):
+                for intencao in caso["intencoes"]:
+                    grupo = grupos[intencao]
+                    esperado_tabela = tuple(caso["caminhos"][intencao])
+                    self.assertEqual(grupo["skills"], esperado_tabela)
+                    dados = rota(*caso["args"], intencao=intencao)
+                    esperado_rota = (*esperado_tabela, *caso.get("dinamicos", ()))
+                    self.assertEqual(tuple(dados["skills_caminhos"]), esperado_rota)
+                    self.assertEqual(dados.get("contrato_entrega"), caso.get("contrato"))
+                    if "risco" in caso:
+                        self.assertEqual(dados["risco"], caso["risco"])
+                        self.assertEqual(dados["modo"], caso["modo"])
+                    self.assertEqual(dados.get("guias", []), list(caso.get("guias", ())))
+                    for guia in dados.get("guias", []):
+                        self.assertTrue((ROOT / guia).is_file(), guia)
+
+    def _texto_agents_valido(self) -> str:
+        texto = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        _validar_tabela_roteamento(texto)
+        return texto
+
+    def test_validador_recusa_inversao_revisar_auditar(self):
+        texto = self._texto_agents_valido()
+        original = (
+            "`skills/revisar/SKILL.md`, `skills/seguranca/SKILL.md`, `skills/provar/SKILL.md`; "
+            "`skills/auditar/SKILL.md`, `skills/revisar/SKILL.md`, `skills/seguranca/SKILL.md`, "
+            "`skills/pesquisar/SKILL.md`, `skills/provar/SKILL.md`"
+        )
+        invertido = (
+            "`skills/auditar/SKILL.md`, `skills/revisar/SKILL.md`, `skills/seguranca/SKILL.md`, "
+            "`skills/pesquisar/SKILL.md`, `skills/provar/SKILL.md`; "
+            "`skills/revisar/SKILL.md`, `skills/seguranca/SKILL.md`, `skills/provar/SKILL.md`"
+        )
+        self.assertEqual(texto.count(original), 1)
+        adulterado = texto.replace(original, invertido)
+        with self.assertRaisesRegex(AssertionError, "revisar"):
+            _validar_tabela_roteamento(adulterado)
+
+    def test_validador_recusa_troca_de_apoio_seguranca_por_memoria(self):
+        texto = self._texto_agents_valido()
+        original = "`skills/construir/SKILL.md`, `skills/provar/SKILL.md`, `skills/seguranca/SKILL.md`"
+        adulterado_linha = original.replace("`skills/seguranca/SKILL.md`", "`skills/memoria/SKILL.md`")
+        self.assertEqual(texto.count(original), 1)
+        adulterado = texto.replace(original, adulterado_linha)
+        with self.assertRaisesRegex(AssertionError, "construir"):
+            _validar_tabela_roteamento(adulterado)
+
+    def test_validador_recusa_perfil_inexistente_na_tabela(self):
+        texto = self._texto_agents_valido()
+        original = (
+            "| `entregar` / publicar | `skills/provar/SKILL.md`, `skills/seguranca/SKILL.md`, "
+            "`skills/revisar/SKILL.md`; `perfis/entrega.md` |"
+        )
+        adulterado_linha = original.replace("`perfis/entrega.md`", "`perfis/entrega-inexistente.md`")
+        self.assertEqual(texto.count(original), 1)
+        adulterado = texto.replace(original, adulterado_linha)
+        with self.assertRaisesRegex(AssertionError, "perfis/entrega-inexistente.md"):
+            _validar_tabela_roteamento(adulterado)
+
+    def test_risco_de_dado_separa_novo_de_existente(self):
+        novo = rota("--modo", "rapido", "--impacto", "dado-novo")
+        self.assertEqual(novo["risco"], "medio")
+        self.assertEqual(novo["modo"], "casa")
+        self.assertTrue(novo["escalonamentos"])
+        self.assertIn("dado-novo", novo["impactos"])
+        for nome in ("dado-existente", "alterar-dado", "apagar-dado", "dados-duraveis"):
+            with self.subTest(impacto=nome):
+                alto = rota("--modo", "rapido", "--impacto", nome)
+                self.assertEqual(alto["risco"], "alto")
+                self.assertEqual(alto["modo"], "casa")
+                self.assertIn(nome, alto["impactos"])
+        self.assertEqual(rota("--risco", "baixo", "--impacto", "dado-existente")["risco"], "alto")

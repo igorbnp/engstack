@@ -10,7 +10,7 @@
 
 ## Fluxo sugerido no OpenCode
 
-1. Em tarefa nao trivial, rode `python <engstack>/engstack.py route --intencao ... --risco ... --perfil ...` e abra so o que ele indicar.
+1. Em tarefa nao trivial, escolha o guia pela tabela de rota do `AGENTS.md` (substitui rodar `route` so para selecao de guia); para risco, impacto, perfil ou detalhes use `python <engstack>/engstack.py route --intencao ... --risco ... --perfil ...` e abra so o que ele indicar.
 2. Ao clonar o projeto, rode `python <engstack>/engstack.py doctor` uma vez.
 3. Para melhorar um modelo local no OpenCode, siga `skills/otimizar-ia/SKILL.md` (1 variavel por vez, controles intercalados, teto de memoria e gate de contexto longo).
 4. Ao receber pedido *"nao use a casa"*, desative metodo, memoria e orquestracao na tarefa mantendo seguranca basica e regras do Git.
