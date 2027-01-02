@@ -1,13 +1,16 @@
 # Errata: como registrar e provar
 
+O relato humano fica em `templates/errata.md`; `engstack.py errata` lê e grava o registro JSON `errata.json` (schema v1). Rode da raiz do repositório e troque os valores entre `<...>` pelos reais.
+
 1. Escolha a trava no nível mais alto possível: arquitetura, tipo ou contrato, `check` ou lint, teste, texto.
 2. Tire do repositório os exemplos do padrão que falhou, para ninguém copiar.
 3. Confirme que a trava reprova o erro real:
 
 ```sh
-python engstack.py errata registrar --registro errata.json --id ERR-001 --titulo "Resumo da falha" --commit-defeituoso 0123456 --teste testes/test_repro.py -- python -m unittest testes.test_repro
+python engstack.py errata registrar --registro errata.json --id ERR-001 --titulo "Resumo da falha" --commit-defeituoso <SHA-DO-COMMIT-DEFEITUOSO> --teste testes/test_repro.py -- python -m unittest testes.test_repro
 python engstack.py errata verificar --registro errata.json
-python engstack.py errata executar --registro errata.json --id ERR-001
+python engstack.py errata executar --registro errata.json --id ERR-001 --antes
+python engstack.py errata corrigir --registro errata.json --id ERR-001 --commit-correcao <SHA-DO-COMMIT-CORRIGIDO>
 ```
 
 ## Vários escritores no mesmo registro

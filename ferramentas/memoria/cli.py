@@ -14,6 +14,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from ferramentas.seguranca import staged_audit
 from .ficha_tarefa import (
     FichaTarefa, atualizar_ficha_tarefa, carregar_ficha_tarefa, registrar_efeito_ficha_tarefa,
     salvar_ficha_tarefa,
@@ -74,9 +75,10 @@ def _avisar_ignoradas(itens: list[str]) -> None:
 def _nome_git(raiz: Path) -> str:
     """Nome configurado no Git; vazio se nao houver ou se for um e-mail."""
     try:
-        res = subprocess.run(["git", "-C", str(raiz), "config", "user.name"],
-                             capture_output=True, text=True, encoding="utf-8", timeout=10)
-    except (OSError, UnicodeDecodeError, subprocess.TimeoutExpired):
+        res = subprocess.run([staged_audit.caminho_git(), "-C", str(raiz), "config", "user.name"],
+                             capture_output=True, text=True, encoding="utf-8", timeout=10,
+                             env=staged_audit.git_env())
+    except (OSError, UnicodeDecodeError, subprocess.TimeoutExpired, staged_audit.GitNaoMedido):
         return ""
     nome = res.stdout.strip() if res.returncode == 0 else ""
     return "" if "@" in nome else nome
@@ -228,9 +230,12 @@ def cli_memoria(argv: list[str] | None = None) -> int:
             fluxo.reconfigure(encoding="utf-8")
     parser = _construir_parser()
     bruto = list(sys.argv[1:] if argv is None else argv)
-    # --json vale em qualquer posicao, como nos outros comandos da casa.
-    como_json = "--json" in bruto
-    bruto = [a for a in bruto if a != "--json"]
+    # --json vale em qualquer posicao antes do separador '--', como nos outros comandos da casa.
+    # Depois de '--' tudo e argumento literal e nunca pode ser removido.
+    separador = bruto.index("--") if "--" in bruto else len(bruto)
+    prefixo, resto = bruto[:separador], bruto[separador:]
+    como_json = "--json" in prefixo
+    bruto = [a for a in prefixo if a != "--json"] + resto
     try:
         args = parser.parse_args(bruto)
         args.json = como_json

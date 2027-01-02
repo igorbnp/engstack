@@ -577,7 +577,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_errata = sub.add_parser(
         "errata",
-        help="Registra, verifica ou executa contraprovas de Errata (registrar|verificar|executar).",
+        help="Registra, verifica ou executa contraprovas de Errata (registrar|verificar|executar|corrigir).",
         add_help=False,
     )
     p_errata.add_argument("errata_args", nargs=argparse.REMAINDER)
@@ -595,7 +595,18 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _configurar_saida() -> None:
+    """Mantem a saida em UTF-8 em qualquer console (cp1252 no Windows quebrava JSON)."""
+    for fluxo in (sys.stdout, sys.stderr):
+        if hasattr(fluxo, "reconfigure"):
+            try:
+                fluxo.reconfigure(encoding="utf-8", errors="backslashreplace")
+            except (ValueError, OSError):
+                pass
+
+
 def main(argv: list[str] | None = None) -> int:
+    _configurar_saida()
     raw = list(sys.argv[1:] if argv is None else argv)
     if raw and raw[0] in {"proof", "errata", "memoria", "check", "auditoria"}:
         if raw[0] == "auditoria":

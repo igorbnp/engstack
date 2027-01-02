@@ -45,7 +45,7 @@ Guarde o que custaria caro redescobrir: a decisao **e o motivo**, a restricao do
 - Fraca: "usar cursor". Boa: "Listagens usam cursor: offset repetiu itens quando entravam registros novos".
 - `lembrar "<texto>" --origem "<de onde veio>"` grava ativa, com id automatico.
 - `propor` deixa a candidata fora da busca ate `aprovar`. Use quando a afirmacao ainda precisa de confirmacao do dono.
-- Mudou? `substituir --antigo A --novo B --revisao-esperada N` (a revisao aparece em `listar`). Nunca deixe as duas valendo.
+- Mudou? `substituir --antigo A --novo B --revisao-esperada N --origem S --corpo "texto novo"` (a revisao aparece em `listar`; opcionais: `--escopo`, `--tipo`, `--titulo`, `--revisar-em`, `--tag`). Nunca deixe as duas valendo.
 - Vale por um tempo? `--revisar-em 2027-01-31`.
 - Deixou de valer? `retirar` (o Git guarda o historico). Dado privado que precisa sumir? `esquecer`. Se o id so existe numa copia antiga, `esquecer --bloquear` registra o esquecimento para ele nao voltar numa restauracao.
 

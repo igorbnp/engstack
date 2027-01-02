@@ -1,6 +1,6 @@
 ---
 name: provar
-description: Separa check de proof, exige Errata executavel, provas positivas/negativas e saude funcional real.
+description: Use ao provar uma entrega antes de declarar PASSOU; separa check de proof, exige Errata executavel, provas positivas/negativas e saude funcional real.
 ---
 
 # Provar
@@ -35,10 +35,10 @@ description: Separa check de proof, exige Errata executavel, provas positivas/ne
    - **Telas, UI, 2D/3D e jogos ([prova-pratica-visual.md](../../docs/provas/prova-pratica-visual.md)):** abra o app/pagina/cena real com renderizacao ativa, capture e inspecione visualmente os estados criticos (desktop, compacto, alto contraste/escala e renderers suportados) e teste interacao real. Sem display/GPU, declare a camada visual como `NAO_MEDIDO` — nunca promova `--headless` a `PASSOU` visual.
    - Se não estiver claro o que ainda passaria com o comportamento errado, escolha pelo risco no [repertório de testes](../../docs/repertorio/qualidade/catalogo.md) e registre qual controle separa o correto do defeituoso. Consulta opcional, sem ferramentas obrigatórias.
    - Quando houver receita de teste, inclua seus bytes nos `inputs` da prova; distinga receita desatualizada, falha no teste e regressao observada. Omitido fica `NAO_MEDIDO`.
-3. **Errata executavel (`templates/errata.md`, `engstack.py errata`)**: ao corrigir um bug real, escreva uma contraprova que:
+3. **Errata executavel (`templates/errata.md` para o relato e `errata.json` para o registro JSON do `engstack.py errata`)**: ao corrigir um bug real, escreva uma contraprova que:
    - **reprova** no commit/estado defeituoso exato;
    - **passa** no commit corrigido.
-   - Confira as duas pontas com `errata executar --antes` e registre a correcao com `errata corrigir`.
+   - Registre no JSON (`errata.json`) e confira as duas pontas com o fluxo `errata` (`--registro errata.json`, `executar --antes`, `corrigir --commit-correcao`); o modelo Markdown e relato humano, nao registro da CLI. Guia: [errata-concorrente.md](../../docs/provas/errata-concorrente.md).
    - **Escada de correcao**: na 2a ocorrencia da mesma classe de defeito, promova a trava no nivel mais alto viavel (**arquitetura -> tipo/contrato -> check/lint -> teste -> doc por ultimo**), remova os exemplos antigos do padrao quebrado no repositorio e prove que a nova trava reprova o defeito real.
 4. **Chaos local em pontos criticos ([chaos.md](chaos.md))**: em mudancas de risco alto ou dominio critico, ataque o diff localmente com mocks e dados 100% sinteticos (producao somente-leitura), classifique `KILLED` / `SURVIVED` / `INCONCLUSIVE` e promova ataques uteis a regressoes permanentes.
 5. **Telemetria e saude sem ilusao**: em checagens de servico/release (Golden Signals e SLO burn), nunca faca media de percentis, exija janela completa/fresca e volume minimo; dado ausente ou atrasado e `UNKNOWN` (`NAO_MEDIDO`), nunca zero e nunca limpa incidente aberto.

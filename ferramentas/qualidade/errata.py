@@ -23,7 +23,7 @@ import sys
 import tempfile
 from typing import Any
 
-from ferramentas.seguranca import safety
+from ferramentas.seguranca import safety, staged_audit
 
 _HEX_SHA_RX = re.compile(r"^[0-9a-fA-F]{7,40}$")
 _REGISTRY_LOCK_TIMEOUT_S = 10.0
@@ -219,16 +219,13 @@ def _resolver_python(argv: list[str]) -> list[str]:
 
 def _git(pasta: pathlib.Path, *args: str) -> subprocess.CompletedProcess[bytes]:
     # Variaveis herdadas de um hook apontariam para outro repositorio.
-    env = {
-        k: v for k, v in os.environ.items()
-        if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR")
-    }
+    env = staged_audit.git_env()
     env["LC_ALL"] = "C"
     try:
         return subprocess.run(
-            ["git", "-C", str(pasta), *args], capture_output=True, env=env, timeout=60, shell=False,
+            [staged_audit.caminho_git(), "-C", str(pasta), *args], capture_output=True, env=env, timeout=60, shell=False,
         )
-    except (OSError, subprocess.TimeoutExpired) as exc:
+    except (OSError, subprocess.TimeoutExpired, staged_audit.GitNaoMedido) as exc:
         raise ErrataError(f"falha ao executar git: {exc.__class__.__name__}") from exc
 
 

@@ -1,6 +1,6 @@
 ---
 name: planejar
-description: Fecha contrato curto (resultado, autoridade, efeito proibido), ADRs, fatias reversiveis e ficha duravel de tarefa.
+description: Use ao planejar mudanca media ou grande; fecha contrato curto (resultado, autoridade, efeito proibido), ADRs, fatias reversiveis e ficha duravel de tarefa.
 ---
 
 # Planejar
@@ -30,7 +30,7 @@ description: Fecha contrato curto (resultado, autoridade, efeito proibido), ADRs
    - Exemplo. O cliente deixou de encontrar um serviço após uma migração. Antes de trocar o motor, teste a descoberta com a instalação atual e com o serviço ausente. Se encontrar o serviço e ainda falhar, a correção de caminho sozinha é insuficiente.
    - Se duas solucoes disputam uma fronteira, contrato, tratamento de falha ou compra, consulte, **se util**, o [catalogo de arquitetura](../../docs/repertorio/arquitetura/catalogo.md) e prove o caso que as distingue. Nao cria gate adicional.
 4. **Fatias reversíveis**. Ordene as mudanças pelas dependências. Para cada uma, defina responsável, limites, teste e como voltar atrás. Com equipe autorizada, a IA principal passa o contrato aos executores, confere o que voltou e testa a junção pelo caminho do usuário. Preserve o que funcionou e corrija só o que ficou incompleto.
-5. **Ficha duravel de tarefa** (`templates/ficha-tarefa.json`, lida por `engstack.py memoria tarefa ler`): preencha `tarefa` (identificador estavel), `restricao` (dono dos arquivos, intocaveis, rollback e criterios de prova), `proxima_acao` e a **chave de idempotencia** em `idempotencia` (como detectar se a fatia ja foi aplicada). Estado inicial `pendente`; os aceitos sao `pendente`, `em_andamento`, `bloqueada`, `concluida`, `falhou` e `cancelada`. Entradas e saidas nao cabem nessa ficha: registre-as no contrato ou na `restricao`.
+5. **Ficha duravel de tarefa** (`templates/ficha-tarefa.json`, lida por `engstack.py memoria tarefa ler`): preencha `tarefa` (identificador estavel), `objetivo` (resultado verificavel), `restricao` (dono dos arquivos, intocaveis, rollback e criterios de prova), `base_git` (SHA da base), `estado` (inicial `pendente`; aceitos `pendente`, `em_andamento`, `bloqueada`, `concluida`, `falhou` e `cancelada`), `proxima_acao`, `efeitos_realizados` (lista do que ja foi feito) e a **chave de idempotencia** em `idempotencia` (como detectar se a fatia ja foi aplicada). Entradas e saidas nao cabem nessa ficha: registre-as no contrato ou na `restricao`.
 6. **Pre-mortem breve**: liste os 2 ou 3 modos de falha mais provaveis e qual prova captura cada um (incluindo blocos aplicaveis de `skills/seguranca/prontidao.md`).
 
 ## Plano vago ou plano que se confere

@@ -321,6 +321,38 @@ class TestEngstackDocumentos(unittest.TestCase):
             self.assertGreaterEqual(linhas, 30, f"{nome} curta demais ({linhas} linhas)")
             self.assertLessEqual(linhas, 85, f"{nome} longa demais ({linhas} linhas)")
 
+    def test_frontmatter_de_skills_valido_sem_dependencia_externa(self) -> None:
+        for nome in EXPECTED_SKILLS:
+            with self.subTest(skill=nome):
+                texto = (ROOT / "skills" / nome / "SKILL.md").read_text(encoding="utf-8")
+                self.assertTrue(texto.startswith("---\n"), nome)
+                bloco = texto.split("---", 2)[1]
+                campos = {}
+                for linha in bloco.strip().splitlines():
+                    chave, sep, valor = linha.partition(":")
+                    self.assertTrue(sep and valor.startswith(" "), f"{nome}: frontmatter invalido: {linha}")
+                    valor = valor.strip()
+                    if not valor.startswith(("'", '"')):
+                        self.assertNotIn(": ", valor, f"{nome}: ': ' em escalar sem aspas quebra YAML")
+                    campos[chave] = valor
+                self.assertEqual({"name", "description"}, set(campos), nome)
+                self.assertEqual(nome, campos["name"])
+                self.assertTrue(campos["description"], nome)
+
+    def test_skills_portateis_respeitam_autorizacao_explicita(self) -> None:
+        for rel in ("skills/construir/SKILL.md", "skills/orquestrar/SKILL.md", "skills/otimizar-ia/SKILL.md"):
+            with self.subTest(arquivo=rel):
+                texto = _texto(rel)
+                for frase in ("autonomia da casa", "autorizada pelo dono", "autorizado pelo dono",
+                              "gasta cota do dono", "sem esperar o dono"):
+                    self.assertNotIn(frase, texto)
+                self.assertIn("autorizacao explicita do usuario ou do projeto", texto)
+                if rel.endswith("orquestrar/SKILL.md"):
+                    item5 = next((l for l in texto.splitlines() if l.startswith("5. Acione o **Revisor Independente**")), "")
+                    self.assertIn("`AGENTS.md` do projeto", item5)
+                    self.assertIn("regra unica", item5)
+                    self.assertNotIn("usuario", item5)
+
     def test_doctor_avisa_da_versao_do_sqlite_com_defeito(self) -> None:
         import engstack
         for versao, avisa in (((3, 45, 1), True), ((3, 51, 2), True), ((3, 51, 3), False), ((3, 50, 7), False), ((3, 50, 6), True), ((3, 44, 6), False), ((3, 53, 0), False)):
@@ -493,6 +525,9 @@ class TestCorrecoesDeDocumentacao(unittest.TestCase):
     def test_runtime_godot_declara_ausencia_de_verificador_de_produto(self) -> None:
         doc = (ROOT / "docs" / "provas" / "runtime-godot.md").read_text(encoding="utf-8")
         self.assertIn("Não há verificador de produto para runtime Godot", doc)
+        alvo = "docs/provas/exemplos/test_prova_runtime.py"
+        self.assertIn(f"`{alvo}` testa o oráculo", doc)
+        self.assertTrue((ROOT / alvo).is_file())
 
 
 def _texto(rel: str) -> str:

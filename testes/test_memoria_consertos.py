@@ -6,16 +6,20 @@ import io
 import json
 import os
 import shutil
+import sqlite3
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from ferramentas.memoria import MotorMemoria, cli_memoria
+from ferramentas.memoria import ErroValidacao, MotorMemoria, cli_memoria
+from ferramentas.memoria.indice import VERSAO_ESQUEMA, IndiceMemoria
+from ferramentas.memoria.modelo import agora_utc
 
 
 class _Base(unittest.TestCase):
@@ -188,6 +192,124 @@ class TestEsquecerBloquear(_Base):
         rc, _s, erro = self.cli("esquecer", "--id", "sumida")
         self.assertEqual(rc, 0, erro)
         self.assertEqual(json.loads((self.priv / "tombstones.json").read_text(encoding="utf-8"))["geracao"], 1)
+
+
+class TestIndiceVersaoDivergente(_Base):
+    def _db(self) -> Path:
+        return self.raiz / "indices" / "projeto.sqlite3"
+
+    def _meta(self) -> dict[str, str]:
+        con = sqlite3.connect(str(self._db()))
+        try:
+            return dict(con.execute("SELECT chave, valor FROM meta").fetchall())
+        finally:
+            con.close()
+
+    def _gravar_meta(self, chave: str, valor: str | None) -> None:
+        con = sqlite3.connect(str(self._db()))
+        try:
+            con.execute("DELETE FROM meta WHERE chave = ?", (chave,))
+            if valor is not None:
+                con.execute("INSERT INTO meta(chave, valor) VALUES (?, ?)", (chave, valor))
+            con.commit()
+        finally:
+            con.close()
+
+    def test_versao_divergente_recusada_mesmo_com_dados_iguais(self) -> None:
+        self.motor.guardar("a1", "projeto", "decisao", "s", "cor verde")
+        self.assertTrue(self.motor._indice_atual("projeto"))
+        antes = self._meta()
+        versao_antiga = "1" if VERSAO_ESQUEMA != "1" else "0"
+        self._gravar_meta("versao_esquema", versao_antiga)
+        depois = self._meta()
+        self.assertEqual({k: v for k, v in antes.items() if k != "versao_esquema"},
+                         {k: v for k, v in depois.items() if k != "versao_esquema"})
+        self.assertEqual(depois["impressao_fichas"], self.motor._impressao_fichas("projeto"))
+
+        self.assertFalse(self.motor._indice_atual("projeto"))
+        with self.assertRaisesRegex(ErroValidacao, "versao_esquema"):
+            IndiceMemoria(self._db(), "projeto").buscar("verde", agora=agora_utc())
+        ver = self.motor.verificar("projeto", agora=agora_utc())
+        self.assertFalse(ver["ok"])
+        self.assertTrue(any("versao de esquema divergente" in p for p in ver["problemas"]))
+        self.assertEqual(self.cli("verificar")[0], 1)
+
+        rc, saida, erro = self.cli("buscar", "verde")
+        self.assertEqual(rc, 0, erro)
+        self.assertIn("a1", saida)
+        self.assertEqual(self._meta()["versao_esquema"], VERSAO_ESQUEMA)
+        self.assertTrue(self.motor._indice_atual("projeto"))
+
+    def test_casos_historicos_invalidos_e_controle_atual(self) -> None:
+        self.motor.guardar("a1", "projeto", "decisao", "s", "cor verde")
+        historicos = [v for v in ("1", "0") if v != VERSAO_ESQUEMA][:1]
+        invalidos = ["", "2.0", "3", "esquema-desconhecido"]
+        for valor in [*historicos, *invalidos]:
+            if valor == VERSAO_ESQUEMA:
+                continue
+            with self.subTest(versao=valor):
+                self._gravar_meta("versao_esquema", valor)
+                self.assertFalse(self.motor._indice_atual("projeto"))
+                self.motor.reindexar("projeto")
+                self.assertEqual(self._meta()["versao_esquema"], VERSAO_ESQUEMA)
+
+        with self.subTest(caso="chave_versao_ausente"):
+            self._gravar_meta("versao_esquema", None)
+            self.assertFalse(self.motor._indice_atual("projeto"))
+            self.motor.reindexar("projeto")
+
+        with self.subTest(caso="historico_sem_ignoradas"):
+            self._gravar_meta("ignoradas", None)
+            self._gravar_meta("versao_esquema", historicos[0])
+            self.assertFalse(self.motor._indice_atual("projeto"))
+            self.motor.reindexar("projeto")
+            self.assertIn("ignoradas", self._meta())
+
+        with mock.patch.object(self.motor, "_reindexar_sem_lock") as spy:
+            res = self.motor.buscar("verde", "projeto", agora=agora_utc())
+            spy.assert_not_called()
+        self.assertEqual(res["total"], 1)
+        self.assertTrue(self.motor._indice_atual("projeto"))
+
+
+class TestJsonLiteral(_Base):
+    def test_json_depois_do_separador_preserva_texto_literal(self) -> None:
+        rc, saida, erro = self.cli("lembrar", "--", "--json")
+        self.assertEqual(rc, 0, erro)
+        ficha = self.motor.obter("json", "projeto")
+        self.assertEqual((ficha.id, ficha.corpo), ("json", "--json"))
+        self.assertTrue(saida.startswith("guardada:"))
+
+        rc, saida, erro = self.cli("buscar", "--", "--json")
+        self.assertEqual(rc, 0, erro)
+        self.assertIn('"id": "json"', saida)
+
+        rc, saida, erro = self.cli("buscar", "--json", "--", "--json")
+        self.assertEqual(rc, 0, erro)
+        self.assertEqual([r["id"] for r in json.loads(saida)["resultados"]], ["json"])
+
+    def test_json_em_posicoes_aceitas_e_casos_invalidos(self) -> None:
+        for args in (
+            ("--json", "listar"),
+            ("listar", "--json"),
+            ("lembrar", "--json", "texto entre opcoes"),
+            ("lembrar", "texto depois", "--json"),
+        ):
+            with self.subTest(args=args):
+                rc, saida, erro = self.cli(*args)
+                self.assertEqual(rc, 0, erro)
+                self.assertIsInstance(json.loads(saida), (dict, list))
+
+        rc, _saida, erro = self.cli("buscar", "--", "--json", "extra")
+        self.assertEqual(rc, 2)
+        self.assertNotIn("Traceback", erro)
+
+        rc, saida, erro = self.cli(
+            "guardar", "--id", "lit", "--tipo", "decisao", "--origem", "s",
+            "--corpo=--json", "--json",
+        )
+        self.assertEqual(rc, 0, erro)
+        self.assertEqual(json.loads(saida)["corpo"], "--json")
 
 
 if __name__ == "__main__":

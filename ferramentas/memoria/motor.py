@@ -442,13 +442,14 @@ class MotorMemoria:
         if not indice.existe():
             return False
         meta = indice.ler_meta()
-        if meta.get("versao_esquema") == VERSAO_ESQUEMA:
-            if meta.get("escopo") != escopo:
-                return True  # indice trocado: a busca recusa, em vez de refazer calada
-            if escopo == "privado" and meta.get("geracao_tombstones") != str(
-                self._carregar_tombstones_privado()["geracao"]
-            ):
-                return True  # idem para indice anterior a um esquecimento
+        if meta.get("versao_esquema") != VERSAO_ESQUEMA:
+            return False  # esquema divergente nunca e aceito como atual, mesmo com dados iguais
+        if meta.get("escopo") != escopo:
+            return True  # indice trocado: a busca recusa, em vez de refazer calada
+        if escopo == "privado" and meta.get("geracao_tombstones") != str(
+            self._carregar_tombstones_privado()["geracao"]
+        ):
+            return True  # idem para indice anterior a um esquecimento
         if "ignoradas" not in meta:
             return False  # indice de versao anterior nao guardou o que pulou
         return meta.get("impressao_fichas") == self._impressao_fichas(escopo)
@@ -1479,9 +1480,15 @@ class MotorMemoria:
             meta = indice.ler_meta()
             modo_indice = meta.get("modo", "desconhecido")
             escopo_meta = meta.get("escopo")
+            versao_meta = meta.get("versao_esquema")
             if escopo_meta != escopo:
                 problemas.append(
                     f"indice SQLite com escopo divergente: '{escopo_meta}' (esperado '{escopo}')"
+                )
+            elif versao_meta != VERSAO_ESQUEMA:
+                problemas.append(
+                    f"indice SQLite com versao de esquema divergente: '{versao_meta}' "
+                    f"(esperado '{VERSAO_ESQUEMA}')"
                 )
             elif tombs is not None and meta.get("geracao_tombstones") != str(tombs["geracao"]):
                 # Cache anterior ao compromisso de esquecimento nao pode
