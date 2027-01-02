@@ -334,11 +334,27 @@ class TestNovasRegras(_ScanBase):
             "      - run: |\n          echo \"${{\n            github.event.issue.title\n          }}\"\n"
         )
         self.assert_positivo({".github/workflows/multi.yml": expr_multilinha}, "CI-001", "alta", nome=".github/workflows/multi.yml")
+        for nome_caso, wf in (
+            ("block_2_minus", "name: ci\non: push\njobs:\n  t:\n    steps:\n      - run: |2-\n          echo \"${{ secrets.DEPLOY_TOKEN }}\"\n"),
+            ("quoted_run", "name: ci\non: push\njobs:\n  t:\n    steps:\n      - \"run\": echo \"${{ secrets.DEPLOY_TOKEN }}\"\n"),
+            ("next_line_scalar", "name: ci\non: push\njobs:\n  t:\n    steps:\n      - run:\n          echo \"${{ secrets.DEPLOY_TOKEN }}\"\n"),
+            ("flow_run", "name: ci\non: push\njobs:\n  t:\n    steps: [{run: \"echo ${{ secrets.DEPLOY_TOKEN }}\"}]\n"),
+            ("dedent_after_first", "name: ci\non: push\njobs:\n  t:\n    steps:\n      - run: |2\n            echo ok\n          echo \"${{ secrets.DEPLOY_TOKEN }}\"\n"),
+        ):
+            with self.subTest(caso=nome_caso):
+                self.assert_positivo({f".github/workflows/{nome_caso}.yml": wf}, "CI-001", "critica", nome=f".github/workflows/{nome_caso}.yml")
+        prt_em_run_nao_escala = (
+            "name: ci\non: pull_request\njobs:\n  t:\n    steps:\n      - run: |\n"
+            "          echo \"pull_request_target\"\n          echo \"${{ github.event.pull_request.title }}\"\n"
+        )
+        self.assert_positivo({".github/workflows/nao_escala.yml": prt_em_run_nao_escala}, "CI-001", "alta", nome=".github/workflows/nao_escala.yml")
         self.assert_limpo({"docs/ci.yml": inline}, nome="docs/ci.yml")
 
     def test_ci_002_action_nao_pinada_e_qualificacao_limpa(self) -> None:
         for wf in (
             "name: ci\non: push\njobs:\n  t:\n    steps:\n      - uses: actions/checkout@v4\n",
+            "name: ci\non: push\njobs:\n  t:\n    steps:\n      - \"uses\": actions/checkout@v4\n",
+            "name: ci\non: push\njobs:\n  t:\n    steps: [{uses: actions/checkout@v4}]\n",
             "name: ci\non: push\njobs:\n  t:\n    steps:\n      - uses: org/repo/sub@main\n",
             "name: ci\non: push\njobs:\n  t:\n    steps:\n      - uses: 'actions/setup-python@v5'\n",
             "name: ci\non: push\njobs:\n  t:\n    steps:\n      - uses: docker://alpine:latest\n",
@@ -362,17 +378,29 @@ class TestNovasRegras(_ScanBase):
             )
 
     def test_ci_003_permissions_write_all_e_prt_head_checkout(self) -> None:
-        write_all = (
-            "name: ci\non: push\npermissions: write-all\njobs:\n  t:\n    steps:\n      - run: echo ok\n"
-        )
-        self.assert_positivo({".github/workflows/w.yml": write_all}, "CI-003", "alta", nome=".github/workflows/w.yml")
-        prt_checkout = (
-            "name: ci\non: pull_request_target\npermissions:\n  contents: read\njobs:\n  t:\n    steps:\n"
-            "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n"
-            "        with:\n"
-            "          ref: ${{ github.event.pull_request.head.sha }}\n"
-        )
-        self.assert_positivo({".github/workflows/prt.yml": prt_checkout}, "CI-003", "critica", nome=".github/workflows/prt.yml")
+        for nome_caso, wf in (
+            ("write_all", "name: ci\non: push\npermissions: write-all\njobs:\n  t:\n    steps:\n      - run: echo ok\n"),
+            ("write_all_trailing", "name: ci\non: push\npermissions: write-all   \njobs:\n  t:\n    steps:\n      - run: echo ok\n"),
+            ("write_all_quoted", "name: ci\non: push\n\"permissions\": write-all\njobs:\n  t:\n    steps:\n      - run: echo ok\n"),
+            ("write_all_flow", "name: ci\non: push\njobs:\n  t: {permissions: write-all, steps: [{run: echo ok}]}\n"),
+        ):
+            with self.subTest(caso=nome_caso):
+                self.assert_positivo({f".github/workflows/{nome_caso}.yml": wf}, "CI-003", "alta", nome=f".github/workflows/{nome_caso}.yml")
+        for nome_caso, trecho_with in (
+            ("pr_head_sha", "        with:\n          ref: ${{ github.event.pull_request.head.sha }}\n"),
+            ("head_ref", "        with:\n          ref: ${{ github.head_ref }}\n"),
+            ("ref_folded", "        with:\n          ref: >-\n            ${{ github.event.pull_request.head.sha }}\n"),
+            ("ref_multiline", "        with:\n          ref: ${{\n            github.event.pull_request.head.sha }}\n"),
+            ("ref_flow", "        with: {ref: \"${{ github.event.pull_request.head.sha }}\"}\n"),
+            ("refs_pull_head", "        with:\n          ref: refs/pull/${{ github.event.pull_request.number }}/head\n"),
+        ):
+            prt_checkout = (
+                "name: ci\non: pull_request_target\npermissions:\n  contents: read\njobs:\n  t:\n    steps:\n"
+                "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n"
+                + trecho_with
+            )
+            with self.subTest(caso=nome_caso):
+                self.assert_positivo({f".github/workflows/{nome_caso}.yml": prt_checkout}, "CI-003", "critica", nome=f".github/workflows/{nome_caso}.yml")
         seguro = (
             "name: ci\non: pull_request_target\npermissions:\n  contents: read\njobs:\n  t:\n    steps:\n"
             "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n"
