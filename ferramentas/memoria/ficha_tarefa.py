@@ -59,7 +59,11 @@ class FichaTarefa:
         for item in self.efeitos_realizados:
             if not isinstance(item, dict) or not item.get("chave") or not item.get("descricao"):
                 raise ErroValidacao("cada efeito deve conter 'chave' e 'descricao'")
+            verificar_sem_segredo(str(item["chave"]), "efeitos_realizados.chave")
             verificar_sem_segredo(str(item["descricao"]), "efeitos_realizados.descricao")
+        for chave_idem, valor_idem in self.idempotencia.items():
+            verificar_sem_segredo(str(chave_idem), "idempotencia.chave")
+            verificar_sem_segredo(str(valor_idem), "idempotencia.valor")
 
     def ja_executado(self, chave: str) -> bool:
         return chave in self.idempotencia
@@ -78,6 +82,7 @@ class FichaTarefa:
         """
         if not chave.strip() or not descricao.strip():
             raise ErroValidacao("chave e descricao do efeito sao obrigatorias")
+        verificar_sem_segredo(chave, "efeitos_realizados.chave")
         verificar_sem_segredo(descricao, "efeitos_realizados.descricao")
         verificar_sem_segredo(resultado, "efeitos_realizados.resultado")
         for existente in self.efeitos_realizados:

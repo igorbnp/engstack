@@ -124,25 +124,84 @@ def _git(alvo: Path, *args: str) -> str | None:
     return r.stdout.decode("utf-8", "replace") if r.returncode == 0 else None
 
 
+_FILE_ATTRIBUTE_REPARSE_POINT = 0x400
+
+
+def _eh_link_ou_reparse(p: Path) -> bool:
+    """True para symlink ou junction/reparse point do Windows."""
+    try:
+        st = os.lstat(p)
+    except OSError:
+        return False
+    if p.is_symlink():
+        return True
+    return bool(getattr(st, "st_file_attributes", 0) & _FILE_ATTRIBUTE_REPARSE_POINT)
+
+
+def _dentro_do_alvo(alvo_real: str, p: Path) -> bool:
+    try:
+        return Path(os.path.normcase(os.path.realpath(str(p)))).is_relative_to(Path(alvo_real))
+    except ValueError:
+        return False
+
+
+def _caminho_seguro(base: Path, alvo_real: str, nome: str) -> bool:
+    """Rejeita traversal, ancestral link/junction/reparse e realpath fora de base."""
+    partes = Path(nome).parts
+    if not partes or any(parte == ".." for parte in partes):
+        return False
+    atual = base
+    for parte in partes:
+        atual = atual / parte
+        if _eh_link_ou_reparse(atual):
+            return False
+    return _dentro_do_alvo(alvo_real, base.joinpath(*partes))
+
+
+def _amostra(p: Path) -> bytes:
+    """Só os primeiros 8 KiB, sem carregar arquivo grande inteiro na memória."""
+    with p.open("rb") as fh:
+        return fh.read(8192)
+
+
 def listar(alvo: Path) -> tuple[list[str], list[str]]:
     """(arquivos de texto, deixados de fora com motivo). Segredo nem e aberto."""
+    base = Path(os.path.abspath(str(alvo)))
+    alvo_real = os.path.normcase(os.path.realpath(str(base)))
     saida = _git(alvo, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
     if saida is not None:
         nomes = sorted({n for n in saida.split("\0") if n})
     else:
         nomes = []
-        for raiz, pastas, arquivos in os.walk(alvo):
-            pastas[:] = [p for p in pastas if p not in PULAR]
-            nomes += [(Path(raiz) / a).relative_to(alvo).as_posix() for a in arquivos]
+        for raiz, pastas, arquivos in os.walk(base, followlinks=False):
+            raiz_p = Path(raiz)
+            if raiz_p != base and _eh_link_ou_reparse(raiz_p):
+                pastas[:] = []
+                continue
+            seguras = []
+            for d in pastas:
+                if d in PULAR:
+                    continue
+                p_dir = raiz_p / d
+                if _eh_link_ou_reparse(p_dir):
+                    continue
+                if not _dentro_do_alvo(alvo_real, p_dir):
+                    continue
+                seguras.append(d)
+            pastas[:] = seguras
+            for a in arquivos:
+                nomes.append((raiz_p / a).relative_to(base).as_posix())
         nomes.sort()
     dentro, fora = [], []
     for nome in nomes:
-        p = alvo / nome
+        p = base.joinpath(*Path(nome).parts)
         if staged_audit.verificar_arquivo_proibido(nome):
             fora.append(f"{nome}: protegido, nao aberto")
-        elif p.is_symlink() or not p.is_file():
+        elif not _caminho_seguro(base, alvo_real, nome):
+            fora.append(f"{nome}: atalho ou fora do projeto")
+        elif not p.is_file():
             fora.append(f"{nome}: atalho ou ausente")
-        elif staged_audit.eh_binario(nome, p.read_bytes()[:8192]):
+        elif staged_audit.eh_binario(nome, _amostra(p)):
             fora.append(f"{nome}: binario")
         else:
             dentro.append(nome)
@@ -226,7 +285,12 @@ def _inventario(alvo: Path) -> dict[str, str]:
 
 
 def _sha(p: Path) -> str:
-    return hashlib.sha256(p.read_bytes()).hexdigest()
+    """SHA-256 em blocos de 64 KiB, sem carregar o arquivo inteiro na memória."""
+    h = hashlib.sha256()
+    with p.open("rb") as fh:
+        while bloco := fh.read(65536):
+            h.update(bloco)
+    return h.hexdigest()
 
 
 def _texto_simples(texto: str) -> str:
@@ -458,6 +522,8 @@ def _pedido_pede_completo(pedido: str) -> bool:
 
 def preparar(alvo: Path, saida: Path, *, pedido: str = "", base: str = "", testes: str = "", limite: int = 600,
              escopo: str | None = None) -> dict[str, Any]:
+    if base and (base != base.strip() or base.lstrip().startswith("-") or any(c in base for c in "\r\n\x00")):
+        raise ValueError("base invalida: informe uma revisao Git sem comecar por '-'")
     if escopo is None:
         escopo = "completo" if _pedido_pede_completo(pedido) else "delimitado"
     else:
@@ -475,12 +541,12 @@ def preparar(alvo: Path, saida: Path, *, pedido: str = "", base: str = "", teste
     mudou: list[str] = []
     removidos: list[str] = []
     if base:
-        diferenca = _git(alvo, "diff", "--name-only", "-z", base, "--")
+        diferenca = _git(alvo, "diff", "--name-only", "-z", "--end-of-options", base, "--")
         if diferenca is None:
             raise ValueError("base nao encontrada")
         novos = _git(alvo, "ls-files", "-z", "--others", "--exclude-standard") or ""
         mudou = sorted({n for n in (diferenca + novos).split("\0") if n in set(nomes)})
-        removidos = sorted({n for n in (_git(alvo, "diff", "--name-only", "--diff-filter=D", "-z", base, "--") or "").split("\0") if n})
+        removidos = sorted({n for n in (_git(alvo, "diff", "--name-only", "--diff-filter=D", "-z", "--end-of-options", base, "--") or "").split("\0") if n})
         if not mudou and not removidos:
             raise ValueError("nada mudou desde a base")
     inventario = _inventario(alvo)

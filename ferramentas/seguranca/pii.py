@@ -184,6 +184,9 @@ def variantes_nome(nomes: Iterable[str]) -> list[str]:
         for v in candidatos:
             if "," not in v:
                 partes = v.split()
+                if len(partes) >= 2:
+                    invertido = f"{partes[-1]}, {' '.join(partes[:-1])}"
+                    saida.extend([invertido, sem_acento(invertido)])
                 if len(partes) >= 3:
                     curto = f"{partes[0]} {partes[-1]}"
                     saida.extend([curto, sem_acento(curto)])

@@ -15,6 +15,7 @@ import os
 import pathlib
 import re
 import subprocess
+import unicodedata
 import zipfile
 from typing import Iterable
 
@@ -23,7 +24,9 @@ from . import pii, safety
 TIMEOUT_GIT = 120
 EMPTY_TREE_SHA = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 # A config do repositório auditado é dado de terceiro: nada nela pode executar programa.
+# "--no-replace-objects": um refs/replace/ no repositório auditado não pode esconder o blob real.
 GUARDA_GIT = (
+    "--no-replace-objects",
     "-c", "core.fsmonitor=false", "-c", f"core.hooksPath={os.devnull}", "-c", "core.pager=cat",
     "-c", "log.showSignature=false",  # senão o log chama o gpg.program do repositório
 )
@@ -60,6 +63,10 @@ def git_env() -> dict[str, str]:
     env["GIT_TERMINAL_PROMPT"] = "0"
     env["GIT_ATTR_NOSYSTEM"] = "1"
     env["GIT_NO_LAZY_FETCH"] = "1"  # clone parcial buscaria objeto rodando o transporte configurado
+    # O repositório auditado não pode substituir objetos (git replace) nem podar
+    # histórico com .git/info/grafts para esconder segredos/PII.
+    env["GIT_NO_REPLACE_OBJECTS"] = "1"
+    env["GIT_GRAFT_FILE"] = os.devnull
     return env
 
 
@@ -254,6 +261,11 @@ def _eh_so_por_fora(caminho: str, bruto: bytes) -> bool:
     return bruto.startswith((b"\x89PNG", b"PK\x03\x04", b"%PDF", b"GIF8", b"\xff\xd8\xff"))
 
 
+def _tem_caractere_invisivel(texto: str) -> bool:
+    """True se houver caractere de formato Cf (bidi/joiner) ou BOM no texto."""
+    return any(c == "\ufeff" or unicodedata.category(c) == "Cf" for c in texto)
+
+
 def verificar_caminho_portavel(rel_path: str) -> list[dict]:
     """Valida portabilidade Windows/Linux de um caminho relativo no índice Git."""
     achados: list[dict] = []
@@ -269,6 +281,8 @@ def verificar_caminho_portavel(rel_path: str) -> list[dict]:
         if parte == "..":
             achados.append({"tipo": "caminho_nao_portavel", "motivo": "traversal"})
             continue
+        if _tem_caractere_invisivel(parte):
+            achados.append({"tipo": "caminho_nao_portavel", "motivo": "caractere_invisivel"})
         if parte.endswith(" ") or parte.endswith("."):
             achados.append({"tipo": "caminho_nao_portavel", "motivo": "espaco_ou_ponto_final"})
         if any(c in _WIN_CHARS_INVALIDOS or ord(c) < 0x20 for c in parte):
@@ -281,6 +295,10 @@ def verificar_caminho_portavel(rel_path: str) -> list[dict]:
 
 def verificar_arquivo_proibido(rel_path: str) -> str | None:
     """Retorna motivo se o nome/extensão for proibido no índice Git."""
+    # Caractere invisível no nome tentaria esconder a extensão/arquivo real (.env, .pem):
+    # barra antes de qualquer checagem de nome ou extensão.
+    if _tem_caractere_invisivel(rel_path):
+        return "arquivo_proibido"
     nome = pathlib.PurePosixPath(rel_path.replace("\\", "/")).name.lower()
     if nome in _NOMES_PROIBIDOS:
         return "arquivo_proibido"
