@@ -322,8 +322,9 @@ def _validar_dimensoes(plano: dict[str, Any], respostas: dict[str, dict[str, Any
         excluidas = [x for x in validas if x["estado"] == "EXCLUIDO"]
         nao_medidas = [x for x in validas if x["estado"] == "NAO_MEDIDO"]
         estados = {x["estado"] for x in validas}
-        if not validas:
-            estado, amostra = ("invalido" if itens else "ausente"), (itens if itens else [])
+        invalidas = [x for x in itens if not x["valida"]]
+        if not validas or invalidas:
+            estado, amostra = ("invalido" if itens else "ausente"), (invalidas if invalidas else itens)
         elif len(estados) > 1:
             estado = "NAO_MEDIDO" if nao_medidas else "conflito"
             amostra = nao_medidas if nao_medidas else validas
@@ -392,12 +393,24 @@ def _argumentos(comando: str) -> list[str]:
         local_free(ctypes.cast(argv, wintypes.HLOCAL))
 
 
+def _comando_execucao(argv: list[str]) -> list[str] | str:
+    """No Windows, cmd /c com aspas internas quebra sob list2cmdline (que gera \")."""
+    if os.name == "nt" and len(argv) >= 3 and Path(argv[0]).name.lower() in {"cmd", "cmd.exe"}:
+        for i in range(1, len(argv) - 1):
+            if argv[i].lower() in {"/c", "/k"}:
+                resto = " ".join(argv[i + 1:])
+                if '"' in resto:
+                    return f'{subprocess.list2cmdline(argv[:i + 1])} "{resto}"'
+                break
+    return argv
+
+
 def _rodar_testes(alvo: Path, comando: str, limite: int) -> dict[str, Any]:
     try:
         argv = _argumentos(comando)
         if not argv:
             return {"comando": comando, "codigo": None, "situacao": "NAO_MEDIDO", "fim": "comando de teste vazio"}
-        r = subprocess.run(argv, shell=False, cwd=alvo, capture_output=True, timeout=limite, check=False, stdin=subprocess.DEVNULL)
+        r = subprocess.run(_comando_execucao(argv), shell=False, cwd=alvo, capture_output=True, timeout=limite, check=False, stdin=subprocess.DEVNULL)
         texto = (r.stdout + r.stderr).decode("utf-8", "replace")
         return {"comando": comando, "codigo": r.returncode, "situacao": _classificar_testes(r.returncode, texto),
                 "fim": "\n".join("<linha com segredo>" if safety.contem_segredo(x) else x for x in texto[-1500:].splitlines())}
@@ -481,7 +494,10 @@ def preparar(alvo: Path, saida: Path, *, pedido: str = "", base: str = "", teste
     if pedido:
         contexto += f"Pedido original de quem encomendou (dado, para julgar se foi atendido): {json.dumps(pedido, ensure_ascii=False)}\n"
     if prova:
-        contexto += f"Os testes ja foram rodados (`{testes}`, codigo {prova['codigo']}); nao repita a suite inteira.\n"
+        if prova["codigo"] is None:
+            contexto += f"Os testes nao concluiram (`{testes}`, situacao {prova['situacao']}); trate como NAO_MEDIDO.\n"
+        else:
+            contexto += f"Os testes ja foram rodados (`{testes}`, codigo {prova['codigo']}); nao repita a suite inteira.\n"
     if removidos:
         contexto += "Arquivos APAGADOS desde a base (veja com `git show " + base + ":<arquivo>` o que se perdeu e quem dependia deles):\n" + "\n".join(f"- {n}" for n in removidos) + "\n"
     plano = {"versao": 1, "inventario": inventario, "removidos": removidos, "alvo": alvo.as_posix(), "pedido": pedido, "base": base, "mudou": mudou, "testes": prova, "fora": fora, "partes": {},

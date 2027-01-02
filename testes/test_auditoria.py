@@ -656,5 +656,38 @@ class AuditoriaTest(unittest.TestCase):
             self.assertNotIn("geral-dimensoes", plano2["partes"])
 
 
+
+    @unittest.skipUnless(os.name == "nt", "cmd /c com aspas internas e especifico do Windows")
+    def test_rodar_testes_windows_cmd_c_executa_comando_com_aspas(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            alvo = Path(tmpdir)
+            cmd = f'cmd /c "{sys.executable} -c \\"print(40 + 2)\\""'
+            res = a._rodar_testes(alvo, cmd, 15)
+            self.assertEqual(0, res["codigo"], res)
+            self.assertEqual("PASSOU", res["situacao"], res)
+            self.assertIn("42", res["fim"], res)
+
+    def test_preparar_com_teste_que_nao_executou_nao_diz_ja_rodado(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base = Path(tmpdir)
+            alvo = base / "proj"
+            alvo.mkdir()
+            (alvo / "app.py").write_text("x = 1\n", encoding="utf-8")
+            saida = base / "out"
+            a.preparar(alvo, saida, testes="comando_inexistente_xyz_999", limite=5)
+            pedido = (saida / "pedidos" / "parte-01.md").read_text(encoding="utf-8")
+            self.assertIn("nao concluiram", pedido)
+            self.assertNotIn("codigo None", pedido)
+
+    def test_dimensao_com_entrada_valida_e_invalida_nao_conta_como_resolvida(self):
+        plano = {"escopo": "completo", "dimensoes": dict(a.DIMENSOES)}
+        respostas = {
+            "geral-dimensoes": {"dimensoes": [{"id": "uso-real", "estado": "COBERTO", "prova": "teste de ponta a ponta executado", "parte": "geral-dimensoes"}]},
+            "parte-01": {"dimensoes": [{"id": "uso-real", "estado": "EXCLUIDO", "prova": "nao", "parte": "parte-01"}]},
+        }
+        resumo, problemas = a._validar_dimensoes(plano, respostas)
+        self.assertEqual("invalido", resumo["uso-real"]["estado"])
+        self.assertTrue(any("uso-real" in p for p in problemas))
+
 if __name__ == "__main__":
     unittest.main()
