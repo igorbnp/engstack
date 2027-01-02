@@ -319,7 +319,72 @@ class TestNovasRegras(_ScanBase):
             {".github/workflows/corpo.yml": interpolacao_no_corpo_com_env_depois},
             "CI-001", "critica", nome=".github/workflows/corpo.yml",
         )
+        head_ref = (
+            "name: ci\non: pull_request\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n"
+            "      - run: echo \"${{ github.head_ref }}\"\n"
+        )
+        self.assert_positivo({".github/workflows/headref.yml": head_ref}, "CI-001", "alta", nome=".github/workflows/headref.yml")
+        secret_em_run = (
+            "name: ci\non: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n"
+            "      - run: |\n          echo \"${{ secrets.DEPLOY_TOKEN }}\"\n"
+        )
+        self.assert_positivo({".github/workflows/secret.yml": secret_em_run}, "CI-001", "critica", nome=".github/workflows/secret.yml")
+        expr_multilinha = (
+            "name: ci\non: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n"
+            "      - run: |\n          echo \"${{\n            github.event.issue.title\n          }}\"\n"
+        )
+        self.assert_positivo({".github/workflows/multi.yml": expr_multilinha}, "CI-001", "alta", nome=".github/workflows/multi.yml")
         self.assert_limpo({"docs/ci.yml": inline}, nome="docs/ci.yml")
+
+    def test_ci_002_action_nao_pinada_e_qualificacao_limpa(self) -> None:
+        for wf in (
+            "name: ci\non: push\njobs:\n  t:\n    steps:\n      - uses: actions/checkout@v4\n",
+            "name: ci\non: push\njobs:\n  t:\n    steps:\n      - uses: org/repo/sub@main\n",
+            "name: ci\non: push\njobs:\n  t:\n    steps:\n      - uses: 'actions/setup-python@v5'\n",
+            "name: ci\non: push\njobs:\n  t:\n    steps:\n      - uses: docker://alpine:latest\n",
+        ):
+            with self.subTest(wf=wf.strip().splitlines()[-1]):
+                res = self.assert_positivo({".github/workflows/ci.yml": wf}, "CI-002", "alta", nome=".github/workflows/ci.yml")
+                self.assertEqual(res["veredito"], "RECUSADO")
+        for wf in (
+            "name: ci\non: push\njobs:\n  t:\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n",
+            "name: ci\non: push\njobs:\n  t:\n    steps:\n      - uses: ./actions/local-check\n",
+            "name: ci\non: push\njobs:\n  t:\n    steps:\n      - uses: docker://alpine@sha256:" + "a" * 64 + "\n",
+            "name: ci\non: push\njobs:\n  t:\n    steps:\n      # uses: actions/checkout@v4\n      - run: echo ok\n",
+        ):
+            with self.subTest(limpo=wf.strip().splitlines()[-1]):
+                self.assert_limpo({".github/workflows/ci.yml": wf}, nome=".github/workflows/ci.yml")
+        qualificacao = ROOT / ".github" / "workflows" / "qualificacao.yml"
+        if qualificacao.is_file():
+            self.assert_limpo(
+                {".github/workflows/qualificacao.yml": qualificacao.read_text(encoding="utf-8")},
+                nome=".github/workflows/qualificacao.yml",
+            )
+
+    def test_ci_003_permissions_write_all_e_prt_head_checkout(self) -> None:
+        write_all = (
+            "name: ci\non: push\npermissions: write-all\njobs:\n  t:\n    steps:\n      - run: echo ok\n"
+        )
+        self.assert_positivo({".github/workflows/w.yml": write_all}, "CI-003", "alta", nome=".github/workflows/w.yml")
+        prt_checkout = (
+            "name: ci\non: pull_request_target\npermissions:\n  contents: read\njobs:\n  t:\n    steps:\n"
+            "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n"
+            "        with:\n"
+            "          ref: ${{ github.event.pull_request.head.sha }}\n"
+        )
+        self.assert_positivo({".github/workflows/prt.yml": prt_checkout}, "CI-003", "critica", nome=".github/workflows/prt.yml")
+        seguro = (
+            "name: ci\non: pull_request_target\npermissions:\n  contents: read\njobs:\n  t:\n    steps:\n"
+            "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n"
+            "      - run: echo ok\n"
+        )
+        self.assert_limpo({".github/workflows/ok.yml": seguro}, nome=".github/workflows/ok.yml")
+
+    def test_bin_001_recusa_bytecode_python_empacotado(self) -> None:
+        for nome in ("scripts/__pycache__/x.cpython-314.pyc", "mod.pyo", "ext.pyd"):
+            with self.subTest(nome=nome):
+                res = self.assert_positivo({nome: b"\xcb\x0d\x0d\x0a\x00\x00\x00\x00"}, "BIN-001", "alta", nome=nome)
+                self.assertEqual(res["veredito"], "RECUSADO")
 
 
 class TestSkillsAtuais(_ScanBase):

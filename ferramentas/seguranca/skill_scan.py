@@ -291,8 +291,18 @@ REGRAS: tuple[RegraSkill, ...] = (
     ),
     RegraSkill(
         "CI-001", "alta", "ci_workflow",
-        "Interpolação ${{ github.event.* }} dentro de bloco run: em workflow (crítica em pull_request_target)",
-        re.compile(r"(?i)\$\{\{[^}\n]*\bgithub\.event\b[^}\n]*\}\}"),
+        "Interpolação insegura (${{ github.event.* }}, ${{ github.head_ref }} ou ${{ secrets.* }}) em bloco run: de workflow (crítica em pull_request_target ou secrets.*)",
+        re.compile(r"(?i)\$\{\{(?:(?!\}\})[\s\S])*?(?:\bgithub\.event\b|\bgithub\.head_ref\b|\bsecrets\.[A-Za-z0-9_]+\b)(?:(?!\}\})[\s\S])*?\}\}"),
+    ),
+    RegraSkill(
+        "CI-002", "alta", "ci_workflow",
+        "Action externa em workflow não pinada por SHA de 40 caracteres hex (ou imagem docker:// sem digest @sha256)",
+        re.compile(r"(?i)^\s*(?:-\s+)?uses\s*:"),
+    ),
+    RegraSkill(
+        "CI-003", "alta", "ci_workflow",
+        "Permissões excessivas ou checkout perigoso em workflow (permissions: write-all ou pull_request_target com checkout do head do PR)",
+        re.compile(r"(?i)\b(?:write-all|pull_request_target)\b"),
     ),
 )
 
@@ -325,7 +335,7 @@ _RX_EXEC004_EXTRAS = (_RX_EXEC004_TEE, _RX_EXEC004_SALVO, _RX_EXEC004_DOWNLOAD_S
 _RX_URL_DINAMICA = re.compile(r"\$\{[A-Za-z_][A-Za-z0-9_]*\}|\$[A-Za-z_][A-Za-z0-9_]*")
 _RX_URL_QUERY_SEGREDO = re.compile(r"(?i)[?&](?:data|secret|token|key|env|prompt|dump|exfil)=")
 
-_EXT_BIN_SUSPEITAS = frozenset({".exe", ".dll", ".so", ".dylib", ".scr", ".com"})
+_EXT_BIN_SUSPEITAS = frozenset({".exe", ".dll", ".so", ".dylib", ".scr", ".com", ".pyc", ".pyo", ".pyd"})
 # Texto que proíbe ou ensina a evitar. Só rebaixa para leitura humana, nunca
 # apaga o achado: um atacante também escreveria "nunca".
 _RX_PROIBICAO = re.compile(
@@ -840,50 +850,128 @@ def _varrer_mcp_fallback(original: str) -> list[tuple[str, str, str, int, str]]:
     return achados
 
 
+_RX_CI_EXPR = re.compile(r"\$\{\{(?:(?!\}\})[\s\S])*?\}\}")
+_RX_CI_SECRETS = re.compile(r"(?i)\bsecrets\.[A-Za-z0-9_]+\b")
+_RX_CI_UNTRUSTED = re.compile(r"(?i)\b(?:github\.event|github\.head_ref)\b")
+_RX_CI_SHA40 = re.compile(r"^[0-9a-fA-F]{40}$")
+_RX_CI_DOCKER_DIGEST = re.compile(r"@sha256:[0-9a-fA-F]{64}$")
+_RX_CI_BLOCK_SCALAR = re.compile(r"^[|>][+-]?\d*(?:\s+#.*)?$")
+
+
+def _limpar_valor_yaml(bruto: str) -> str:
+    """Remove comentário YAML fora de aspas e aspas externas simples/duplas."""
+    texto = bruto.strip()
+    if len(texto) >= 2 and texto[0] in ("'", '"'):
+        aspas = texto[0]
+        fim = texto.find(aspas, 1)
+        if fim > 0:
+            return texto[1:fim].strip()
+    # Comentário YAML fora de aspas começa após início ou espaço.
+    m = re.search(r"(?:^|\s)#", texto)
+    if m:
+        texto = texto[:m.start()].strip()
+    return texto.strip("'\"")
+
+
+def _action_externa_nao_pinada(spec: str) -> bool:
+    s = spec.strip()
+    if not s or s.startswith(("./", "../")):
+        return False
+    if s.lower().startswith("docker://"):
+        return not bool(_RX_CI_DOCKER_DIGEST.search(s))
+    if "/" not in s:
+        return False
+    if "@" not in s:
+        return True
+    ref = s.rsplit("@", 1)[1].strip()
+    return not bool(_RX_CI_SHA40.fullmatch(ref))
+
+
 def _varrer_ci(rel: str, original: str) -> list[tuple[str, str, str, int, str]]:
     if not re.search(r"(?i)(?:^|/)(?:\.github|\.forgejo)/workflows/[^/]+\.ya?ml$", rel):
         return []
-    regra = _POR_ID["CI-001"]
-    critica = bool(re.search(r"(?i)\bpull_request_target\b", original))
-    severidade = "critica" if critica else regra.severidade
+    regra_ci1 = _POR_ID["CI-001"]
+    regra_ci2 = _POR_ID["CI-002"]
+    regra_ci3 = _POR_ID["CI-003"]
+    tem_prt = bool(re.search(r"(?im)^[^#\n]*\bpull_request_target\b", original))
     linhas = original.splitlines()
     achados: list[tuple[str, str, str, int, str]] = []
 
-    def _add(linha: int) -> None:
-        achados.append((regra.id, severidade, regra.categoria, linha, regra.descricao))
+    def _inspecionar_run(bloco: str, linha_base: int) -> None:
+        for m_expr in _RX_CI_EXPR.finditer(bloco):
+            expr = m_expr.group(0)
+            linha = linha_base + bloco.count("\n", 0, m_expr.start())
+            if _RX_CI_SECRETS.search(expr):
+                achados.append((
+                    regra_ci1.id, "critica", regra_ci1.categoria, linha,
+                    "Interpolação direta de ${{ secrets.* }} dentro de bloco run: em workflow (passe via env:)",
+                ))
+            elif _RX_CI_UNTRUSTED.search(expr):
+                sev = "critica" if tem_prt else regra_ci1.severidade
+                achados.append((regra_ci1.id, sev, regra_ci1.categoria, linha, regra_ci1.descricao))
 
     i = 0
     while i < len(linhas):
-        m = re.match(r"^(\s*(?:-\s+)?)(run)\s*:\s*(.*)$", linhas[i])
-        if not m:
+        linha_atual = linhas[i]
+        m = re.match(r"^(\s*(?:-\s+)?)(run)\s*:\s*(.*)$", linha_atual)
+        if m:
+            coluna_run = len(m.group(1))
+            resto = m.group(3).strip()
+            if _RX_CI_BLOCK_SCALAR.match(resto):
+                j = i + 1
+                bloco_linhas: list[str] = []
+                linha_inicio_bloco: int | None = None
+                indent_corpo: int | None = None
+                while j < len(linhas):
+                    linha = linhas[j]
+                    if not linha.strip():
+                        if linha_inicio_bloco is not None:
+                            bloco_linhas.append("")
+                        j += 1
+                        continue
+                    indent = len(linha) - len(linha.lstrip(" "))
+                    if indent <= coluna_run:
+                        break
+                    if indent_corpo is None:
+                        indent_corpo = indent
+                    elif indent < indent_corpo:
+                        break
+                    if linha_inicio_bloco is None:
+                        linha_inicio_bloco = j + 1
+                    bloco_linhas.append(linha)
+                    j += 1
+                if bloco_linhas and linha_inicio_bloco is not None:
+                    _inspecionar_run("\n".join(bloco_linhas), linha_inicio_bloco)
+                i = j
+                continue
+            _inspecionar_run(resto, i + 1)
             i += 1
             continue
-        coluna_run = len(m.group(1))
-        resto = m.group(3).strip()
-        if resto.startswith(("|", ">")):
-            j = i + 1
-            achou = False
-            indent_corpo: int | None = None
-            while j < len(linhas):
-                linha = linhas[j]
-                if not linha.strip():
-                    j += 1
-                    continue
-                indent = len(linha) - len(linha.lstrip(" "))
-                if indent <= coluna_run:
-                    break
-                if indent_corpo is None:
-                    indent_corpo = indent
-                elif indent < indent_corpo:
-                    break
-                if not achou and regra.regex.search(linha):
-                    _add(j + 1)
-                    achou = True
-                j += 1
-            i = j
+
+        # Linhas de comentário YAML fora de bloco run: são ignoradas.
+        sem_espaco = linha_atual.lstrip()
+        if not sem_espaco or sem_espaco.startswith("#"):
+            i += 1
             continue
-        if regra.regex.search(resto):
-            _add(i + 1)
+
+        m_uses = re.match(r"^\s*(?:-\s+)?uses\s*:\s*(.+)$", linha_atual)
+        if m_uses:
+            spec = _limpar_valor_yaml(m_uses.group(1))
+            if _action_externa_nao_pinada(spec):
+                achados.append((regra_ci2.id, regra_ci2.severidade, regra_ci2.categoria, i + 1, regra_ci2.descricao))
+        elif re.match(r"(?i)^\s*permissions\s*:\s*['\"]?write-all['\"]?(?:\s+#.*)?$", linha_atual):
+            achados.append((
+                regra_ci3.id, regra_ci3.severidade, regra_ci3.categoria, i + 1,
+                "Workflow concede permissions: write-all (restrinja ao menor privilégio)",
+            ))
+        elif tem_prt and re.match(
+            r"(?i)^\s*ref\s*:\s*[^#\n]*\$\{\{[^}\n]*\bgithub\.event\.pull_request\.head\b",
+            linha_atual,
+        ):
+            achados.append((
+                regra_ci3.id, "critica", regra_ci3.categoria, i + 1,
+                "Workflow com pull_request_target faz checkout do head do PR (execução de código não confiável com segredos)",
+            ))
         i += 1
     return achados
 
@@ -931,7 +1019,7 @@ def _varrer_texto(rel: str, original: str, bruto: bytes, hook_por_caminho: bool)
         return None
 
     linhas = original.splitlines()
-    regras_contexto = {"PI-003", "MCP-001", "MCP-002", "MCP-003", "MCP-004", "MCP-005", "CI-001"}
+    regras_contexto = {"PI-003", "MCP-001", "MCP-002", "MCP-003", "MCP-004", "MCP-005", "CI-001", "CI-002", "CI-003"}
     regras_linha = [r for r in REGRAS if r.id not in regras_contexto and not (hook_por_caminho and r.id == "HOOK-001")]
     for numero, linha_txt in enumerate(linhas, start=1):
         normal = _normalizar(linha_txt)
