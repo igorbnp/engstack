@@ -39,7 +39,7 @@ Ritmos sao internos e nao substituem os modos Casa, Rapido e Livre.
 
 1. Concilie o inventario com os arquivos examinados. Informe examinados/total e lacunas. So declare 100% com o denominador completo.
 2. Cruze busca textual, referencias estruturais, pontos de entrada e testes para identificar codigo morto, duplicacao e abstracoes sem uso.
-3. Para integracao antiga, confira entrada, registro, instalador, hooks, servicos e instrucao global; separe rastreados de instalacoes locais. Preserve dados unicos. Remocao local exige escopo autorizado, simulacao, recuperacao e verificacao de ausencia com controle positivo do substituto.
+3. Confirme propriedade. Para integracao antiga, confira entrada, registro, instalador, hooks, servicos e instrucao global; separe rastreados de instalacoes locais. Preserve dados unicos. Remocao local exige escopo autorizado, simulacao, recuperacao e verificacao de ausencia com controle positivo do substituto.
 4. O advogado procura consumidores externos, reflexao, registro por efeito colateral, compatibilidade e caminhos de erro. Na duvida, preserve.
 5. Remova uma causa por vez. Compare a saida e os erros com a referencia e rode a suite completa. Reverta a fatia se houver regressao.
 

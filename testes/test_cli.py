@@ -426,6 +426,16 @@ class TestEngstackDocumentos(unittest.TestCase):
         estilo = re.search(r"<style[^>]*>(.*?)</style>", texto, re.S)
         self.assertIsNotNone(estilo, "faltou bloco <style>")
         self.assertIn("@media print", estilo.group(1))
+        self.assertRegex(
+            estilo.group(1),
+            r"section\s*\{[^}]*min-width: *0",
+            "section precisa de min-width: 0 para nao estourar viewport estreito",
+        )
+        self.assertRegex(
+            estilo.group(1),
+            r"\.tabela-envoltoria\s*\{[^}]*overflow-x: *auto",
+            "tabela precisa rolar dentro do container",
+        )
 
         for proibido in ("<script", "<link", "@import", "fetch(", "http://", "https://"):
             self.assertNotIn(proibido, minusculo, f"conteudo nao offline: {proibido}")

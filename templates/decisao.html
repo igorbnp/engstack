@@ -53,6 +53,7 @@ h1 {
 .linha-fina { margin: 0.6rem 0 0; max-width: 46rem; color: var(--suave); }
 main { display: grid; gap: 1rem; margin-top: 1rem; }
 section {
+  min-width: 0;
   background: var(--papel);
   border: 1px solid var(--borda);
   border-radius: 0.75rem;
@@ -134,7 +135,7 @@ thead th {
   text-transform: uppercase;
 }
 tbody th { width: 12%; white-space: nowrap; }
-.tabela-envoltoria { overflow-x: auto; }
+.tabela-envoltoria { overflow-x: auto; max-width: 100%; }
 .operador { display: grid; gap: 0.7rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
 .lista-limpa { margin: 0.35rem 0 0; padding-left: 1.15rem; }
 .lista-limpa li { margin-bottom: 0.25rem; }
