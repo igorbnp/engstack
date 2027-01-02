@@ -6,11 +6,13 @@ Verifica:
 - Rejeição de clone cromático idêntico ou quase idêntico disfarçado de 2ª alternativa
 - Campo `not_proven` explícito (lista obrigatória).
 - Evidência local opcional: captura referenciada em `viewports[].captura`
-  (PNG/JPEG/WebP válido, não vazio, dimensão compatível com `largura`/`altura`
-  declarados) e inspeção estática determinística de HTML/CSS local passado por
-  `html_path` ou pelo campo `html` do relatório (`lang`, `meta viewport`,
-  `img alt`, `transition: all`, `prefers-reduced-motion` quando há movimento e
-  largura fixa em px maior que o viewport mais estreito declarado).
+  (PNG/JPEG/WebP válido com pixels/scan/imagem real, não vazio, dimensão
+  compatível com `largura`/`altura` declarados — 1x exato, 2x exato em HiDPI
+  ou `escala`/`dpr` explícito) e inspeção estática determinística de HTML/CSS
+  local passado por `html_path` ou pelo campo `html` do relatório (`lang`,
+  `meta viewport`, `img alt`, `transition: all` só com duração positiva,
+  `prefers-reduced-motion` com regra real quando há movimento e largura fixa
+  em px maior que o viewport aplicável, respeitando `@media` de largura).
 
 Valida os dados declarados e evidências locais fornecidas; não abre navegador,
 não certifica acessibilidade em uma UI renderizada nem substitui inspeção real.
@@ -30,6 +32,7 @@ from ferramentas.seguranca import safety
 
 _HEX_RX = re.compile(r"^#?([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$")
 _PNG_ASSINATURA = b"\x89PNG\r\n\x1a\n"
+_PNG_CANAIS = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}
 
 
 def parse_hex_color(color: str) -> tuple[int, int, int]:
@@ -116,11 +119,21 @@ def _int_positivo(valor: object) -> int | None:
     return valor
 
 
+def _tamanho_minimo_png(
+    largura: int, altura: int, profundidade: int, cor: int, entrelace: int
+) -> int:
+    if entrelace != 0:
+        return 1
+    bytes_linha = (largura * _PNG_CANAIS[cor] * profundidade + 7) // 8
+    return altura * (1 + bytes_linha)
+
+
 def _dimensoes_png(data: bytes) -> tuple[tuple[int, int] | None, str]:
     if len(data) < 33 or not data.startswith(_PNG_ASSINATURA):
         return None, "assinatura PNG inválida"
     pos = 8
     largura = altura = 0
+    profundidade = cor = entrelace = 0
     viu_ihdr = viu_iend = False
     idat: list[bytes] = []
     idat_fechado = False
@@ -163,15 +176,21 @@ def _dimensoes_png(data: bytes) -> tuple[tuple[int, int] | None, str]:
     try:
         decodificador = zlib.decompressobj()
         restante = b"".join(idat)
+        total = 0
         while restante:
             saida = decodificador.decompress(restante, 1 << 20)
+            total += len(saida)
             restante = decodificador.unconsumed_tail
             if not saida and restante:
                 return None, "IDAT PNG corrompido"
+        if decodificador.eof:
+            total += len(decodificador.flush(1 << 16))
         if not decodificador.eof or decodificador.unused_data:
             return None, "IDAT PNG incompleto"
     except zlib.error:
         return None, "IDAT PNG corrompido"
+    if total < _tamanho_minimo_png(largura, altura, profundidade, cor, entrelace):
+        return None, "IDAT PNG sem pixels suficientes"
     return (largura, altura), ""
 
 
@@ -180,6 +199,7 @@ def _dimensoes_jpeg(data: bytes) -> tuple[tuple[int, int] | None, str]:
         return None, "assinatura JPEG inválida"
     pos = 2
     largura = altura = 0
+    viu_sos = viu_dados_scan = False
     sof = {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}
     while pos < len(data):
         if data[pos] != 0xFF:
@@ -191,9 +211,11 @@ def _dimensoes_jpeg(data: bytes) -> tuple[tuple[int, int] | None, str]:
         marcador = data[pos]
         pos += 1
         if marcador == 0xD9:
-            if largura > 0 and altura > 0 and pos == len(data):
-                return (largura, altura), ""
-            return None, "JPEG incompleto"
+            if largura < 1 or altura < 1 or not viu_sos or not viu_dados_scan:
+                return None, "JPEG sem scan de imagem"
+            if pos != len(data):
+                return None, "dados após EOI JPEG"
+            return (largura, altura), ""
         if marcador == 0x01 or 0xD0 <= marcador <= 0xD7:
             continue
         if marcador == 0xD8:
@@ -210,9 +232,47 @@ def _dimensoes_jpeg(data: bytes) -> tuple[tuple[int, int] | None, str]:
             if largura < 1 or altura < 1:
                 return None, "dimensões JPEG inválidas"
         if marcador == 0xDA:
-            if largura < 1 or altura < 1 or not data.endswith(b"\xff\xd9"):
-                return None, "JPEG sem EOI válido"
-            return (largura, altura), ""
+            if largura < 1 or altura < 1:
+                return None, "JPEG sem SOF antes do scan"
+            if tamanho < 6:
+                return None, "SOS JPEG inválido"
+            pos += tamanho
+            viu_sos = True
+            dados_scan = 0
+            while pos < len(data):
+                byte = data[pos]
+                if byte != 0xFF:
+                    dados_scan += 1
+                    pos += 1
+                    continue
+                j = pos + 1
+                while j < len(data) and data[j] == 0xFF:
+                    j += 1
+                if j >= len(data):
+                    return None, "JPEG truncado"
+                proximo = data[j]
+                if proximo == 0x00:
+                    dados_scan += 1
+                    pos = j + 1
+                    continue
+                if 0xD0 <= proximo <= 0xD7:
+                    pos = j + 1
+                    continue
+                if proximo == 0xD9:
+                    if dados_scan < 1:
+                        return None, "JPEG sem dados de imagem"
+                    viu_dados_scan = True
+                    if j + 1 != len(data):
+                        return None, "dados após EOI JPEG"
+                    return (largura, altura), ""
+                if dados_scan < 1:
+                    return None, "JPEG sem dados de imagem"
+                viu_dados_scan = True
+                pos = j - 1
+                break
+            else:
+                return None, "JPEG sem EOI"
+            continue
         pos += tamanho
     return None, "JPEG sem EOI"
 
@@ -223,13 +283,15 @@ def _dimensoes_webp(data: bytes) -> tuple[tuple[int, int] | None, str]:
     tamanho_riff = struct.unpack("<I", data[4:8])[0]
     if tamanho_riff < 4 or 8 + tamanho_riff > len(data):
         return None, "RIFF WebP inválido"
+    fim_riff = 8 + tamanho_riff
     pos = 12
     dims: tuple[int, int] | None = None
-    while pos + 8 <= 8 + tamanho_riff:
+    tem_payload_imagem = False
+    while pos + 8 <= fim_riff:
         fourcc = data[pos:pos + 4]
         tamanho = struct.unpack("<I", data[pos + 4:pos + 8])[0]
         pos += 8
-        if pos + tamanho > len(data):
+        if pos + tamanho + (tamanho & 1) > fim_riff:
             return None, "chunk WebP truncado"
         payload = data[pos:pos + tamanho]
         if fourcc == b"VP8X":
@@ -237,22 +299,41 @@ def _dimensoes_webp(data: bytes) -> tuple[tuple[int, int] | None, str]:
                 return None, "VP8X inválido"
             largura = 1 + int.from_bytes(payload[4:7], "little")
             altura = 1 + int.from_bytes(payload[7:10], "little")
-            dims = (largura, altura)
-        elif fourcc == b"VP8 ":
-            if tamanho >= 10 and payload[3:6] == b"\x9d\x01\x2a":
-                largura = struct.unpack("<H", payload[6:8])[0] & 0x3FFF
-                altura = struct.unpack("<H", payload[8:10])[0] & 0x3FFF
-                if largura > 0 and altura > 0:
-                    dims = (largura, altura)
-        elif fourcc == b"VP8L":
-            if tamanho >= 5 and payload[0] == 0x2F:
-                bits = int.from_bytes(payload[1:5], "little")
-                largura = (bits & 0x3FFF) + 1
-                altura = ((bits >> 14) & 0x3FFF) + 1
+            if largura > 0 and altura > 0:
                 dims = (largura, altura)
+        elif fourcc == b"VP8 ":
+            if tamanho < 10 or payload[3:6] != b"\x9d\x01\x2a":
+                return None, "VP8 inválido"
+            particao = int.from_bytes(payload[0:3], "little") >> 5
+            if particao < 1 or tamanho < 10 + particao:
+                return None, "VP8 sem payload de imagem"
+            largura = struct.unpack("<H", payload[6:8])[0] & 0x3FFF
+            altura = struct.unpack("<H", payload[8:10])[0] & 0x3FFF
+            if largura < 1 or altura < 1:
+                return None, "dimensões VP8 inválidas"
+            if dims is None:
+                dims = (largura, altura)
+            tem_payload_imagem = True
+        elif fourcc == b"VP8L":
+            if tamanho < 6 or payload[0] != 0x2F:
+                return None, "VP8L inválido"
+            bits = int.from_bytes(payload[1:5], "little")
+            largura = (bits & 0x3FFF) + 1
+            altura = ((bits >> 14) & 0x3FFF) + 1
+            if largura < 1 or altura < 1:
+                return None, "dimensões VP8L inválidas"
+            if dims is None:
+                dims = (largura, altura)
+            tem_payload_imagem = True
+        elif fourcc == b"ANMF":
+            if tamanho < 1:
+                return None, "ANMF vazia"
+            tem_payload_imagem = True
         pos += tamanho + (tamanho & 1)
     if dims is None:
         return None, "WebP sem dimensões reconhecidas"
+    if not tem_payload_imagem:
+        return None, "WebP sem payload de imagem"
     return dims, ""
 
 
@@ -329,6 +410,20 @@ def _checar_captura(
         })
         return
     largura_real, altura_real = dims
+    escala_presente = "escala" in vp or "dpr" in vp
+    escala = 1.0
+    if escala_presente:
+        bruto = vp.get("escala", vp.get("dpr"))
+        if isinstance(bruto, bool) or not isinstance(bruto, (int, float)) \
+                or not math.isfinite(bruto) or bruto <= 0:
+            achados.append({
+                "tipo": "escala_invalida",
+                "viewport": viewport,
+                "detalhe": "campo 'escala'/'dpr' deve ser número positivo finito",
+            })
+            return
+        escala = float(bruto)
+    declarados: list[tuple[str, int]] = []
     for campo, real in (("largura", largura_real), ("altura", altura_real)):
         if campo not in vp:
             continue
@@ -340,19 +435,37 @@ def _checar_captura(
                 "campo": campo,
                 "detalhe": f"viewport declara '{campo}' inválido para comparar com a captura",
             })
-        elif declarado != real:
-            achados.append({
-                "tipo": "captura_dimensao_divergente",
-                "viewport": viewport,
-                "campo": campo,
-                "declarado": declarado,
-                "real": real,
-                "caminho": captura,
-                "detalhe": (
-                    f"captura tem {largura_real}x{altura_real} px, mas o viewport "
-                    f"declara {campo}={declarado}"
-                ),
-            })
+        else:
+            declarados.append((campo, declarado))
+    if not declarados:
+        return
+    # Escala explícita é estrita; sem escala, aceita 1x exato ou 2x exato (HiDPI).
+    escalas = [escala] if escala_presente else [1.0, 2.0]
+    reais = {"largura": largura_real, "altura": altura_real}
+    if any(
+        all(math.isclose(reais[campo], declarado * fator, rel_tol=0, abs_tol=1e-9)
+            for campo, declarado in declarados)
+        for fator in escalas
+    ):
+        return
+    sufixo = (
+        f" com escala {escala:g}"
+        if escala_presente
+        else " (esperado 1x exato ou 2x exato em HiDPI)"
+    )
+    for campo, declarado in declarados:
+        achados.append({
+            "tipo": "captura_dimensao_divergente",
+            "viewport": viewport,
+            "campo": campo,
+            "declarado": declarado,
+            "real": reais[campo],
+            "caminho": captura,
+            "detalhe": (
+                f"captura tem {largura_real}x{altura_real} px, mas o viewport "
+                f"declara {campo}={declarado}{sufixo}"
+            ),
+        })
 
 
 class _InspetorHTML(HTMLParser):
@@ -479,8 +592,13 @@ def _blocos_css(css: str) -> list[dict[str, Any]]:
                 atual = pilha[-1]
                 if not atual["grupo"]:
                     flush()
+                medias = [
+                    e["prelude"] for e in pilha[:-1]
+                    if e["grupo"] and e["prelude"].strip().lower().startswith("@media")
+                ]
                 fechado = pilha.pop()
                 if not fechado["grupo"] and fechado["prelude"]:
+                    fechado["medias"] = medias
                     blocos.append(fechado)
             buffer = []
             buffer_linha = linha
@@ -542,31 +660,118 @@ def _declaracoes_inline(estilo: str, linha: int) -> list[tuple[str, str, int]]:
 
 
 def _tem_tempo_positivo(valor: str) -> bool:
-    tempos = re.findall(r"(?i)(\d+(?:\.\d+)?)(ms|s)\b", valor)
+    tempos = re.findall(r"(?i)((?:\d+(?:\.\d+)?|\.\d+))(ms|s)\b", valor)
     return any(float(numero) > 0 for numero, _ in tempos)
+
+
+def _valor_nenhum(valor: str) -> bool:
+    return valor.strip().lower() in ("none", "initial", "inherit", "unset", "")
 
 
 def _declaracao_e_movimento(prop: str, valor: str) -> bool:
     baixo = valor.strip().lower()
     if prop in ("transition", "animation"):
-        if baixo in ("none", "initial", "inherit", "unset", ""):
+        if _valor_nenhum(valor):
             return False
         return _tem_tempo_positivo(valor)
-    if prop in ("transition-property", "animation-name"):
-        return baixo not in ("none", "initial", "inherit", "unset", "")
     if prop in ("transition-duration", "animation-duration"):
         return _tem_tempo_positivo(valor)
+    if prop in ("transition-property", "animation-name"):
+        # sozinho não anima sem duração positiva correlata
+        return False
     if prop == "scroll-behavior":
         return baixo == "smooth"
     return False
 
 
-def _bloco_evita_overflow_largo(declaracoes: list[tuple[str, str, int]]) -> bool:
+def _bloco_tem_movimento(declaracoes: list[tuple[str, str, int]]) -> bool:
+    sh_trans = [v for p, v, _ in declaracoes if p == "transition"]
+    sh_anim = [v for p, v, _ in declaracoes if p == "animation"]
+    long_trans_dur = [v for p, v, _ in declaracoes if p == "transition-duration"]
+    long_trans_prop = [v for p, v, _ in declaracoes if p == "transition-property"]
+    long_anim_dur = [v for p, v, _ in declaracoes if p == "animation-duration"]
+    long_anim_name = [v for p, v, _ in declaracoes if p == "animation-name"]
+    for valor in sh_trans:
+        if not _valor_nenhum(valor) and _tem_tempo_positivo(valor):
+            return True
+    for valor in sh_anim:
+        if not _valor_nenhum(valor) and _tem_tempo_positivo(valor):
+            return True
+    for prop, valor, _ in declaracoes:
+        if prop == "scroll-behavior" and valor.strip().lower() == "smooth":
+            return True
+    if long_trans_dur:
+        if any(_tem_tempo_positivo(v) for v in long_trans_dur) \
+                and (not long_trans_prop or any(not _valor_nenhum(v) for v in long_trans_prop)):
+            return True
+    elif long_trans_prop and any(not _valor_nenhum(v) for v in long_trans_prop):
+        return True
+    if long_anim_dur:
+        if any(_tem_tempo_positivo(v) for v in long_anim_dur) \
+                and (not long_anim_name or any(not _valor_nenhum(v) for v in long_anim_name)):
+            return True
+    elif long_anim_name and any(not _valor_nenhum(v) for v in long_anim_name):
+        return True
+    return False
+
+
+def _transicao_all_ativa(
+    prop: str, valor: str, declaracoes: list[tuple[str, str, int]]
+) -> bool:
+    if not re.search(r"(?i)(?<![\w-])all(?![\w-])", valor):
+        return False
+    if prop == "transition":
+        for item in valor.split(","):
+            if re.search(r"(?i)(?<![\w-])all(?![\w-])", item) \
+                    and _tem_tempo_positivo(item):
+                return True
+        return False
+    if prop == "transition-property":
+        if _valor_nenhum(valor):
+            return False
+        return any(
+            _tem_tempo_positivo(v)
+            for p, v, _ in declaracoes
+            if p in ("transition", "transition-duration")
+        )
+    return False
+
+
+def _blocos_evitam_overflow(
+    declaracoes: list[tuple[str, str, int]],
+) -> tuple[bool, bool]:
+    evita_x = max_rel = False
     for prop, valor, _ in declaracoes:
         baixo = valor.strip().lower()
+        partes = baixo.split()
         if prop == "max-width" and ("%" in baixo or "vw" in baixo):
-            return True
-        if prop == "overflow-x" and baixo.split()[0] in ("auto", "scroll", "hidden", "clip"):
+            max_rel = True
+        if prop == "overflow-x" and partes and partes[0] in ("auto", "scroll", "hidden", "clip"):
+            evita_x = True
+    return evita_x, max_rel
+
+
+_MEDIA_LARGURA_RX = re.compile(
+    r"(?i)\(\s*(min-width|max-width)\s*:\s*([0-9]*\.?[0-9]+)\s*(px|em|rem)\s*\)"
+)
+
+
+def _media_aplica_largura(prelude: str, largura: int) -> bool:
+    consulta = re.sub(r"(?i)^\s*@media\b", "", prelude).strip()
+    if not consulta:
+        return True
+    for parte in consulta.split(","):
+        baixo = parte.strip().lower()
+        if not baixo or "print" in baixo:
+            continue
+        ok = True
+        for tipo, numero, unidade in _MEDIA_LARGURA_RX.findall(parte):
+            valor = float(numero) * (16.0 if unidade.lower() in ("em", "rem") else 1.0)
+            if tipo.lower() == "min-width" and largura < valor:
+                ok = False
+            elif tipo.lower() == "max-width" and largura > valor:
+                ok = False
+        if ok:
             return True
     return False
 
@@ -579,7 +784,7 @@ def _valor_px(valor: str) -> float | None:
 def _checar_html(
     entrada: object,
     base_dir: pathlib.Path | None,
-    largura_min: int | None,
+    larguras: list[int],
     achados: list[dict[str, Any]],
 ) -> None:
     if isinstance(entrada, pathlib.Path):
@@ -664,26 +869,35 @@ def _checar_html(
             "detalhe": f"<img> sem atributo alt (src={src!r})",
         })
 
+    estilos = [
+        (bloco, linha_base)
+        for css, linha_base in inspetor.style_css
+        for bloco in _blocos_css(css)
+    ]
+
     tem_movimento = False
     tem_reduced_motion = any(
-        re.search(r"@media[^{]*prefers-reduced-motion", _sem_comentarios_css(css), flags=re.I)
-        for css, _ in inspetor.style_css
+        any(re.search(r"(?i)prefers-reduced-motion\s*:\s*reduce", m) for m in bloco.get("medias", []))
+        and any(valor.strip() for _, valor, _ in bloco["declaracoes"])
+        for bloco, _ in estilos
     )
-    if any(re.search(r"@(?:-webkit-)?keyframes\b", _sem_comentarios_css(css), flags=re.I)
-           for css, _ in inspetor.style_css):
-        tem_movimento = True
 
     def analisar_declaracoes(
         declaracoes: list[tuple[str, str, int]],
         linha_base: int,
         origem: str,
+        largura_efetiva: int | None,
     ) -> None:
         nonlocal tem_movimento
-        evita_largo = _bloco_evita_overflow_largo(declaracoes)
+        if not declaracoes:
+            return
+        if _bloco_tem_movimento(declaracoes):
+            tem_movimento = True
+        evita_x, max_rel = _blocos_evitam_overflow(declaracoes)
         for prop, valor, linha_rel in declaracoes:
             linha_abs = linha_base + linha_rel - 1
-            if prop in ("transition", "transition-property") and re.search(
-                r"(?i)(?<![\w-])all(?![\w-])", valor
+            if prop in ("transition", "transition-property") and _transicao_all_ativa(
+                prop, valor, declaracoes
             ):
                 achados.append({
                     "tipo": "css_transition_all",
@@ -693,30 +907,49 @@ def _checar_html(
                     "valor": valor,
                     "detalhe": f"{origem}: '{prop}: {valor}' anima todas as propriedades sem intenção",
                 })
-            if _declaracao_e_movimento(prop, valor):
-                tem_movimento = True
-            if largura_min is not None and prop in ("width", "min-width") and not evita_largo:
-                largura_px = _valor_px(valor)
-                if largura_px is not None and largura_px > largura_min:
-                    achados.append({
-                        "tipo": "overflow_horizontal_obvio",
-                        "caminho": caminho_texto,
-                        "linha": linha_abs,
-                        "propriedade": prop,
-                        "valor": valor,
-                        "detalhe": (
-                            f"{origem}: '{prop}: {valor}' excede o viewport declarado "
-                            f"de {largura_min} px sem max-width relativo/overflow-x"
-                        ),
-                    })
+            if largura_efetiva is not None and prop in ("width", "min-width"):
+                # min-width prevalece sobre max-width no CSS; só overflow-x contém.
+                evita_largo = evita_x or (max_rel and prop == "width")
+                if not evita_largo:
+                    largura_px = _valor_px(valor)
+                    if largura_px is not None and largura_px > largura_efetiva:
+                        achados.append({
+                            "tipo": "overflow_horizontal_obvio",
+                            "caminho": caminho_texto,
+                            "linha": linha_abs,
+                            "propriedade": prop,
+                            "valor": valor,
+                            "detalhe": (
+                                f"{origem}: '{prop}: {valor}' excede o viewport declarado "
+                                f"de {largura_efetiva} px sem max-width relativo/overflow-x"
+                            ),
+                        })
 
-    for css, linha_base in inspetor.style_css:
-        for bloco in _blocos_css(css):
-            if bloco["ignorar"] or not bloco["declaracoes"]:
-                continue
-            analisar_declaracoes(bloco["declaracoes"], linha_base, f"bloco '{bloco['prelude']}'")
+    for bloco, linha_base in estilos:
+        if bloco["ignorar"] or not bloco["declaracoes"]:
+            continue
+        medias = bloco.get("medias", [])
+        if larguras:
+            aplicaveis = [
+                w for w in larguras
+                if all(_media_aplica_largura(m, w) for m in medias)
+            ]
+            largura_efetiva = min(aplicaveis) if aplicaveis else None
+        else:
+            largura_efetiva = None
+        analisar_declaracoes(
+            bloco["declaracoes"],
+            linha_base,
+            f"bloco '{bloco['prelude']}'",
+            largura_efetiva,
+        )
     for estilo, linha_base in inspetor.inline_css:
-        analisar_declaracoes(_declaracoes_inline(estilo, 1), linha_base, "style inline")
+        analisar_declaracoes(
+            _declaracoes_inline(estilo, 1),
+            linha_base,
+            "style inline",
+            min(larguras) if larguras else None,
+        )
 
     if tem_movimento and not tem_reduced_motion:
         achados.append({
@@ -724,7 +957,7 @@ def _checar_html(
             "caminho": caminho_texto,
             "detalhe": (
                 "há transição, animação ou scroll suave sem @media "
-                "(prefers-reduced-motion: reduce)"
+                "(prefers-reduced-motion: reduce) com regra real"
             ),
         })
 
@@ -748,7 +981,8 @@ def auditar_ui(
     formatação para apresentação é posterior ao veredito.
 
     Evidências locais opcionais: cada viewport pode trazer `captura` (caminho
-    relativo a `base_dir` ou absoluto) e o relatório pode trazer `html` (ou
+    relativo a `base_dir` ou absoluto), `escala`/`dpr` (número positivo; padrão
+    aceita 1x exato ou 2x exato em HiDPI) e o relatório pode trazer `html` (ou
     `html_path` no argumento) com um arquivo HTML local; sem esses campos o
     contrato anterior permanece inalterado.
     """
@@ -940,7 +1174,7 @@ def auditar_ui(
         _checar_html(
             entrada_html,
             base_dir_path,
-            min(larguras_viewport) if larguras_viewport else None,
+            sorted(set(larguras_viewport)),
             achados,
         )
 
