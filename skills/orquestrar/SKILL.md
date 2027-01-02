@@ -31,6 +31,8 @@ Papeis sao responsabilidades, nao quantidade minima de agentes. Em mudanca simpl
 
 ## Fluxo
 
+**Coordenador enxuto**: delegue edicao e varredura pesada a subagentes; a IA principal guarda contrato, decisao, integracao e revisao.
+
 1. **Delegacao economica** (padrao `shadcn/improve`): o Orquestrador/Arquiteto define contrato curto, arquivos permitidos e criterio de pronto. Escolha modelo e esforco por fatia conforme qualidade e custo total por entrega aceita, incluindo retries e falhas caras. Na duvida, valide por A/B cego.
    Adapte os niveis de esforco aos modelos e cotas disponiveis na sessao.
    - **Baixo (`low`)**: leitura de digest, triagem, patches triviais e codigo linear bem especificado.
@@ -42,10 +44,10 @@ Papeis sao responsabilidades, nao quantidade minima de agentes. Em mudanca simpl
    > **Resultado:** `exportar()` aceita datas com fuso. **Pode editar:** `exportar.py`, `test_exportar.py`. **Nao pode:** mudar o formato do arquivo ja gravado. **Base:** `a1b2c3d`. **Prova:** teste que falha hoje com `-03:00` e passa depois; suite inteira. **Se travar:** pare e devolva o que descobriu.
 
    "Arruma a exportacao" devolve meia entrega ou mexe onde nao devia.
-3. Passe apenas o contexto necessario: resultado, limite/efeito proibido, arquivos alvo, provas e revisao. Referencie o mesmo registro existente; ficha/ADR/recibo separado so quando resolve continuidade, decisao ou verificacao adicional.
+3. Passe apenas o contexto necessario: resultado, limite/efeito proibido, arquivos alvo, provas e revisao. Referencie o mesmo registro; ficha/ADR/recibo separado so quando resolve continuidade, decisao ou verificacao adicional.
 4. Exija retorno objetivo com o que mudou e saidas reais (`PASSOU` / `FALHOU` / `NAO_MEDIDO`).
 5. Acione o **Revisor Independente** em contexto limpo antes de integrar; dispensa segue a regra unica do `AGENTS.md` do projeto.
-6. **Protocolo de Park (pausa limpa em execucao autonoma)**: se um worker encontrar conflito de seguranca, arquivo protegido, dependencia nova nao aprovada, bloqueio aberto ou ambiguidade critica, **nao chute nem aguarde indefinidamente** — persista um checkpoint sanitizado com nota curta de retomada (commit WIP isolado quando seguro, progresso verificado, motivo do bloqueio, opcoes concretas e comando exato de retomada) e encerre limpo; estacionar e um desfecho valido e retomavel por idempotencia.
+6. **Protocolo de Park (pausa limpa em execucao autonoma)**: se um worker encontrar conflito de seguranca, arquivo protegido, dependencia nova nao aprovada, bloqueio ou ambiguidade critica, **nao chute nem aguarde indefinidamente** — persista um checkpoint sanitizado com nota curta de retomada (commit WIP isolado quando seguro, separando **fato verificado**, **hipotese** e **tentativa descartada**, motivo do bloqueio, opcoes concretas e comando exato de retomada) e encerre limpo; estacionar e um desfecho valido, retomavel por idempotencia.
 7. Nunca aceite "feito" sem verificacao reproduzivel pelo Integrador. Voltou pela metade? Diga o que falta e mande **uma** vez de volta; na segunda, refaca voce ou troque quem executa.
 8. Outra IA ou modelo gasta cota de quem usa: use so com autorizacao explicita do usuario ou do projeto, que nao se estende de uma para outra.
 

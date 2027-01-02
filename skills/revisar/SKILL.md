@@ -1,6 +1,6 @@
 ---
 name: revisar
-description: Revisao adversarial de uma mudanca em contexto limpo, em fases, com achados reproduziveis e discordancia com prova.
+description: Use ao revisar mudanca em contexto limpo e fases, com achado reproduzivel e discordancia com prova; nao como carimbo do autor.
 ---
 
 # Revisar
@@ -18,7 +18,7 @@ Projeto, sistema ou processo inteiro: use [auditar](../auditar/SKILL.md).
 
 ## Principio central
 
-**Discorde com prova.** Aponte defeitos reais, premissas quebradas ou riscos concretos com evidencia minima reproduzivel e alternativa mais segura. Elogios vagos nao sao revisao.
+**Discorde com prova.** Aponte defeitos reais, premissas quebradas ou riscos concretos com evidencia minima reproduzivel e alternativa mais segura.
 
 | Achado fraco | Achado que da para agir |
 |---|---|
@@ -26,15 +26,13 @@ Projeto, sistema ou processo inteiro: use [auditar](../auditar/SKILL.md).
 | "Falta teste" | "Troquei `>` por `>=` no limite de desconto e a suite continuou verde" |
 | "Acho a API confusa" | "Dois chamadores passam os argumentos invertidos (a.py:12, b.py:40); nomear os parametros resolve" (sugestao, nao bloqueio) |
 
-Os casos ilustram a forma do achado, nao o que procurar.
-
 ## Fluxo (em fases)
 
-1. **Contexto limpo**: comece pelo diff/codigo final, contrato e criterios de aceite — nao pelo otimismo do autor. Confronte a mudanca com os criterios das skills aplicaveis e, quando houver, com os principios e metas do produto definidos ou referenciados no `AGENTS.md`.
+1. **Contexto limpo**: comece pelo diff/codigo final, contrato e criterios de aceite — nao pelo otimismo do autor. Confronte-a com as skills aplicaveis e, quando houver, com principios e metas do produto definidos ou referenciados no `AGENTS.md`.
 2. **Fase 1 — Superficie e fronteiras**: mapeie entradas nao confiaveis, permissoes, acesso a disco/rede, segredos, custos e migracoes de dados. Em auditoria, declare denominador, itens examinados, exclusoes e risco residual; nao generalize amostra para todo o alvo. Quando tocar servico, web, producao ou dados pessoais, aplique apenas os blocos pertinentes de [prontidao.md](../seguranca/prontidao.md).
 3. **Fase 2 — Logica e casos de borda**: procure falsos positivos em testes, estados impossiveis, race conditions, tratamento de erro silencioso e violacoes de idempotencia. Em pontos criticos, acione o protocolo local de [chaos.md](../provar/chaos.md).
 4. **Fase 3 — Reproducao e teste do advogado de defesa**: transforme cada suspeita em **achado reproduzivel** (arquivo, linha, passos de reproducao, impacto real, severidade `critica|alta|media|baixa` ancorada na criticidade de dominio). Antes de fechar um bloqueador, verifique se ha contrato/ADR que torne o comportamento intencional; se houver duvida fundada, marque como `contestavel` separando fato de interpretacao.
-5. **Fase 4 — Validacao de cobertura**: verifique se existe contraprova negativa (o teste realmente falha quando o bug volta?).
+5. **Fase 4 — Validacao de cobertura**: use a costura (`seam`) observavel mais alta que reproduz o defeito e teste comportamento observavel, nao implementacao; cobertura numerica nao substitui a contraprova negativa (o teste falha quando o bug volta?).
 6. **Registre com `templates/revisao.md`**: separe bloqueadores de sugestoes opcionais e liste blocos `NAO_MEDIDO`.
 
 ## Revisao de PRs (2 camadas)
@@ -60,8 +58,7 @@ Os casos ilustram a forma do achado, nao o que procurar.
 - Fixe hipótese, escopo, meta observável, contraprova, orçamento e regra de parada.
 - Faça rodadas curtas: procurar, reproduzir, corrigir, retestar com revisor distinto. Para carga, declare cenário, limites e baseline.
 - Classifique severidade e bloqueio; achado confirmado bloqueante impede promoção até correção/reteste no SHA novo ou decisão explícita de escopo/risco pelo mantenedor. Omitir achado nunca o resolve.
-- Pare por meta atingida, orçamento ou ausência de progresso; reporte riscos residuais e `NAO_MEDIDO`. Não simule aprovação por preencher um formulário.
-- Quando houver comparação de alternativas/versões, use [contrato de ciclo](../../docs/provas/ciclo-contrato.md): preserve a melhor referência, gates não compensáveis, comparação sob os mesmos casos/alvo, deltas materiais e limites cumulativos; uma nova tentativa não substitui o campeão sem benefício demonstrado.
+- Pare por meta atingida, orçamento ou ausência de progresso; reporte riscos residuais e `NAO_MEDIDO`. - Para comparar alternativas/versões, use [contrato de ciclo](../../docs/provas/ciclo-contrato.md): preserve a melhor referência, gates não compensáveis, mesmos casos/alvo, deltas materiais e limites cumulativos; nova tentativa não substitui o campeão sem benefício demonstrado.
 
 ## Prova de pronto
 

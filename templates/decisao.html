@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decisão — modelo offline</title>
+<style>
+:root {
+  --fundo: #f4f0e6;
+  --papel: #fffdf8;
+  --tinta: #1f2421;
+  --suave: #46514a;
+  --borda: #c8c1b3;
+  --acento: #1f5c4a;
+  --alerta: #8a3418;
+  --nao-medido: #6b4a00;
+  --foco: #0b5fff;
+}
+* { box-sizing: border-box; }
+html { color-scheme: light dark; }
+body {
+  margin: 0;
+  padding: 2rem 1rem 3rem;
+  background: var(--fundo);
+  color: var(--tinta);
+  font-family: "Segoe UI", "Noto Sans", system-ui, -apple-system, sans-serif;
+  font-size: 1rem;
+  line-height: 1.55;
+}
+.pagina { max-width: 62rem; margin: 0 auto; }
+.cabecalho {
+  border-top: 0.45rem solid var(--acento);
+  padding: 1.25rem 1.5rem 1rem;
+  background: var(--papel);
+  border-radius: 0 0 0.75rem 0.75rem;
+  box-shadow: 0 1px 0 var(--borda);
+}
+.sobretitulo {
+  margin: 0 0 0.25rem;
+  color: var(--acento);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+h1 {
+  margin: 0;
+  font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  font-size: clamp(2rem, 5vw, 3rem);
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+}
+.linha-fina { margin: 0.6rem 0 0; max-width: 46rem; color: var(--suave); }
+main { display: grid; gap: 1rem; margin-top: 1rem; }
+section {
+  min-width: 0;
+  background: var(--papel);
+  border: 1px solid var(--borda);
+  border-radius: 0.75rem;
+  padding: 1.1rem 1.25rem 1.25rem;
+}
+h2 {
+  margin: 0 0 0.75rem;
+  font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  font-size: 1.45rem;
+  line-height: 1.15;
+}
+h3 { margin: 0 0 0.35rem; font-size: 1.02rem; }
+p { margin: 0.35rem 0; }
+.duas-colunas { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+.quadro {
+  border-left: 0.3rem solid var(--borda);
+  padding: 0.7rem 0.85rem;
+  background: color-mix(in srgb, var(--papel) 82%, var(--fundo));
+  border-radius: 0 0.5rem 0.5rem 0;
+}
+.quadro.fato { border-left-color: var(--acento); }
+.quadro.premissa { border-left-color: var(--alerta); }
+.quadro.nao-medido { border-left-color: var(--nao-medido); }
+.rotulo {
+  display: block;
+  margin-bottom: 0.2rem;
+  color: var(--suave);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.destaque { font-weight: 700; color: var(--acento); }
+.alerta { font-weight: 700; color: var(--alerta); }
+.atencao { font-weight: 700; color: var(--nao-medido); }
+.regra {
+  margin: 0.75rem 0 0;
+  padding: 0.65rem 0.85rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--acento) 10%, var(--papel));
+  font-weight: 600;
+}
+.preencher {
+  display: inline-block;
+  padding: 0.05rem 0.35rem;
+  border: 1px dashed var(--borda);
+  border-radius: 0.3rem;
+  color: var(--suave);
+  font-style: italic;
+}
+.cartao-status {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+}
+.status-opcoes { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.3rem; }
+.selo {
+  display: inline-block;
+  padding: 0.12rem 0.55rem;
+  border: 1px solid var(--borda);
+  border-radius: 999px;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+.selo.ativo { border-color: var(--acento); color: var(--acento); }
+table { width: 100%; border-collapse: collapse; font-size: 0.96rem; }
+caption { text-align: left; padding-bottom: 0.5rem; color: var(--suave); }
+th, td {
+  vertical-align: top;
+  text-align: left;
+  padding: 0.65rem 0.6rem;
+  border-bottom: 1px solid var(--borda);
+}
+thead th {
+  background: color-mix(in srgb, var(--acento) 9%, var(--papel));
+  border-bottom: 2px solid var(--acento);
+  font-size: 0.82rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+tbody th { width: 12%; white-space: nowrap; }
+.tabela-envoltoria { overflow-x: auto; max-width: 100%; }
+.operador { display: grid; gap: 0.7rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+.lista-limpa { margin: 0.35rem 0 0; padding-left: 1.15rem; }
+.lista-limpa li { margin-bottom: 0.25rem; }
+.assinatura {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  margin-top: 0.75rem;
+}
+code {
+  padding: 0.05rem 0.3rem;
+  border-radius: 0.25rem;
+  background: color-mix(in srgb, var(--fundo) 80%, var(--tinta));
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: 0.88em;
+}
+footer {
+  margin-top: 1rem;
+  padding: 0.75rem 0.25rem 0;
+  color: var(--suave);
+  font-size: 0.86rem;
+}
+:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fundo: #121513;
+    --papel: #1b201d;
+    --tinta: #f2efe6;
+    --suave: #c4cbc2;
+    --borda: #3c4740;
+    --acento: #8fd3b8;
+    --alerta: #ffb39a;
+    --nao-medido: #ffd27a;
+    --foco: #9ec5ff;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { scroll-behavior: auto; }
+}
+@media print {
+  :root {
+    --fundo: #ffffff;
+    --papel: #ffffff;
+    --tinta: #111111;
+    --suave: #333333;
+    --borda: #888888;
+    --acento: #111111;
+    --alerta: #111111;
+    --nao-medido: #111111;
+    --foco: #111111;
+  }
+  html { color-scheme: light; }
+  body { padding: 0; background: #ffffff; font-size: 10.5pt; }
+  .pagina { max-width: none; }
+  .cabecalho { box-shadow: none; border-radius: 0; border-top-width: 3pt; padding: 0.5rem 0 0.75rem; }
+  main { gap: 0.6rem; margin-top: 0.6rem; }
+  section { break-inside: avoid; border-radius: 0; padding: 0.65rem 0.75rem; }
+  h1 { font-size: 24pt; }
+  h2 { font-size: 14pt; }
+  table { font-size: 9.5pt; }
+  .tabela-envoltoria { overflow: visible; }
+  .quadro, thead th, .regra, .preencher, .selo { background: #ffffff; }
+  a { color: inherit; text-decoration: none; }
+}
+</style>
+</head>
+<body>
+<div class="pagina">
+
+<header class="cabecalho">
+  <p class="sobretitulo">Engstack · modelo de decisão</p>
+  <h1>Decisão</h1>
+  <p class="linha-fina">Uma página para separar fato de premissa, comparar opções pelo mesmo critério e registrar a escolha do dono. Preencha os campos entre colchetes, confira as provas e imprima se precisar.</p>
+</header>
+
+<main>
+
+<section aria-labelledby="titulo-pergunta">
+  <h2 id="titulo-pergunta">Pergunta e decisão</h2>
+  <div class="cartao-status">
+    <div>
+      <span class="rotulo">Pergunta / decisão</span>
+      <p><span class="preencher">[uma frase que dá para responder com sim, não ou uma opção]</span></p>
+    </div>
+    <div>
+      <span class="rotulo">Status</span>
+      <div class="status-opcoes">
+        <span class="selo ativo">aberta</span>
+        <span class="selo">decidida</span>
+        <span class="selo">contestável</span>
+      </div>
+    </div>
+    <div>
+      <span class="rotulo">Registro</span>
+      <p><span class="preencher">[responsável, data, PR/ADR/ficha]</span></p>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="titulo-contexto">
+  <h2 id="titulo-contexto">Contexto: fato verificado x premissa</h2>
+  <div class="duas-colunas">
+    <div class="quadro fato">
+      <h3 class="destaque">Fato verificado</h3>
+      <span class="rotulo">O que foi medido ou lido</span>
+      <p><span class="preencher">[fonte, data, comando ou artefato; resultado PASSOU/FALHOU]</span></p>
+    </div>
+    <div class="quadro premissa">
+      <h3 class="alerta">Premissa</h3>
+      <span class="rotulo">O que ainda depende de confirmação</span>
+      <p><span class="preencher">[suposição, impacto se cair e ensaio mínimo que a confirma]</span></p>
+    </div>
+  </div>
+  <p class="regra">Parta do fato verificado, não da premissa. Se a premissa cair, refaça a decisão e as provas dependentes.</p>
+</section>
+
+<section aria-labelledby="titulo-opcoes">
+  <h2 id="titulo-opcoes">Opções para comparar</h2>
+  <p>Use 2 ou 3 opções reais. Compare todas pelo mesmo critério, declare perdas e custo, e marque a porta de mão única.</p>
+  <div class="tabela-envoltoria">
+    <table>
+      <caption>Critério comum: qualidade, custo de manutenção, reversão e tempo até a entrega aceita.</caption>
+      <thead>
+        <tr>
+          <th scope="col">Opção</th>
+          <th scope="col">Critério comum</th>
+          <th scope="col">Perdas</th>
+          <th scope="col">Custo</th>
+          <th scope="col">Porta de mão única</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">Manter</th>
+          <td><span class="preencher">[como está hoje]</span></td>
+          <td><span class="preencher">[o que se perde]</span></td>
+          <td><span class="preencher">[tempo, dinheiro, manutenção]</span></td>
+          <td><span class="preencher">[sim/não e o que não volta atrás]</span></td>
+        </tr>
+        <tr>
+          <th scope="row">Corrigir</th>
+          <td><span class="preencher">[menor mudança que resolve]</span></td>
+          <td><span class="preencher">[o que se perde]</span></td>
+          <td><span class="preencher">[tempo, dinheiro, manutenção]</span></td>
+          <td><span class="preencher">[sim/não e o que não volta atrás]</span></td>
+        </tr>
+        <tr>
+          <th scope="row">Substituir</th>
+          <td><span class="preencher">[troca por outra alternativa]</span></td>
+          <td><span class="preencher">[o que se perde]</span></td>
+          <td><span class="preencher">[tempo, dinheiro, manutenção]</span></td>
+          <td><span class="preencher">[sim/não e o que não volta atrás]</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Recomende uma opção, diga o que se perde e qual contraprova mudaria a escolha. Exemplo não é molde: use só as opções que disputam de verdade.</p>
+</section>
+
+<section aria-labelledby="titulo-evidencia">
+  <h2 id="titulo-evidencia">Evidência e contraprova</h2>
+  <div class="duas-colunas">
+    <div class="quadro fato">
+      <h3 class="destaque">Evidência</h3>
+      <span class="rotulo">Prova reunida</span>
+      <p><span class="preencher">[comando, teste, captura ou fonte; marcar PASSOU, FALHOU ou NAO_MEDIDO]</span></p>
+    </div>
+    <div class="quadro premissa">
+      <h3 class="alerta">Contraprova</h3>
+      <span class="rotulo">O que derruba a hipótese</span>
+      <p><span class="preencher">[teste ou observação que falha se a hipótese estiver errada; o que mudaria a escolha]</span></p>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="titulo-nao-medido">
+  <h2 id="titulo-nao-medido">Área NAO_MEDIDO</h2>
+  <div class="quadro nao-medido">
+    <h3 class="atencao">O que ficou sem medida</h3>
+    <ul class="lista-limpa">
+      <li><span class="preencher">[item não medido]</span> — motivo: <span class="preencher">[por que não rodou]</span></li>
+      <li><span class="preencher">[o que faria medir]</span> e o risco de decidir sem essa medida.</li>
+    </ul>
+    <p class="atencao">Sem medida, não integra: declare NAO_MEDIDO em vez de supor.</p>
+  </div>
+</section>
+
+<section aria-labelledby="titulo-dono">
+  <h2 id="titulo-dono">Escolha do dono</h2>
+  <p>A IA recomenda; a decisão final é do dono. Ficam com ele: gosto, dinheiro, senhas, apagar para sempre, tornar público e mudar o rumo do produto.</p>
+  <div class="assinatura">
+    <div>
+      <span class="rotulo">Opção escolhida</span>
+      <p><span class="preencher">[manter | corrigir | substituir]</span></p>
+    </div>
+    <div>
+      <span class="rotulo">Motivo ou condição</span>
+      <p><span class="preencher">[o que pesou e o que ainda vale conferir]</span></p>
+    </div>
+    <div>
+      <span class="rotulo">Data e registro</span>
+      <p><span class="preencher">[data; onde a decisão foi guardada]</span></p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  Modelo offline do Engstack. Sem scripts, rede, fontes externas ou telemetria. Campos entre colchetes são para preencher; o bloco de impressão preserva a leitura em papel.
+</footer>
+
+</div>
+</body>
+</html>

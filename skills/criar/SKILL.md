@@ -1,6 +1,6 @@
 ---
 name: criar
-description: Criar tela, texto, diagrama, 3D ou som com direcao propria, acessivel e olhado de verdade. Indice que leva ao guia curto de cada assunto.
+description: Use ao criar tela, texto, diagrama, 3D ou som proprio e acessivel; guia curto por assunto; nao para backend ou CLI sem interface.
 ---
 
 # Criar
@@ -34,7 +34,7 @@ description: Criar tela, texto, diagrama, 3D ou som com direcao propria, acessiv
 5. **Diagrama**: uma pergunta por desenho, caminho principal evidente, rótulo junto da linha, sem cruzamento evitável. SVG em HTML, offline.
 6. **Acessível por padrão**: teclado, foco visível, contraste medido, tela estreita, movimento reduzido.
 
-Os números e tabelas dos guias são pontos de partida. **Exemplo não é molde**: se o seu resultado repete a cor, o objeto ou a frase de um exemplo sem motivo do pedido, refaça.
+Os números e tabelas dos guias são pontos de partida. **Exemplo não é molde**: se repetir cor, objeto ou frase de um exemplo sem motivo do pedido, refaça.
 
 ## Prova de pronto
 
