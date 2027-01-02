@@ -628,12 +628,14 @@ class MotorMemoria:
                 corpo=atual.corpo,
                 extras=extras,
             )
-            escrever_atomico(self._caminho_ficha(escopo, id), aprovada.para_markdown())
+            # Primeiro aposenta a antiga como "substituida", depois ativa a nova:
+            # falha de I/O na antiga nunca deixa duas fichas ativas e o retry conclui.
             if atual.substitui and self._estado_em_disco(escopo, atual.substitui) == "ativa":
                 antiga = self._ler_ficha_disco(escopo, atual.substitui)
                 escrever_atomico(
                     self._caminho_ficha(escopo, antiga.id), self._aposentar(antiga, id, instante).para_markdown()
                 )
+            escrever_atomico(self._caminho_ficha(escopo, id), aprovada.para_markdown())
             self._reindexar_sem_lock(escopo)
         return aprovada
 

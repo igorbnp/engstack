@@ -62,7 +62,8 @@ RX_SEGREDO_COMUM = re.compile(
     r"|[Bb]earer[ \t]+(?=[A-Za-z0-9._~+/-]{0,199}\d)[A-Za-z0-9._~+/-]{20,200}"
     r")"
     r"|(?i:[\w.-]{0,60}(?:secret|private|access|encryption|signing|account)[_-]?(?:access[_-]?)?key)['\"]?[ \t]*[:=][ \t]*" + _VALOR % 16
-    + r"|(?i:^[ \t]*(?:-[ \t]+|export[ \t]+)?[\w.-]{0,60}token)[ \t]*[:=][ \t]*" + _VALOR % 16
+    + r"|(?i:(?:^|[\s;,(\[])[ \t]*(?:(?:const|let|var)[ \t]+|export[ \t]+|-[ \t]+)?[\w.-]{0,60}token)[ \t]*[:=][ \t]*" + _VALOR % 16
+    + r"|(?i:(?:^|[\s;,(\[])[ \t]*(?:(?:const|let|var)[ \t]+|export[ \t]+|-[ \t]+)?[\w.-]{0,60}(?:secret|api_?key))['\"]?[ \t]*[:=][ \t]*" + _VALOR % 16
     + r"|(?i:(?:^|[\s{,(\"'._-])(?:password|passwd|senha|passphrase|credencial))['\"]?[ \t]*[:=][ \t]*" + _VALOR % 8
     + r"|(?i:^[ \t]*(?:export[ \t]+)?[\w.-]{0,60}(?:password|passwd|senha|passphrase))[ \t]*=[ \t]*\"[^\"\n$]*\d[^\"\n$]*\""
     r")",
@@ -145,7 +146,7 @@ def _tem(rx: re.Pattern[str], texto: str) -> bool:
 
 
 _RX_GATILHO_COMUM = re.compile(
-    r"(?i)key|token|passw|passphrase|senha|credencial|bearer|sk_test_|gocspx-|ya29\.|pypi-|xapp-"
+    r"(?i)key|token|passw|passphrase|senha|credencial|secret|bearer|sk_test_|gocspx-|ya29\.|pypi-|xapp-"
 )
 
 

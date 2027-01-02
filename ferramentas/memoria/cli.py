@@ -456,6 +456,9 @@ def cli_memoria(argv: list[str] | None = None) -> int:
     except (ErroConflitoCAS, ErroNaoEncontrada, ErroValidacao, ErroMemoria) as exc:
         print(f"FALHA: {exc}", file=sys.stderr)
         return 1
+    except OSError as exc:
+        print(f"FALHA: falha de I/O na memoria ({exc.__class__.__name__}); tente novamente", file=sys.stderr)
+        return 1
     return 2
 
 

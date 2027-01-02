@@ -316,23 +316,32 @@ def varrer_historico(
             conteudo = blobs.get(sha)
             if conteudo is None:
                 raise staged_audit.GitNaoMedido(f"blob não pôde ser lido: {sha[:12]}")
-            caminho_principal = (caminhos.get(sha) or ["?"])[0]
-            if staged_audit._eh_so_por_fora(caminho_principal, conteudo):
+            caminhos_sha = caminhos.get(sha) or ["?"]
+            caminho_principal = caminhos_sha[0]
+            # O mesmo blob pode aparecer como a.txt e b.docx: o formato de pacote
+            # de QUALQUER caminho manda abrir e varrer o conteúdo compactado.
+            caminho_pacote = next(
+                (c for c in caminhos_sha
+                 if pathlib.PurePosixPath(c).suffix.lower() in staged_audit._EXT_PACOTE),
+                None,
+            )
+            caminho_conteudo = caminho_pacote or caminho_principal
+            if staged_audit._eh_so_por_fora(caminho_conteudo, conteudo):
                 pulados += 1
-            impedidos += staged_audit.pacote_impedido(caminho_principal, conteudo)
-            motivo_nao_lido = staged_audit.conteudo_nao_lido(caminho_principal, conteudo)
+            impedidos += staged_audit.pacote_impedido(caminho_conteudo, conteudo)
+            motivo_nao_lido = staged_audit.conteudo_nao_lido(caminho_conteudo, conteudo)
             if motivo_nao_lido:
                 nao_lidos.append({"caminho": caminho_principal, "motivo": motivo_nao_lido})
             lidos += 1
-            for caminho in caminhos.get(sha, []):
+            for caminho in caminhos_sha:
                 if staged_audit.tem_credencial_de_pacote(caminho, conteudo):
                     achados.append(_achado("arquivo_proibido", caminho, 1, conteudo, blob=sha))
             encontrados = staged_audit._varrer_conteudo_blob(
-                caminho_principal, conteudo, nomes_list, nomes_rx, emails_list
+                caminho_conteudo, conteudo, nomes_list, nomes_rx, emails_list
             )
             for item in encontrados:
                 item["blob"] = sha
-                item["caminhos"] = caminhos.get(sha, [])
+                item["caminhos"] = caminhos_sha
                 achados.append(item)
 
         # Mapeia commits para achados vindos de blobs (fail-closed em erro Git)
