@@ -26,6 +26,8 @@
 
 ### Como tomar a decisão
 
+- **Triagem caminho quente vs. frio:** investir otimização profunda apenas no caminho medido como quente ou de escala; correção fria isolada usa a solução mais simples na causa raiz.
+- **Piso físico do hardware:** antes de iterar em caminho quente, estimar a ordem de grandeza do limite físico pela unidade dominante (banda de memória/disco/rede, núcleos/ciclos ou orçamento de quadro) e nunca usar cache ou limite para mascarar gargalo ainda não diagnosticado — preservando intactos timeouts, rate limits, caps defensivos e regras de parada.
 - **Adotar:** o resultado melhora o uso real por uma margem declarada antes, oferece saída equivalente, cabe no orçamento e persiste em rodada independente no alvo. **Referenciar/medir:** evidência só upstream ou sintética. **Não adotar:** a melhoria invalida correção, privacidade, acessibilidade, fidelidade ou supera o custo tolerado.
 - Mantenha uma referência A/A ou repetição de A para estimar ruído; teste um regresso conhecido antes de tornar a medição bloqueante em CI. Se o sinal está no ruído, marque **inconclusivo**; não bloqueie todos os PRs por um laptop ocupado. Prefira gate por jornada a um score universal.
 - Caixa de ferramentas, não compras: sem nova dependência para medir ordem de grandeza que um relógio + checksum já respondem. Se o uso exige ferramenta, peça ao RunStack um perfil reproduzível; confirme capacidade instalada por versão e alvo, não por nome no catálogo.
