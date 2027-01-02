@@ -2,6 +2,7 @@
 
 ## Quando usar
 APIs HTTP/gRPC, workers, daemons e serviços locais ou em rede com estado persistente ou fila.
+Ao mexer com banco de dados ou persistência, consulte sob demanda o [checklist de banco de dados](../docs/repertorio/dados/checklist-dados.md) (opcional; não obriga banco nem é regra global).
 
 ## Escolha o degrau
 
