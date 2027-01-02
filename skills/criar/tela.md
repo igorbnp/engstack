@@ -6,7 +6,7 @@ Pontos de partida para uma tela que se lê bem. Não são leis: mude com motivo,
 
 1. **Uma frase**: quem usa, em que situação, e o que faz primeiro. Tudo abaixo serve a ela.
 2. **Conteúdo real** antes do estilo: nomes longos, lista vazia, erro, número grande.
-3. **Texto**: corpo de 16 a 20 px, rótulo de 13 a 14 em caixa de frase (caixa alta só com motivo), linha de 45 a 75 caracteres, entrelinha de 1,4 a 1,7 no corpo e 1,05 a 1,2 no título; título grande com tracking de `-0,02em` a `-0,05em`.
+3. **Texto**: corpo de 16 a 20 px, rótulo de 13 a 14 em caixa de frase (caixa alta só com motivo), linha de 45 a 75 caracteres, entrelinha de 1,4 a 1,7 no corpo e 1,05 a 1,2 no título; título grande com tracking de `-0.02em` a `-0.05em`.
 4. **Níveis**: cada tamanho pelo menos 1,25 vez o anterior. Duas famílias bastam; para números, use `font-variant-numeric: tabular-nums` em vez de uma terceira família mono.
 5. **Espaço** numa escala só (4, 8, 12, 16, 24, 32, 48, 64). Mais espaço entre grupos que dentro deles, e mais acima do título que abaixo.
 6. **Cor**: neutros primeiro, um destaque, estados à parte. Papéis: fundo, superfície, texto, texto suave, borda, destaque, texto sobre destaque.
