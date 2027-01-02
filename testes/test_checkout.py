@@ -25,7 +25,8 @@ class TestCheckout(unittest.TestCase):
         self.git(self.repo, "init", "-q")
         self.git(self.repo, "config", "user.name", "Synthetic Test")
         self.git(self.repo, "config", "user.email", "synthetic@example.invalid")
-        (self.repo / "proof.txt").write_text("synthetic\n", encoding="utf-8")
+        self.git(self.repo, "config", "core.autocrlf", "false")
+        (self.repo / "proof.txt").write_bytes(b"synthetic\n")
         self.git(self.repo, "add", "proof.txt")
         self.git(self.repo, "commit", "-qm", "fixture")
         self.head = self.git(self.repo, "rev-parse", "HEAD").strip()
@@ -99,7 +100,7 @@ class TestCheckout(unittest.TestCase):
         with self.assertRaisesRegex(CheckoutError, "flags"):
             verify_checkout(self.linked, head=self.head, clean=True)
         self.git(self.linked, "update-index", "--no-assume-unchanged", "proof.txt")
-        item.write_text("synthetic\n", encoding="utf-8")
+        item.write_bytes(b"synthetic\n")
         self.assertTrue(verify_checkout(self.linked, head=self.head, clean=True)["limpo"])
         new = self.linked / "untracked.txt"
         new.write_text("untracked\n", encoding="utf-8")
@@ -161,7 +162,7 @@ class TestCheckout(unittest.TestCase):
         head = self.git(self.linked, "rev-parse", "HEAD").strip()
         item = self.linked / "proof.txt"
         prior = item.stat()
-        item.write_text("SYNTHETIC\n", encoding="utf-8")
+        item.write_bytes(b"SYNTHETIC\n")
         os.utime(item, ns=(prior.st_atime_ns, prior.st_mtime_ns + 5_000_000_000))
         # A harmless local test filter with observable side effect.
         command = " ".join(shlex.quote(arg.replace("\\", "/")) for arg in (sys.executable, str(script), str(marker)))
@@ -176,6 +177,52 @@ class TestCheckout(unittest.TestCase):
         self.git(self.linked, "config", "filter.probe.clean", command)
         self.git(self.linked, "status", "--porcelain")
         self.assertTrue(marker.exists())
+
+    def test_global_inactive_lfs_filter_does_not_block_checkout_but_active_paths_do(self) -> None:
+        config = self.root / "synthetic-global.gitconfig"
+        marker = self.root / "global-filter-ran.txt"
+        script = self.root / "global-filter.py"
+        script.write_text("import pathlib,sys\npathlib.Path(sys.argv[1]).touch()\nif len(sys.argv)==2: sys.stdout.buffer.write(sys.stdin.buffer.read())\n", encoding="utf-8")
+        command = " ".join(shlex.quote(arg.replace("\\", "/")) for arg in (sys.executable, str(script), str(marker)))
+        self.git(self.root, "config", "--file", str(config), "filter.lfs.clean", command)
+        self.git(self.root, "config", "--file", str(config), "filter.lfs.process", command + " process")
+        with patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": str(config)}):
+            # Typical CI: LFS is configured globally, but no tracked path uses it.
+            result = verify_checkout(self.linked, head=self.head, source=self.repo, branch="worker", clean=True)
+            self.assertTrue(result["limpo"])
+            self.assertFalse(marker.exists())
+            attrs = self.linked / ".gitattributes"
+            attrs.write_text("untracked.bin filter=lfs\n", encoding="utf-8")
+            (self.linked / "untracked.bin").write_text("untracked", encoding="utf-8")
+            result = verify_checkout(self.linked, head=self.head, source=self.repo)
+            self.assertFalse(result["limpo"])
+            self.assertFalse(marker.exists())
+            # Working tree attributes alone may make a tracked path active.
+            attrs.write_text("proof.txt filter=lfs\n", encoding="utf-8")
+            with self.assertRaisesRegex(CheckoutError, "aplicaveis"):
+                verify_checkout(self.linked, head=self.head, source=self.repo)
+            self.assertFalse(marker.exists())
+            # Index attributes also count, even if an unstaged edit removes them.
+            disabled = self.root / "empty.gitconfig"
+            disabled.write_text("", encoding="utf-8")
+            with patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": str(disabled)}):
+                blob = self.git(self.linked, "hash-object", "-w", "--no-filters", ".gitattributes").strip()
+                self.git(self.linked, "update-index", "--add", "--cacheinfo", f"100644,{blob},.gitattributes")
+            attrs.write_text("# locally removed\n", encoding="utf-8")
+            self.assertFalse(marker.exists())
+            with self.assertRaisesRegex(CheckoutError, "aplicaveis"):
+                verify_checkout(self.linked, head=self.head, source=self.repo)
+            self.assertFalse(marker.exists())
+            with patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": str(disabled)}):
+                self.git(self.linked, "update-index", "--force-remove", ".gitattributes")
+            attrs.unlink()
+            # Global attributes file selects same driver, without repository attrs.
+            global_attrs = self.root / "global-attributes"
+            global_attrs.write_text("proof.txt filter=lfs\n", encoding="utf-8")
+            self.git(self.root, "config", "--file", str(config), "core.attributesfile", str(global_attrs))
+            with self.assertRaisesRegex(CheckoutError, "aplicaveis"):
+                verify_checkout(self.linked, head=self.head, source=self.repo)
+            self.assertFalse(marker.exists())
 
     def test_gitlinks_fail_before_nested_status(self) -> None:
         self.git(self.linked, "update-index", "--add", "--cacheinfo", f"160000,{self.head},nested")

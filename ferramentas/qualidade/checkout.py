@@ -26,17 +26,17 @@ _REDIRECT = {
 }
 
 
-def _run(root: Path, *args: str, ok_codes: tuple[int, ...] = (0,)) -> bytes:
+def _run(root: Path, *args: str, ok_codes: tuple[int, ...] = (0,), input_bytes: bytes | None = None, quiet: bool = False) -> bytes:
     try:
         p = subprocess.run(
             ["git", "--no-optional-locks", "--no-replace-objects", "-c", "core.fsmonitor=false",
              "-c", "core.untrackedCache=false", "-C", str(root), *args],
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
+            input=input_bytes, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
             timeout=15, env={**os.environ, "GIT_NO_LAZY_FETCH": "1"},
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise CheckoutError("Git indisponivel ou consulta excedeu o limite.") from exc
-    if p.returncode not in ok_codes:
+    if p.returncode not in ok_codes or quiet and p.stderr:
         # Do not dump repo config, paths, or arbitrary stderr.
         raise CheckoutError("Consulta Git recusada; confirme raiz e registro.")
     return p.stdout
@@ -91,6 +91,40 @@ def _location(path: str | Path) -> tuple[Path, Path, Path]:
     return root, admin, common
 
 
+def _check_relevant_filters(root: Path, paths: list[bytes]) -> None:
+    # Config alone is not enough (Git LFS is globally installed in many CI
+    # runners). Match configured executable drivers to actual tracked paths,
+    # without invoking clean/process. Check both working and cached attributes.
+    configured = _run(root, "config", "--includes", "--null", "--name-only",
+                      "--get-regexp", r"^filter\..*\.(clean|process)$", ok_codes=(0, 1), quiet=True)
+    if not configured or not paths:
+        return
+    if not configured.endswith(b"\0"):
+        raise CheckoutError("Configuracao de filtros Git incompleta.")
+    drivers = set()
+    for key in configured[:-1].split(b"\0"):
+        if not key.startswith(b"filter.") or not key.endswith((b".clean", b".process")):
+            raise CheckoutError("Configuracao de filtros Git nao reconhecida.")
+        drivers.add(key[len(b"filter."):].rsplit(b".", 1)[0])
+    # Batches bound command output and avoid argv limits; NUL records preserve
+    # filenames with spaces, line breaks and Unicode.
+    for offset in range(0, len(paths), 4096):
+        batch = paths[offset:offset + 4096]
+        stdin = b"\0".join(batch) + b"\0"
+        for cached in (False, True):
+            raw = _run(root, "check-attr", *(("--cached",) if cached else ()),
+                       "-z", "--stdin", "filter", input_bytes=stdin, quiet=True)
+            fields = raw.split(b"\0")
+            if fields[-1] != b"" or len(fields) != 3 * len(batch) + 1:
+                raise CheckoutError("Atributos Git incompletos; status nao executado.")
+            for i, path in enumerate(batch):
+                name, attr, value = fields[3*i:3*i+3]
+                if name != path or attr != b"filter":
+                    raise CheckoutError("Atributos Git divergem do indice; status nao executado.")
+                if value in drivers:
+                    raise CheckoutError("Filtros Git clean/process aplicaveis; status nao executado.")
+
+
 def verify_checkout(
     repo: str | Path, *, head: str, source: str | Path | None = None,
     clean: bool = False, branch: str | None = None,
@@ -121,17 +155,15 @@ def verify_checkout(
         isolation = "worktree-registrado" if common == original_common else "repositorio-distinto"
     else:
         isolation = "NAO_MEDIDO"
-    # Git status can invoke configured clean/process filters for modified
-    # files. Inspect names only; never execute them or return command values.
-    filters = _run(root, "config", "--includes", "--name-only",
-                   "--get-regexp", r"^filter\..*\.(clean|process)$", ok_codes=(0, 1))
-    if filters:
-        raise CheckoutError("Filtros Git clean/process configurados; status nao executado.")
     # Nested repositories have their own config/filter environment. The small
     # checkout guard cannot promise a read-only clean scan of nested Gitlinks.
     indexed = _run(root, "ls-files", "--stage", "-z").split(b"\0")
     if any(entry.startswith(b"160000 ") for entry in indexed):
         raise CheckoutError("Checkout com submodulos Git nao suportado por esta sonda.")
+    paths = _run(root, "ls-files", "-z")
+    if paths and not paths.endswith(b"\0"):
+        raise CheckoutError("Indice Git incompleto; status nao executado.")
+    _check_relevant_filters(root, list(dict.fromkeys(paths[:-1].split(b"\0"))) if paths else [])
     dirty = bool(_run(root, "status", "--porcelain=v1", "-z",
                       "--untracked-files=all", "--ignore-submodules=none"))
     tracked = _run(root, "ls-files", "-v", "-z").split(b"\0")
