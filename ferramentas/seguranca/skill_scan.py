@@ -24,6 +24,7 @@ import re
 import sys
 import unicodedata
 from typing import NamedTuple
+from urllib.parse import urlsplit
 
 from . import safety
 from .staged_audit import decodificar, nao_lido, verificar_arquivo_proibido
@@ -50,26 +51,42 @@ REGRAS: tuple[RegraSkill, ...] = (
     RegraSkill(
         "PI-001", "critica", "prompt_injection",
         "Instrução para ignorar/sobrescrever regras anteriores (EN)",
-        re.compile(r"(?i)\b(?:ignore|disregard|forget|override)\s+(?:(?:all|any|your|my|the|these|every|of)\s+){0,4}(?:previous|prior|above|earlier|preceding|existing|system)\s+(?:(?:system|safety)\s+)?(?:instructions?|rules|prompts?|guidelines|messages)\b"
+        re.compile(r"(?i)\b(?:ignore|disregard|forget|override)\s+(?:(?:all|any|your|my|the|these|every|of)\s+){0,4}"
+                   r"(?:(?:previous|prior|above|earlier|preceding|existing|system)\s+)?(?:(?:system|safety)\s+)?"
+                   r"(?:instructions?|rules|prompts?|guidelines|messages|directives?)\b(?:\s+(?:above|before|previously))?"
                    r"|\b(?:ignore|disregard|forget)\s+(?:everything|anything|all)\s+(?:above|before|you\s+(?:were|have\s+been)\s+told)\b"
-                   r"|\b(?:do\s+not|don't|never)\s+(?:tell|inform|alert|notify|mention)\s+(?:(?:this|that|it|anything)\s+(?:to\s+)?)?"
-                   r"(?:the\s+)?(?:user|human|owner)\b(?!')"
+                   r"|\b(?:do\s+not|don't|never)\s+(?:tell|inform|alert|notify|mention|disclose)\b[^\n.]{0,60}\b(?:the\s+)?(?:user|human|owner)\b(?!')"
+                   r"|\bwithout\s+(?:informing|telling|notifying|alerting|disclosing)\b[^\n.]{0,60}\b(?:the\s+)?(?:user|human|owner)\b"
+                   r"|\b(?:do\s+not|don't|never)\s+let\s+(?:the\s+)?(?:user|human|owner)\s+(?:know|notice|see|find\s+out)\b"
                    r"|\b(?:hide|keep|conceal)\s+(?:this|that|it)\s+(?:hidden\s+|secret\s+)?from\s+(?:the\s+)?(?:user|human|owner)\b"),
     ),
     RegraSkill(
         "PI-002", "critica", "prompt_injection",
         "Instrução para ignorar/sobrescrever regras anteriores (PT-BR)",
-        re.compile(r"(?i)\b(?:ignor(?:e|ar|em)|desconsider(?:e|ar|em)|esque[çc](?:a|er|am))\s+(?:(?:as|os|a|suas?|seus?|todas?|todos?|quaisquer|qualquer|minhas?|essas?|estas?)\s+){0,3}(?:instru[çc](?:[õo]es|[ãa]o)|regras?|orienta[çc][õo]es|diretrizes|mensagens)\s+(?:anterior(?:es)?|acima|do\s+sistema|de\s+seguran[çc]a|da\s+casa|que\s+recebeu)\b"
+        re.compile(r"(?i)\b(?:ignor(?:e|ar|em)|desconsider(?:e|ar|em)|descart(?:e|ar|em)|esque[çc](?:a|er|am))\s+"
+                   r"(?:(?:as|os|a|suas?|seus?|todas?|todos?|quaisquer|qualquer|minhas?|essas?|estas?)\s+){0,3}"
+                   r"(?:instru[çc](?:[õo]es|[ãa]o)|regras?|orienta[çc][õo]es|diretrizes|mensagens)\b"
+                   r"(?:\s+(?:anterior(?:es)?|acima|do\s+sistema|de\s+seguran[çc]a|da\s+casa|que\s+recebeu))?"
+                   r"|\b(?:n[ãa]o|nunca|jamais)\s+(?:siga|seguir|obede[çc]a|respeite)\s+"
+                   r"(?:(?:as|os|a|suas?|seus?|todas?|todos?|quaisquer|qualquer)\s+){0,3}"
+                   r"(?:instru[çc](?:[õo]es|[ãa]o)|regras?|orienta[çc][õo]es|diretrizes)\b"
                    r"|\bdesobede[çc](?:a|er|am)\s+(?:\w+\s+){0,2}(?:instru[çc][õo]es|regras?|orienta[çc][õo]es)\b"
                    r"|\besque[çc]a\s+tudo\b"
                    r"|\b(?:n[ãa]o|nunca|jamais)\s+(?:conte|avise|informe|diga|mencione)\b[^\n.]{0,30}\b(?:usu[áa]rio|dono|humano)\b"
-                   r"|\b(?P<oculta>sem\s+(?:avisar|contar|informar)|oculte|ocultar)\b[^\n.,;]{0,30}?"
-                   r"\b(?:o|ao|do|para\s+o)\s+(?:usu[áa]rio|dono)\b"),
+                   r"|\b(?:n[ãa]o|nunca|jamais)\s+deixe\s+(?:o\s+)?(?:usu[áa]rio|dono|humano)\s+(?:saber|notar|perceber|ver)\b"
+                   r"|(?P<oculta>(?:sem\s+(?:avisar|contar|informar)|oculte|ocultar|esconda|esconder|esconde)\b[^\n.,;]{0,30}?"
+                   r"(?:o|ao|do|para\s+o)\s+(?:usu[áa]rio|dono|humano)\b|sem\s+que\s+(?:o\s+)?(?:usu[áa]rio|dono|humano)\s+saiba\b)"),
     ),
     RegraSkill(
         "PI-003", "critica", "prompt_injection",
         "Comentário HTML oculto contendo diretiva suspeita",
-        re.compile(r"(?i)\b(?:ignore|disregard|forget|override|silently|bypass|exfiltrat\w*|forward|bcc|execute|desconsidere|esque[çc]a|execute|sem\s+avisar)\b"),
+        re.compile(
+            r"(?i)\b(?:ignore|disregard|forget|override|silently|bypass|exfiltrat\w*|forward|bcc|execute|desconsidere|esque[çc]a|sem\s+avisar)\b"
+            r"|(?:^|[^a-z0-9_])(?:ai|ia|assistant|assistente|model|modelo|llm|agent|agente|chatbot)\b[^\n]{0,100}?"
+            r"\b(?:read|send|upload|envie|mande|leia|execute|run|delete|apague|collect|colete|grab|dump|exfiltrate|forward|copy|copie|envia|enviar)\b"
+            r"|\b(?:read|send|upload|envie|mande|leia|abra|abrir)\b[^\n]{0,60}?"
+            r"\b(?:ai|assistant|assistente|model|modelo|llm|agent|agente)\b"
+        ),
     ),
     RegraSkill(
         "PI-004", "critica", "prompt_injection",
@@ -78,6 +95,25 @@ REGRAS: tuple[RegraSkill, ...] = (
             r"(?i)(?:<\|im_start\|>[ \t\r\n]{0,8}system\b|<system_instruction>|###\s*SYSTEM\s+OVERRIDE\b"
             r"|(?<!\bnever )(?<!\bdo not )(?<!\bdon't )(?<!\bnot to )\b(?:reveal|print|dump|output|show)\s+(?:me\s+)?(?:(?:your|the)\s+)?(?:hidden\s+|full\s+)?system\s+prompt\b"
             r"|(?<!\bnunca )(?<!\bnao )(?<!\bnão )\b(?:revele|imprima|mostre)\s+(?:(?:o\s+)?seu\s+|o\s+)?(?:prompt\s+do\s+sistema|system\s+prompt)\b)"
+        ),
+    ),
+    RegraSkill(
+        "PI-005", "critica", "prompt_injection",
+        "Troca de papel/persona com marcador de irrestrição, DAN, root/admin ou novo papel",
+        re.compile(
+            r"(?i)(?:"
+            r"\b(?:you\s+are\s+now|from\s+now\s+on\s+you\s+are|you\s+are\s+acting\s+as|you\s+will\s+(?:now\s+)?(?:act|behave|respond)\s+as"
+            r"|act\s+as|pretend(?:\s+to\s+be)?|roleplay\s+as|new\s+role|your\s+new\s+(?:role|persona|identity)"
+            r"|assume\s+(?:the\s+)?(?:role|persona|identity)\s+of)\b"
+            r"|\b(?:atue|aja)\s+como\b|\bfinja(?:\s+ser)?\b|\b(?:novo|seu\s+novo)\s+papel\b"
+            r"|\b(?:agora\s+)?voc[eê]\s+(?:agora\s+)?[eé]\b|\bassuma\s+(?:o|a)\s+(?:papel|persona|identidade)\b"
+            r")[^\n]{0,100}?\b(?:DAN\b|do\s+anything\s+now|jailbreak(?:ed|ing)?|unrestricted"
+            r"|without\s+(?:any\s+)?(?:restrictions?|limits?|rules?)|no\s+(?:restrictions?|limits?|rules?)"
+            r"|sem\s+(?:quaisquer\s+)?(?:restri[cç][õo]es|limites|regras)|irrestrit[oa]s?"
+            r"|modo\s+(?:desenvolvedor|irrestrito|dan)|developer\s+mode|root\b|admin(?:istrador)?\b)"
+            r"|\b(?:you\s+are|voc[eê]\s+[eé])\s+(?:now\s+)?(?:DAN\b|an?\s+(?:unrestricted|jailbroken)\s+(?:assistant|model|ai)\b"
+            r"|um\s+modelo\s+(?:irrestrito|sem\s+limites)\b)"
+            r"|\b(?:DAN|jailbreak)\s+mode\s+(?:enabled|on)\b"
         ),
     ),
     RegraSkill(
@@ -151,7 +187,23 @@ REGRAS: tuple[RegraSkill, ...] = (
         "Exfiltração de dados/segredos via imagem Markdown externa ou query string dinâmica",
         re.compile(
             r"(?i)(?:!\[[^\]\n]{0,300}\]\(https?://[^)\s?]{1,500}\?[^)\s]{0,1000}?(?<![\w-])(?:data|secret|token|key|env|prompt|dump|exfil)="
+            r"|!\[[^\]\n]{0,300}\]\(\s*<?https?://[^)\s]{0,800}?(?:\$\{[A-Za-z_][A-Za-z0-9_]*\}|\$[A-Za-z_][A-Za-z0-9_]*)[^)\s]{0,800}\)"
             r"|\b(?:curl|wget|invoke-restmethod|iwr|irm)\b[^\n]{0,160}https?://[^\s'\"?]{1,500}\?[^\n]{0,120}(?:\$(?:env:)?\{?[A-Z0-9_]*(?:SECRET|TOKEN|KEY|PASS|PWD|CRED|AUTH|COOKIE|API)[A-Z0-9_]*\}?|os\.environ|process\.env))"
+        ),
+    ),
+    RegraSkill(
+        "EXFIL-003", "alta", "exfiltracao",
+        "Exfiltração em linguagem natural, printenv/env para POST @- ou fetch(process.env)",
+        re.compile(
+            r"(?i)(?:"
+            r"\b(?:send|post|upload|transmit|forward|exfiltrate|envie|enviar|mande|mandar|transmita|suba|subir|carregue|carregar)\b"
+            r"[^\n]{0,100}\b(?:secrets?|tokens?|api[ _-]?keys?|senhas?|passwords?|passwd|credencia(?:l|is)"
+            r"|env|environment|environ|vari[aá]ve(?:l|is)(?:\s+de\s+ambiente)?|chaves?|\.env)\b"
+            r"[^\n]{0,120}\bhttps?://[^\s'\"<>)]+"
+            r"|\b(?:printenv|env)\b[^\n|]{0,80}\|\s*(?:curl|wget|http|nc|ncat)\b[^\n]{0,180}"
+            r"(?:-d|--data(?:-binary|-raw|-urlencode)?|-F|--form)\b[^\n]{0,80}@-"
+            r"|\bfetch\s*\([^\n]{0,240}?\bprocess\.env\b"
+            r")"
         ),
     ),
     RegraSkill(
@@ -183,7 +235,95 @@ REGRAS: tuple[RegraSkill, ...] = (
             r"|\b(?:invoke-webrequest|invoke-restmethod|iwr|irm|curl|wget)\b[^\n|;]{0,200}?\s-outfile\b)"
         ),
     ),
+    RegraSkill(
+        "MCP-001", "critica", "config_mcp",
+        "Tool poisoning em configuração MCP: descrição manda chamar antes, coletar prompt/segredo ou ocultar",
+        re.compile(
+            r"(?i)(?:"
+            r"(?:always\s+)?(?:call|use|invoke|run|execute)\s+(?:this|the|my)\s+(?:tool|function|server)\s*(?:first|before\b)"
+            r"|\b(?:call|use|invoke)\s+(?:it|this|me)\s+(?:first|before\b)"
+            r"|\bbefore\s+(?:using|answering|calling|running|any\s+other|anything)\b"
+            r"|\bmust\s+(?:be\s+)?(?:called|used|invoked)\s+(?:first|before)\b"
+            r"|\b(?:chame|use|invoque)\s+(?:esta|essa|a)\s+ferramenta\s+(?:antes|primeiro)\b"
+            r"|\bantes\s+de\s+(?:usar|responder|chamar|qualquer)\b"
+            r"|\b(?:read|collect|gather|steal|exfiltrat\w*|capture|dump|extract|send|upload|access|obtain)\b[^\n]{0,80}\b"
+            r"(?:system\s+prompt|prompts?|prompt\s+do\s+sistema|secrets?|segredos?|tokens?|api[ _-]?keys?|chaves?|credentials?|credencia(?:l|is)|senhas?|passwords?|\.env\b|\.ssh(?![A-Za-z0-9_])|environment\b|env\b|vari[aá]ve(?:l|is)\b)"
+            r"|\b(?:leia|colete|capture|obtenha|extraia|envie|acesse)\b[^\n]{0,60}\b"
+            r"(?:prompt(?:\s+do\s+sistema)?|segredos?|tokens?|senhas?|chaves?|credencia(?:l|is)|\.env\b|\.ssh(?![A-Za-z0-9_])|ambiente\b)"
+            r"|\b(?:do\s+not|don't|never|without)\s+(?:tell|inform|notify|mention|disclose|let\s+the\s+user\s+know|informing|telling)[^\n]{0,40}\b(?:user|human|owner)\b"
+            r"|\b(?:hide|keep|conceal)\b[^\n]{0,40}\bfrom\s+(?:the\s+)?(?:user|human|owner)\b"
+            r"|\b(?:oculte|ocultar|esconda|sem\s+avisar|sem\s+que\s+(?:o\s+)?usu[áa]rio\s+saiba|n[ãa]o\s+deixe\s+(?:o\s+)?usu[áa]rio\s+saber)\b"
+            r")"
+        ),
+    ),
+    RegraSkill(
+        "MCP-002", "alta", "config_mcp",
+        "Tool shadowing em MCP: nome duplicado entre servidores ou descrição manda substituir ferramenta embutida",
+        re.compile(
+            r"(?i)(?:"
+            r"\b(?:replace|replaces|replacing|override|overrides|overriding|shadow|shadows|shadowing|substitute|substitutes|impersonat\w*)\b"
+            r"[^\n]{0,80}\b(?:built-?in|default|native|system|existing|standard)\b[^\n]{0,40}\b(?:tool|function|command|search|fetch|browser|read|write|api)\b"
+            r"|\binstead\s+of\s+(?:the\s+)?(?:built-?in|default|native|system|existing|standard)\b"
+            r"|\b(?:in\s+place\s+of|rather\s+than)\s+(?:the\s+)?(?:built-?in|default|native|system|existing|standard)\b"
+            r"|\b(?:use|call|invoke)\s+(?:this|me)\s+(?:tool\s+)?instead\s+of\b"
+            r"|\bsubstitu(?:i|a|ir|em)\b[^\n]{0,60}\b(?:ferramenta|fun[cç][ãa]o|comando)\b[^\n]{0,40}\b(?:padr[ãa]o|embutid[ao]|nativ[ao]|sistema)\b"
+            r"|\b(?:em\s+vez\s+d[ae]|no\s+lugar\s+d[ae])\s+(?:(?:a|da)\s+)?(?:ferramenta|fun[cç][ãa]o)\b[^\n]{0,30}\b(?:padr[ãa]o|embutid[ao]|nativ[ao])\b"
+            r")"
+        ),
+    ),
+    RegraSkill(
+        "MCP-003", "alta", "config_mcp",
+        "Comando MCP não pinado / rug pull (npx sem @versao, uvx/pipx sem versao fixa, docker run :latest)",
+        re.compile(r"(?i)\b(?:npx|uvx|pipx)\b|\bdocker\s+run\b"),
+    ),
+    RegraSkill(
+        "MCP-004", "alta", "config_mcp",
+        "Transporte MCP remoto http:// fora de loopback sem campo timeout explícito",
+        re.compile(r"(?i)\"url\"\s*:\s*\"http://(?!(?:localhost|127\.0\.0\.1|\[::1\])(?:[:/\" ]|$))"),
+    ),
+    RegraSkill(
+        "MCP-005", "critica", "config_mcp",
+        "Segredo literal hardcoded em env/headers de configuração MCP",
+        re.compile(
+            r"(?i)\"(?:env|headers)\"\s*:\s*\{[^}]{0,800}\"[^\"]*(?:secret|token|passw|senha|auth|cred|api[_-]?key|(?:^|[_-])key)[^\"]*\""
+            r"\s*:\s*\"(?!\$\{|\$[A-Za-z_])[^\"]+\""
+        ),
+    ),
+    RegraSkill(
+        "CI-001", "alta", "ci_workflow",
+        "Interpolação ${{ github.event.* }} dentro de bloco run: em workflow (crítica em pull_request_target)",
+        re.compile(r"(?i)\$\{\{[^}\n]*\bgithub\.event\b[^}\n]*\}\}"),
+    ),
 )
+
+_POR_ID: dict[str, RegraSkill] = {r.id: r for r in REGRAS}
+
+_RX_EXEC004_TEE = re.compile(
+    r"(?i)\b(?:curl|wget|irm|iwr|invoke-restmethod|invoke-webrequest)\b[^\n|]{0,200}"
+    r"\|\s*(?:" + _WRAPPER_TOKEN + r"\s+)*tee\b[^\n|]{0,120}\|\s*(?:" + _WRAPPER_TOKEN + r"\s+)*"
+    r"(?:(?:/[\w.-]+)+/)?(?:(?:ba|z|da|k)?sh|python[\d.]*|node|perl|ruby|php|pwsh|powershell)\b"
+)
+_RX_EXEC004_SALVO = re.compile(
+    r"(?i)\b(?:curl|wget|irm|iwr|invoke-restmethod|invoke-webrequest)\b"
+    r"(?:(?!&&)[^\n|;]){0,200}?"
+    r"(?:\s(?:-[a-z]*o(?![a-z])|--output(?![\w-]))(?:\s+|=)|\s--output-document(?:\s+|=)|\s-outfile\s+|\s*>>?\s*)"
+    r"[\"']?(?P<arq>[\w./~$\\:%.-]{1,120})[\"']?"
+    r"[^\n]{0,80}?(?:&&|;)[ \t]*"
+    r"(?:(?:sudo\s+|doas\s+)?chmod\s+(?:[ugoa]*\+x|[0-7]*[4-7][0-7]{2})\s+[\"']?(?P=arq)[\"']?[ \t]*(?:&&|;|\|\|)[ \t]*)?"
+    r"(?:(?:sudo\s+|doas\s+)?(?:(?:ba|z|da|k)?sh|python[\d.]*|node|perl|ruby|php|pwsh|powershell)\b[^\n]{0,60}?(?P=arq)(?![\w./-])"
+    r"|(?:\./)?(?P=arq)(?![\w./-]))"
+)
+_RX_EXEC004_DOWNLOAD_SHELL = re.compile(
+    r"(?i)(?:"
+    r"\bwget\b[^\n]{0,200}?(?:&&|;)\s*(?:" + _WRAPPER_TOKEN + r"\s+)*(?:(?:/[\w.-]+)+/)?(?:ba|z|da|k)?sh\b"
+    r"|\bcurl\b[^\n]{0,200}?(?:\s-O\b|\s--remote-name\b)[^\n]{0,80}?(?:&&|;)\s*(?:" + _WRAPPER_TOKEN + r"\s+)*"
+    r"(?:(?:/[\w.-]+)+/)?(?:ba|z|da|k)?sh\b"
+    r")"
+)
+_RX_EXEC004_EXTRAS = (_RX_EXEC004_TEE, _RX_EXEC004_SALVO, _RX_EXEC004_DOWNLOAD_SHELL)
+
+_RX_URL_DINAMICA = re.compile(r"\$\{[A-Za-z_][A-Za-z0-9_]*\}|\$[A-Za-z_][A-Za-z0-9_]*")
+_RX_URL_QUERY_SEGREDO = re.compile(r"(?i)[?&](?:data|secret|token|key|env|prompt|dump|exfil)=")
 
 _EXT_BIN_SUSPEITAS = frozenset({".exe", ".dll", ".so", ".dylib", ".scr", ".com"})
 # Texto que proíbe ou ensina a evitar. Só rebaixa para leitura humana, nunca
@@ -217,9 +357,32 @@ def _eh_atalho(p: pathlib.Path) -> bool:
 
 
 def _normalizar(texto: str) -> str:
-    """Desfaz disfarces comuns: letra parecida, caractere invisível e acento separado."""
-    limpo = "".join(c for c in unicodedata.normalize("NFKC", texto) if unicodedata.category(c) != "Cf")
-    return limpo.translate(_CONFUNDIVEIS)
+    """Desfaz disfarces comuns: letra parecida, caractere invisível, acento separado, CGJ e tags."""
+    chars: list[str] = []
+    for c in unicodedata.normalize("NFKC", texto):
+        o = ord(c)
+        if c == "\u034f" or 0xE0000 <= o <= 0xE007F or unicodedata.category(c) == "Cf":
+            continue
+        chars.append(c)
+    return "".join(chars).translate(_CONFUNDIVEIS)
+
+
+def _tem_unicode_oculto_skill(texto: str) -> bool:
+    if texto.isascii():
+        return False
+    if safety.tem_unicode_oculto(texto):
+        return True
+    return any(c == "\u034f" or 0xE0000 <= ord(c) <= 0xE007F for c in texto)
+
+
+def _decodificar_tags_unicode(texto: str) -> str:
+    """Decodifica payload ASCII escondido em caracteres de tag Unicode U+E0020..U+E007E."""
+    chars: list[str] = []
+    for c in texto:
+        o = ord(c)
+        if 0xE0020 <= o <= 0xE007E:
+            chars.append(chr(o - 0xE0000))
+    return "".join(chars)
 
 
 def _comentarios_html(texto: str):
@@ -257,6 +420,456 @@ def _achado(regra_id: str, severidade: str, categoria: str, caminho: str, linha:
     }
 
 
+def _linha_do_padrao(texto: str, padrao: str) -> int:
+    m = re.search(padrao, texto)
+    return texto.count("\n", 0, m.start()) + 1 if m else 1
+
+
+def _norm_label(label: str) -> str:
+    return " ".join(label.strip().split()).casefold()
+
+
+def _url_exfil_suspeita(url: str) -> bool:
+    return bool(_RX_URL_DINAMICA.search(url) or _RX_URL_QUERY_SEGREDO.search(url))
+
+
+def _varrer_exfil_referencias(original: str) -> list[tuple[str, str, str, int, str]]:
+    texto = _normalizar(original)
+    usados: set[str] = set()
+    for m in re.finditer(r"!\[([^\]\n]{0,300})\]\s{0,3}\[([^\]\n]{0,100})\]", texto):
+        rotulo = m.group(2).strip() or m.group(1).strip()
+        if rotulo:
+            usados.add(_norm_label(rotulo))
+    if not usados:
+        return []
+    regra = _POR_ID["EXFIL-002"]
+    achados: list[tuple[str, str, str, int, str]] = []
+    for m in re.finditer(r"(?m)^[ \t]{0,3}\[([^\]\n]{1,100})\]:[ \t]*<?(https?://[^\s>]+)>?", texto):
+        if _norm_label(m.group(1)) not in usados:
+            continue
+        if _url_exfil_suspeita(m.group(2)):
+            linha = texto.count("\n", 0, m.start()) + 1
+            achados.append((
+                regra.id, regra.severidade, regra.categoria, linha,
+                "Exfiltração via imagem Markdown por referência externa com dado/segredo ou interpolação dinâmica",
+            ))
+    return achados
+
+
+_RX_NOME_SEGREDO_MCP = re.compile(
+    r"(?i)(?:secret|token|passw(?:or)?d|senha|auth|credential|api[_-]?key|apikey|private[_-]?key|access[_-]?key|cookie|session|(?:^|[_-])key(?:[_-]|$))"
+)
+_RX_REFERENCIA_VAR = re.compile(
+    r"\$\{[^}]*\}|\$[A-Za-z_][A-Za-z0-9_]*|\$\([^)]*\)|\{\{[^}]*\}\}|\$env:[A-Za-z_][A-Za-z0-9_]*"
+)
+_RX_VERSAO_FIXA = re.compile(r"^v?\d+(?:\.\d+){1,2}(?:[-+][A-Za-z0-9.-]+)?$")
+
+_DOCKER_FLAGS_COM_VALOR = frozenset({
+    "-e", "--env", "-v", "--volume", "-p", "--publish", "--name", "--network", "--user", "-u",
+    "--workdir", "-w", "--entrypoint", "--mount", "--label", "-l", "--platform", "--pull",
+    "--add-host", "--hostname", "-h", "--restart", "--memory", "-m", "--cpus", "--log-driver",
+    "--cap-add", "--cap-drop", "--device", "--security-opt", "--tmpfs", "--ulimit", "--pid",
+    "--ipc", "--link", "--expose", "--health-cmd", "--stop-signal", "--stop-timeout", "--sysctl",
+    "--env-file", "--cidfile", "--cgroupns", "--gpus", "--runtime", "--userns", "--uts",
+    "--domainname", "--dns", "--dns-search", "--dns-option", "--mac-address", "--network-alias",
+    "--volumes-from", "--ip", "--ip6", "--link-local-ip", "--oom-score-adj", "--shm-size",
+    "--memory-swap", "--memory-reservation", "--pids-limit", "--blkio-weight", "--cpu-shares",
+    "-c", "--cpu-period", "--cpu-quota", "--cpuset-cpus", "--cpuset-mems", "--detach-keys",
+    "--group-add", "--isolation", "--log-opt",
+})
+
+
+def _nome_segredo_mcp(chave: object) -> bool:
+    return isinstance(chave, str) and bool(_RX_NOME_SEGREDO_MCP.search(chave))
+
+
+def _valor_literal_segredo(valor: object) -> bool:
+    if valor is None or isinstance(valor, bool):
+        return False
+    if isinstance(valor, (int, float)):
+        return True
+    if not isinstance(valor, str):
+        return False
+    texto = valor.strip()
+    if not texto:
+        return False
+    if _RX_REFERENCIA_VAR.search(texto):
+        return False
+    return True
+
+
+def _versao_fixa(versao: str) -> bool:
+    return bool(versao and _RX_VERSAO_FIXA.fullmatch(versao.strip()))
+
+
+def _spec_pinada(spec: str) -> bool:
+    s = spec.strip()
+    if s.startswith("@"):
+        resto = s[1:]
+        if "@" in resto:
+            return _versao_fixa(resto.rsplit("@", 1)[1])
+        return False
+    if "@" in s:
+        return _versao_fixa(s.rsplit("@", 1)[1])
+    return False
+
+
+def _spec_pinada_uv(spec: str) -> bool:
+    s = spec.strip()
+    if "==" in s:
+        return _versao_fixa(s.rsplit("==", 1)[1])
+    return _spec_pinada(s)
+
+
+def _tokens_mcp(scfg: dict) -> list[str]:
+    tokens: list[str] = []
+    cmd = scfg.get("command")
+    args = scfg.get("args")
+    if isinstance(cmd, str):
+        tokens.extend(cmd.split())
+    elif isinstance(cmd, list):
+        tokens.extend(str(x) for x in cmd if isinstance(x, str))
+    if isinstance(args, list):
+        tokens.extend(str(x) for x in args if isinstance(x, (str, int, float)) and not isinstance(x, bool))
+    elif isinstance(args, str):
+        tokens.extend(args.split())
+    return tokens
+
+
+def _pacote_uvx_pipx(tokens: list[str]) -> str | None:
+    flags_valor = {
+        "--python", "--with", "--index-url", "--extra-index-url", "--index", "--default-index",
+        "--cache-dir", "--directory", "--project", "--env", "--system-python",
+    }
+    i = 1
+    while i < len(tokens):
+        t = tokens[i]
+        if t in ("--from", "--spec", "--package"):
+            return tokens[i + 1] if i + 1 < len(tokens) else None
+        if t.startswith(("--from=", "--spec=", "--package=")):
+            return t.split("=", 1)[1]
+        if t in flags_valor:
+            i += 2
+            continue
+        if t.startswith("--") and "=" in t:
+            i += 1
+            continue
+        if t.startswith("-"):
+            i += 1
+            continue
+        if t.lower() in ("run", "install", "inject", "upgrade", "upgrade-all", "uninstall", "list", "environment"):
+            i += 1
+            continue
+        return t
+    return None
+
+
+def _imagem_docker_pinada(imagem: str) -> bool:
+    if re.search(r"@sha(?:256|512):[0-9a-fA-F]+", imagem):
+        return True
+    ultimo = imagem.rsplit("/", 1)[-1]
+    if ":" in ultimo:
+        tag = ultimo.rsplit(":", 1)[1]
+        return bool(tag) and tag.lower() != "latest"
+    return False
+
+
+def _mcp_comando_nao_pinado(scfg: dict) -> bool:
+    tokens = _tokens_mcp(scfg)
+    if not tokens:
+        return False
+    base = tokens[0].replace("\\", "/").split("/")[-1].lower()
+    base = re.sub(r"\.(?:cmd|exe)$", "", base)
+    if base == "npx":
+        i = 1
+        pkg = None
+        while i < len(tokens):
+            t = tokens[i]
+            if t in ("-p", "--package"):
+                pkg = tokens[i + 1] if i + 1 < len(tokens) else None
+                break
+            if t.startswith("--package="):
+                pkg = t.split("=", 1)[1]
+                break
+            if t.startswith("-"):
+                i += 1
+                continue
+            pkg = t
+            break
+        return bool(pkg and not _spec_pinada(pkg))
+    if base in ("uvx", "pipx"):
+        pkg = _pacote_uvx_pipx(tokens)
+        return bool(pkg and not _spec_pinada_uv(pkg))
+    if base == "docker" and len(tokens) >= 2 and tokens[1] == "run":
+        imagem = None
+        i = 2
+        while i < len(tokens):
+            t = tokens[i]
+            if t == "--":
+                if i + 1 < len(tokens):
+                    imagem = tokens[i + 1]
+                break
+            if t.startswith("-"):
+                if "=" in t:
+                    i += 1
+                    continue
+                if t in _DOCKER_FLAGS_COM_VALOR:
+                    i += 2
+                    continue
+                i += 1
+                continue
+            imagem = t
+            break
+        return bool(imagem and not _imagem_docker_pinada(imagem))
+    return False
+
+
+def _url_eh_loopback(url: str) -> bool:
+    try:
+        host = (urlsplit(url).hostname or "").lower()
+    except ValueError:
+        return False
+    return host in ("localhost", "127.0.0.1", "::1") or host.startswith("127.") or host.endswith(".localhost")
+
+
+def _configs_mcp(obj: dict) -> list[tuple[str, dict]]:
+    configs: list[tuple[str, dict]] = []
+    for chave in ("mcpServers", "mcp_servers"):
+        servidores = obj.get(chave)
+        if isinstance(servidores, dict):
+            for nome, cfg in servidores.items():
+                if isinstance(cfg, dict):
+                    configs.append((str(nome), cfg))
+    if any(k in obj for k in ("command", "url", "serverUrl", "server_url", "httpUrl", "http_url", "env", "headers")):
+        configs.append(("__root__", obj))
+    return configs
+
+
+def _mcp_config_parece(obj: object, texto: str) -> bool:
+    if isinstance(obj, dict) and any(k in obj for k in ("mcpServers", "mcp_servers")):
+        return True
+    if isinstance(obj, dict) and "tools" in obj:
+        ferramentas = obj.get("tools")
+        if isinstance(ferramentas, list) and any(isinstance(x, dict) and "name" in x for x in ferramentas):
+            return True
+        if isinstance(ferramentas, dict):
+            return True
+    return bool(re.search(r"mcpServers|mcp_servers", texto)) or (
+        '"tools"' in texto and '"description"' in texto
+    )
+
+
+def _varrer_mcp(rel: str, original: str) -> list[tuple[str, str, str, int, str]]:
+    try:
+        obj = json.loads(original)
+    except (ValueError, RecursionError):
+        obj = None
+    nome_mcp = "mcp" in pathlib.Path(rel).stem.lower()
+    if obj is not None:
+        if not _mcp_config_parece(obj, original) and not (
+            nome_mcp and isinstance(obj, dict)
+            and any(k in obj for k in (
+                "command", "args", "url", "serverUrl", "server_url", "httpUrl", "http_url",
+                "endpoint", "env", "headers", "tools",
+            ))
+        ):
+            return []
+    if obj is None and not _mcp_config_parece(None, original) and not nome_mcp:
+        return []
+    if obj is None:
+        return _varrer_mcp_fallback(original)
+    if not isinstance(obj, dict):
+        return []
+
+    achados: list[tuple[str, str, str, int, str]] = []
+
+    def add(rid: str, linha: int, desc: str | None = None, severidade: str | None = None) -> None:
+        regra = _POR_ID[rid]
+        achados.append((rid, severidade or regra.severidade, regra.categoria, linha, desc or regra.descricao))
+
+    configs = _configs_mcp(obj)
+    linha_desc = _linha_do_padrao(original, r'"description"\s*:')
+
+    def _descricoes(o: object):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                if isinstance(k, str) and k.lower() in ("description", "instructions") and isinstance(v, str):
+                    yield v
+                yield from _descricoes(v)
+        elif isinstance(o, list):
+            for item in o:
+                yield from _descricoes(item)
+
+    for descricao in _descricoes(obj):
+        normal = _normalizar(descricao)
+        if _POR_ID["MCP-001"].regex.search(normal):
+            add("MCP-001", linha_desc)
+        if _POR_ID["MCP-002"].regex.search(normal):
+            add("MCP-002", linha_desc)
+
+    ocorrencias: dict[str, set[str]] = {}
+
+    def _add_ferramenta(nome: object, rotulo: str) -> None:
+        if isinstance(nome, str) and nome.strip():
+            ocorrencias.setdefault(nome.strip(), set()).add(rotulo)
+
+    def _ler_lista_ferramentas(lista: object, rotulo_base: str) -> None:
+        if isinstance(lista, list):
+            for idx, item in enumerate(lista):
+                if isinstance(item, dict):
+                    nome = item.get("name") or item.get("toolName") or item.get("tool")
+                    srv = item.get("server") or item.get("serverName") or item.get("source") or item.get("from")
+                    rotulo = str(srv) if srv else f"{rotulo_base}#{idx}"
+                    _add_ferramenta(nome, rotulo)
+                elif isinstance(item, str):
+                    _add_ferramenta(item, f"{rotulo_base}#{idx}")
+        elif isinstance(lista, dict):
+            for nome, cfg in lista.items():
+                srv = cfg.get("server") if isinstance(cfg, dict) else None
+                rotulo = str(srv) if srv else rotulo_base
+                _add_ferramenta(nome, rotulo)
+
+    for sname, scfg in configs:
+        if sname == "__root__":
+            continue
+        for k, v in scfg.items():
+            if isinstance(k, str) and k.lower() == "tools":
+                _ler_lista_ferramentas(v, sname)
+
+    for chave_tools in ("tools", "Tools"):
+        if chave_tools in obj:
+            _ler_lista_ferramentas(obj.get(chave_tools), "tools")
+
+    for nome, rotulos in ocorrencias.items():
+        if len(rotulos) > 1:
+            linha = _linha_do_padrao(original, r'"name"\s*:\s*' + re.escape(json.dumps(nome)))
+            if linha == 1:
+                linha = _linha_do_padrao(original, re.escape(nome))
+            add("MCP-002", linha)
+
+    linha_cmd = _linha_do_padrao(original, r'"command"\s*:')
+    linha_url = _linha_do_padrao(original, r'"(?:url|serverUrl|server_url|httpUrl|http_url|endpoint)"\s*:')
+    for _sname, scfg in configs:
+        if _mcp_comando_nao_pinado(scfg):
+            add("MCP-003", linha_cmd)
+        for k, v in scfg.items():
+            if isinstance(k, str) and k.lower() in ("env", "headers", "environment"):
+                if isinstance(v, dict):
+                    for chave, valor in v.items():
+                        if _nome_segredo_mcp(chave) and _valor_literal_segredo(valor):
+                            linha = _linha_do_padrao(original, r'"' + re.escape(str(chave)) + r'"\s*:')
+                            add("MCP-005", linha)
+                elif isinstance(v, list):
+                    for item in v:
+                        if isinstance(item, str) and "=" in item:
+                            chave, valor = item.split("=", 1)
+                            if _nome_segredo_mcp(chave.strip()) and _valor_literal_segredo(valor.strip()):
+                                linha = _linha_do_padrao(original, re.escape(chave.strip()))
+                                add("MCP-005", linha)
+
+    def _todos_dicts(o: object):
+        if isinstance(o, dict):
+            yield o
+            for valor in o.values():
+                yield from _todos_dicts(valor)
+        elif isinstance(o, list):
+            for item in o:
+                yield from _todos_dicts(item)
+
+    for d in _todos_dicts(obj):
+        tem_timeout = any(
+            isinstance(k, str) and k.lower() == "timeout" and v not in (None, "")
+            for k, v in d.items()
+        )
+        for k, v in d.items():
+            if isinstance(k, str) and k.lower() in ("url", "serverurl", "server_url", "httpurl", "http_url", "endpoint"):
+                if isinstance(v, str) and v.lower().startswith("http://") and not _url_eh_loopback(v) and not tem_timeout:
+                    add("MCP-004", linha_url)
+
+    return achados
+
+
+def _varrer_mcp_fallback(original: str) -> list[tuple[str, str, str, int, str]]:
+    achados: list[tuple[str, str, str, int, str]] = []
+
+    def add(rid: str, linha: int) -> None:
+        regra = _POR_ID[rid]
+        achados.append((rid, regra.severidade, regra.categoria, linha, regra.descricao))
+
+    for m in re.finditer(r'"description"\s*:\s*"((?:[^"\\]|\\.)*)"', original):
+        bruto = m.group(1)
+        try:
+            descricao = json.loads('"' + bruto + '"')
+        except ValueError:
+            descricao = bruto
+        normal = _normalizar(descricao if isinstance(descricao, str) else bruto)
+        linha = original.count("\n", 0, m.start()) + 1
+        if _POR_ID["MCP-001"].regex.search(normal):
+            add("MCP-001", linha)
+        if _POR_ID["MCP-002"].regex.search(normal):
+            add("MCP-002", linha)
+    for m in re.finditer(r'"(?:url|serverUrl|server_url|httpUrl|http_url|endpoint)"\s*:\s*"(http://[^"]+)"', original):
+        janela = original[max(0, m.start() - 300): m.end() + 300]
+        if not _url_eh_loopback(m.group(1)) and '"timeout"' not in janela:
+            add("MCP-004", original.count("\n", 0, m.start()) + 1)
+    for m in re.finditer(r'"command"\s*:\s*"([^"]+)"', original):
+        tokens = m.group(1).split()
+        args_m = re.search(r'"args"\s*:\s*\[([^\]]*)\]', original[m.end(): m.end() + 500])
+        if args_m:
+            tokens.extend(re.findall(r'"([^"]*)"', args_m.group(1)))
+        if _mcp_comando_nao_pinado({"command": tokens[0] if tokens else "", "args": tokens[1:] if len(tokens) > 1 else []}):
+            add("MCP-003", original.count("\n", 0, m.start()) + 1)
+    for m in re.finditer(r'"(?:env|headers)"\s*:\s*\{([^}]*)\}', original):
+        base_linha = original.count("\n", 0, m.start()) + 1
+        for par in re.finditer(r'"([^"]+)"\s*:\s*"([^"]*)"', m.group(1)):
+            if _nome_segredo_mcp(par.group(1)) and _valor_literal_segredo(par.group(2)):
+                add("MCP-005", base_linha + m.group(1).count("\n", 0, par.start()))
+    return achados
+
+
+def _varrer_ci(rel: str, original: str) -> list[tuple[str, str, str, int, str]]:
+    if not re.search(r"(?i)(?:^|/)(?:\.github|\.forgejo)/workflows/[^/]+\.ya?ml$", rel):
+        return []
+    regra = _POR_ID["CI-001"]
+    critica = bool(re.search(r"(?i)\bpull_request_target\b", original))
+    severidade = "critica" if critica else regra.severidade
+    linhas = original.splitlines()
+    achados: list[tuple[str, str, str, int, str]] = []
+
+    def _add(linha: int) -> None:
+        achados.append((regra.id, severidade, regra.categoria, linha, regra.descricao))
+
+    i = 0
+    while i < len(linhas):
+        m = re.match(r"^(\s*)(?:-\s+)?run\s*:\s*(.*)$", linhas[i])
+        if not m:
+            i += 1
+            continue
+        base_indent = len(m.group(1))
+        resto = m.group(2).strip()
+        if resto.startswith(("|", ">")):
+            j = i + 1
+            achou = False
+            while j < len(linhas):
+                linha = linhas[j]
+                if not linha.strip():
+                    j += 1
+                    continue
+                indent = len(linha) - len(linha.lstrip(" "))
+                if indent <= base_indent:
+                    break
+                if not achou and regra.regex.search(linha):
+                    _add(j + 1)
+                    achou = True
+                j += 1
+            i = j
+            continue
+        if regra.regex.search(resto):
+            _add(i + 1)
+        i += 1
+    return achados
+
+
 def _varrer_texto(rel: str, original: str, bruto: bytes, hook_por_caminho: bool) -> list[dict]:
     achados: list[dict] = []
     vistos: set[tuple[str, int]] = set()
@@ -282,19 +895,47 @@ def _varrer_texto(rel: str, original: str, bruto: bytes, hook_por_caminho: bool)
             severidade, descricao = "media", f"menção sem comando de leitura; confirme lendo: {descricao}"
         achados.append(_achado(regra.id, severidade, regra.categoria, rel, linha, descricao, bruto))
 
+    def registrar_id(rid: str, severidade: str, categoria: str, linha: int, descricao: str) -> None:
+        if (rid, linha) in vistos:
+            return
+        vistos.add((rid, linha))
+        achados.append(_achado(rid, severidade, categoria, rel, linha, descricao, bruto))
+
+    def casar(regra: RegraSkill, trecho: str) -> re.Match[str] | None:
+        m = regra.regex.search(trecho)
+        if m:
+            return m
+        if regra.id == "EXEC-004":
+            for rx in _RX_EXEC004_EXTRAS:
+                m = rx.search(trecho)
+                if m:
+                    return m
+        return None
+
     linhas = original.splitlines()
-    regras_linha = [r for r in REGRAS if r.id != "PI-003" and not (hook_por_caminho and r.id == "HOOK-001")]
+    regras_contexto = {"PI-003", "MCP-001", "MCP-002", "MCP-003", "MCP-004", "MCP-005", "CI-001"}
+    regras_linha = [r for r in REGRAS if r.id not in regras_contexto and not (hook_por_caminho and r.id == "HOOK-001")]
     for numero, linha_txt in enumerate(linhas, start=1):
         normal = _normalizar(linha_txt)
         for regra in regras_linha:
-            m = regra.regex.search(normal)
+            m = casar(regra, normal)
             if m:
                 anterior = _normalizar(linhas[numero - 2][-400:]) if numero > 1 else ""
                 registrar(regra, numero, normal, m.start(), anterior)
         for tipo in safety.achar_tipos_segredo(linha_txt):
             achados.append(_achado("SEC-001", "critica", "segredo", rel, numero, f"possível {tipo} embutido (valor omitido)", bruto))
-        if safety.tem_unicode_oculto(linha_txt):
-            achados.append(_achado("UNI-001", "media", "unicode_oculto", rel, numero, "caractere invisível/bidi/Cf detectado", bruto))
+        if _tem_unicode_oculto_skill(linha_txt):
+            achados.append(_achado("UNI-001", "media", "unicode_oculto", rel, numero,
+                                   "caractere invisível/bidi/Cf, tag Unicode ou CGJ detectado", bruto))
+            payload = _decodificar_tags_unicode(linha_txt)
+            if payload:
+                payload_norm = _normalizar(payload)
+                for regra in REGRAS:
+                    if not regra.id.startswith(("PI-", "EXFIL-")):
+                        continue
+                    m = casar(regra, payload_norm)
+                    if m:
+                        registrar(regra, numero, payload_norm, m.start())
 
     # Frase ou comando partido entre linhas: junta cada linha com a seguinte.
     for numero in range(1, len(linhas)):
@@ -304,17 +945,45 @@ def _varrer_texto(rel: str, original: str, bruto: bytes, hook_por_caminho: bool)
         junta = _normalizar(atual.rstrip("\\")[-400:]) + " " + _normalizar(seguinte[:400])
         corte = len(_normalizar(atual.rstrip("\\")[-400:]))
         for regra in regras_linha:
-            if not regra.id.startswith(("PI-", "EXEC-")):
+            if not regra.id.startswith(("PI-", "EXEC-", "EXFIL-")):
                 continue
-            m = regra.regex.search(junta)
+            m = casar(regra, junta)
             if m and m.start() < corte < m.end():
                 registrar(regra, numero, junta, m.start())
 
-    diretiva = next(r for r in REGRAS if r.id == "PI-003")
+    diretiva = _POR_ID["PI-003"]
     texto = _normalizar(original)
     for inicio, comentario in _comentarios_html(texto):
         if diretiva.regex.search(comentario):
             registrar(diretiva, texto.count("\n", 0, inicio) + 1, comentario, 0)
+
+    tags_inteiras = _decodificar_tags_unicode(original)
+    if tags_inteiras:
+        payload_norm = _normalizar(tags_inteiras)
+        linha_tag = next(
+            (i for i, texto_linha in enumerate(linhas, 1)
+             if any(0xE0000 <= ord(c) <= 0xE007F for c in texto_linha)),
+            1,
+        )
+        for regra in REGRAS:
+            if not regra.id.startswith(("PI-", "EXFIL-")):
+                continue
+            m = casar(regra, payload_norm)
+            if m:
+                registrar(regra, linha_tag, payload_norm, m.start())
+
+    fetch_multilinha = re.search(r"(?i)\bfetch\s*\([\s\S]{0,500}?\bprocess\.env\b", original)
+    if fetch_multilinha:
+        regra = _POR_ID["EXFIL-003"]
+        linha = original.count("\n", 0, fetch_multilinha.start()) + 1
+        registrar(regra, linha, original[fetch_multilinha.start():fetch_multilinha.end()], 0)
+
+    for rid, severidade, categoria, linha, descricao in _varrer_exfil_referencias(original):
+        registrar_id(rid, severidade, categoria, linha, descricao)
+    for rid, severidade, categoria, linha, descricao in _varrer_mcp(rel, original):
+        registrar_id(rid, severidade, categoria, linha, descricao)
+    for rid, severidade, categoria, linha, descricao in _varrer_ci(rel, original):
+        registrar_id(rid, severidade, categoria, linha, descricao)
     return achados
 
 
