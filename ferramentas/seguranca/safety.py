@@ -51,6 +51,9 @@ RX_SEGREDO = re.compile(
 # Formatos comuns que a expressão acima não cobre. Valor precisa misturar letra e
 # dígito, para não acusar prosa ("senha: obrigatória").
 _VALOR = r"""['"`]?(?=[^\s'"`,;]{0,199}[A-Za-z])(?=[^\s'"`,;]{0,199}\d)[^\s'"`,;(){}\[\]]{%d,200}"""
+# Leitura de propriedade sem aspas (`response.pageTokenV2`, `pagination.v2.nextToken`)
+# e codigo, nao segredo. Valores entre aspas continuam sujeitos a deteccao.
+_VALOR_SEM_PROPRIEDADE = r"(?![A-Za-z_$][A-Za-z0-9_$]*(?:\.[A-Za-z_$][A-Za-z0-9_$]*)+)" + _VALOR
 RX_SEGREDO_COMUM = re.compile(
     r"(?:(?<![A-Za-z0-9_])(?:"
     r"sk_test_[A-Za-z0-9]{16,}"
@@ -62,8 +65,13 @@ RX_SEGREDO_COMUM = re.compile(
     r"|[Bb]earer[ \t]+(?=[A-Za-z0-9._~+/-]{0,199}\d)[A-Za-z0-9._~+/-]{20,200}"
     r")"
     r"|(?i:[\w.-]{0,60}(?:secret|private|access|encryption|signing|account)[_-]?(?:access[_-]?)?key)['\"]?[ \t]*[:=][ \t]*" + _VALOR % 16
-    + r"|(?i:(?:^|[\s;,(\[])[ \t]*(?:(?:const|let|var)[ \t]+|export[ \t]+|-[ \t]+)?[\w.-]{0,60}token)[ \t]*[:=][ \t]*" + _VALOR % 16
-    + r"|(?i:(?:^|[\s;,(\[])[ \t]*(?:(?:const|let|var)[ \t]+|export[ \t]+|-[ \t]+)?[\w.-]{0,60}(?:secret|api_?key))['\"]?[ \t]*[:=][ \t]*" + _VALOR % 16
+    # Inicio de linha e configuracao: aceita ':' ou '='. Fora do inicio (codigo
+    # const/let/export), exige '=' e recusa leitura de propriedade com ponto;
+    # ':' em assinatura TS `(token: Tipo)` nao vira falso positivo.
+    + r"|(?i:^[ \t]*(?:-[ \t]+|export[ \t]+)?[\w.-]{0,60}token)[ \t]*[:=][ \t]*" + _VALOR % 16
+    + r"|(?i:^[ \t]*(?:-[ \t]+|export[ \t]+)?[\w.-]{0,60}(?:secret|api_?key))['\"]?[ \t]*[:=][ \t]*" + _VALOR % 16
+    + r"|(?i:(?:^|[\s;,(\[])[ \t]*(?:(?:const|let|var)[ \t]+|export[ \t]+|-[ \t]+)?[\w.-]{0,60}token)[ \t]*=[ \t]*" + _VALOR_SEM_PROPRIEDADE % 16
+    + r"|(?i:(?:^|[\s;,(\[])[ \t]*(?:(?:const|let|var)[ \t]+|export[ \t]+|-[ \t]+)?[\w.-]{0,60}(?:secret|api_?key))['\"]?[ \t]*=[ \t]*" + _VALOR_SEM_PROPRIEDADE % 16
     + r"|(?i:(?:^|[\s{,(\"'._-])(?:password|passwd|senha|passphrase|credencial))['\"]?[ \t]*[:=][ \t]*" + _VALOR % 8
     + r"|(?i:^[ \t]*(?:export[ \t]+)?[\w.-]{0,60}(?:password|passwd|senha|passphrase))[ \t]*=[ \t]*\"[^\"\n$]*\d[^\"\n$]*\""
     r")",

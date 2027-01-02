@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from ferramentas.memoria import ErroSegredo, ErroValidacao, FichaTarefa, MotorMemoria, cli_memoria
+from ferramentas.memoria import ErroMemoria, ErroSegredo, ErroValidacao, FichaTarefa, MotorMemoria, cli_memoria
 from ferramentas.memoria import ficha_tarefa as impl_ficha
 from ferramentas.memoria import motor as impl_motor
 from ferramentas.qualidade import auditoria as aud
@@ -129,9 +129,40 @@ class TestAtribuicoesSemAspas(unittest.TestCase):
             "const SECRET=valor_normal",
             "const SECRET=12345678",
             'token="SEU_TOKEN_AQUI"',
+            "let nextToken = response.pageTokenV2;",
+            "const pageToken = pagination.v2.nextToken;",
+            "function parse(token: OAuth2AccessToken) {}",
         ):
             with self.subTest(linha=linha):
                 self.assertFalse(safety.contem_segredo(linha))
+
+
+class TestTypeScriptSemFalsoPositivo(_PastaTmp):
+    def test_expressoes_legitimas_ficam_limpas_no_auditar_staged(self) -> None:
+        for i, linha in enumerate((
+            "let nextToken = response.pageTokenV2;\n",
+            "const pageToken = pagination.v2.nextToken;\n",
+            "function parse(token: OAuth2AccessToken) {}\n",
+        )):
+            with self.subTest(linha=linha.strip()):
+                raiz = _repo(self.pasta() / f"ts-{i}", {"src/app.ts": linha}, commit=False)
+                res = staged_audit.auditar_staged(raiz)
+                self.assertEqual(res["veredito"], "LIMPO", res)
+                self.assertFalse(safety.contem_segredo(linha))
+
+    def test_atribuicoes_sem_aspas_continuam_recusadas_no_auditar_staged(self) -> None:
+        for i, linha in enumerate((
+            f"const API_KEY={V}\n",
+            f"const TOKEN={V}\n",
+            f"const SECRET={V}\n",
+            f"const client_secret={V}\n",
+            f"FOO=bar SECRET={V}\n",
+        )):
+            with self.subTest(linha=linha.replace(V, "<valor>").strip()):
+                raiz = _repo(self.pasta() / f"seg-{i}", {"src/config.ts": linha}, commit=False)
+                res = staged_audit.auditar_staged(raiz)
+                self.assertEqual(res["veredito"], "RECUSADO", res)
+                self.assertIn("segredo", {a["tipo"] for a in res["achados"]})
 
 
 class TestCaminhoComInvisivel(_PastaTmp):
@@ -300,8 +331,9 @@ class TestAprovarAtomico(_PastaTmp):
             return original(destino, texto)
 
         with mock.patch.object(impl_motor, "escrever_atomico", side_effect=falha_antiga):
-            with self.assertRaises(OSError):
+            with self.assertRaises(ErroMemoria) as ctx:
                 self.motor.aprovar("v2", "projeto")
+        self.assertIn("nao foi gravada", str(ctx.exception))
         ativas = [f.id for f in (self.motor.obter("v1", "projeto"), self.motor.obter("v2", "projeto"))
                   if f.estado == "ativa"]
         self.assertEqual(ativas, ["v1"])
@@ -312,6 +344,45 @@ class TestAprovarAtomico(_PastaTmp):
         ativas = [f.id for f in (self.motor.obter("v1", "projeto"), self.motor.obter("v2", "projeto"))
                   if f.estado == "ativa"]
         self.assertEqual(ativas, ["v2"])
+
+    def test_falha_io_na_nova_restaura_antiga_com_rollback(self) -> None:
+        alvo_nova = self.raiz / "fichas" / "v2.md"
+        original = impl_motor.escrever_atomico
+        texto_antiga_antes = self.alvo_antiga.read_text(encoding="utf-8")
+
+        def falha_nova(destino, texto):
+            if Path(destino) == alvo_nova:
+                raise OSError("falha simulada na nova")
+            return original(destino, texto)
+
+        with mock.patch.object(impl_motor, "escrever_atomico", side_effect=falha_nova):
+            with self.assertRaises(ErroMemoria) as ctx:
+                self.motor.aprovar("v2", "projeto")
+        self.assertIn("restaurada como ativa", str(ctx.exception))
+        self.assertEqual(self.alvo_antiga.read_text(encoding="utf-8"), texto_antiga_antes)
+        antiga = self.motor.obter("v1", "projeto")
+        self.assertEqual((antiga.estado, antiga.revisao), ("ativa", 1))
+        self.assertNotIn("substituida_por", antiga.extras)
+        self.assertEqual(self.motor.obter("v2", "projeto").estado, "proposta")
+        res = self.motor.buscar("Azul", "projeto")
+        self.assertEqual([r["id"] for r in res["resultados"]], ["v1"])
+        self.motor.aprovar("v2", "projeto")
+        self.assertEqual(self.motor.obter("v1", "projeto").estado, "substituida")
+        self.assertEqual(self.motor.obter("v2", "projeto").estado, "ativa")
+
+    def test_falha_reindexacao_depois_de_gravar_informa_aprovacao_ja_gravada(self) -> None:
+        with mock.patch.object(self.motor, "_reindexar_sem_lock", side_effect=OSError("falha no indice")):
+            with self.assertRaises(ErroMemoria) as ctx:
+                self.motor.aprovar("v2", "projeto")
+        msg = str(ctx.exception)
+        self.assertIn("ja foi gravada", msg)
+        self.assertIn("reindexar", msg)
+        self.assertNotIn("aprovar", msg)
+        self.assertEqual(self.motor.obter("v1", "projeto").estado, "substituida")
+        self.assertEqual(self.motor.obter("v2", "projeto").estado, "ativa")
+        self.motor.reindexar("projeto")
+        res = self.motor.buscar("Verde", "projeto")
+        self.assertEqual([r["id"] for r in res["resultados"]], ["v2"])
 
     def test_cli_normaliza_oserror_em_falha(self) -> None:
         original = impl_motor.escrever_atomico
