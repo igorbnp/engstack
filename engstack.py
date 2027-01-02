@@ -425,6 +425,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_doctor = sub.add_parser("doctor", help="Diagnostico local de dependencias.")
     p_doctor.add_argument("--json", action="store_true", help="Saida em JSON.")
 
+    p_checkout = sub.add_parser("checkout", help="Confere raiz, registro Git e SHA atribuido (somente leitura).")
+    p_checkout.add_argument("--repo", required=True, help="Raiz exata do checkout atribuido.")
+    p_checkout.add_argument("--head", required=True, help="SHA completo esperado, informado pelo orquestrador.")
+    p_checkout.add_argument("--branch", help="Nome exato da branch atribuida antes de editar.")
+    p_checkout.add_argument("--source", help="Outro checkout; exige administracao distinta.")
+    p_checkout.add_argument("--clean", action="store_true", help="Exige checkout sem alteracoes ou arquivos nao rastreados.")
+
     p_route = sub.add_parser("route", help="Roteia intencao, risco, perfil e modo.")
     p_route.add_argument("--intencao", choices=INTENCOES, required=True)
     p_route.add_argument(
@@ -506,6 +513,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_doctor(as_json=args.json)
     if cmd == "route":
         return run_route(args)
+    if cmd == "checkout":
+        return _lazy_call("ferramentas.qualidade.checkout", "cli_checkout", args)
     if cmd in {"audit-skill", "audit"}:
         return _lazy_call("ferramentas.seguranca.skill_scan", "cli_scan", args)
     if cmd == "publicar":

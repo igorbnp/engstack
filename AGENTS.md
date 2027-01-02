@@ -28,7 +28,7 @@ Classifique pelos efeitos, nao por linhas de diff. `route --impacto` pode elevar
 
 ## Ponteiros curtos
 
-- CLI unificada: `python engstack.py doctor | route | check | proof | errata | memoria | audit-skill | publicar`
+- CLI unificada: `python engstack.py doctor | route | checkout | check | proof | errata | memoria | audit-skill | publicar`
 - Skills por assunto: `skills/<nome>/SKILL.md`
 - Perfis de plataforma: `perfis/`
 - Templates reutilizaveis: `templates/`
@@ -47,4 +47,5 @@ Classifique pelos efeitos, nao por linhas de diff. `route --impacto` pode elevar
 - **Travas preservadas**: nunca usar `push --force`, nunca commitar segredos/PII, sempre passar por revisao independente antes de integrar e respeitar a protecao de branch/governanca do repositorio.
 
 - **Antes de editar ou delegar**, identifique o repositorio e a branch base, atualize as referencias remotas e confirme que o SHA da base esta contido em HEAD. Informe o SHA ao agente e exija que confira sua copia. Respeite bases explicitas e trabalho local. Em divergencia, reconcilie em branch isolada antes de integrar.
+- **Isolamento Git verificavel**: para fatias paralelas ou prova/publicacao de snapshot exato, use checkout registrado ou clone independente; nunca copie metadados `.git`. Antes de editar, confira raiz, SHA e branch atribuida com `checkout` (inclua `--source` se houver outro checkout); antes de provar/publicar fonte congelada, confira SHA esperado e `--clean`. [Procedimento e limites](docs/provas/checkout-isolado.md).
 - **No T3**, selecione o projeto pela raiz Git exata antes de iniciar trabalho por repositorio. Siga [o fluxo de roteamento](integracoes/t3-code.md).
