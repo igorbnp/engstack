@@ -39,8 +39,41 @@ def _png(width: int, height: int) -> bytes:
     )
 
 
-def _png_com_idat(width: int, height: int, idat: bytes) -> bytes:
-    ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+_ADAM7_PASSES = (
+    (0, 0, 8, 8),
+    (4, 0, 8, 8),
+    (0, 4, 4, 8),
+    (2, 0, 4, 4),
+    (0, 2, 2, 4),
+    (1, 0, 2, 2),
+    (0, 1, 1, 2),
+)
+
+
+def _payload_adam7(width: int, height: int) -> bytes:
+    raw = bytearray()
+    for x0, y0, dx, dy in _ADAM7_PASSES:
+        pw = (width - x0 + dx - 1) // dx if width > x0 else 0
+        ph = (height - y0 + dy - 1) // dy if height > y0 else 0
+        if pw > 0 and ph > 0:
+            bytes_linha = (pw * 3 * 8 + 7) // 8
+            linha_pixels = bytes((i * 37 + 11) & 0xFF for i in range(bytes_linha))
+            raw.extend((b"\x00" + linha_pixels) * ph)
+    return bytes(raw)
+
+
+def _png_adam7(width: int, height: int) -> bytes:
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 1)
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + _chunk(b"IHDR", ihdr)
+        + _chunk(b"IDAT", zlib.compress(_payload_adam7(width, height)))
+        + _chunk(b"IEND", b"")
+    )
+
+
+def _png_com_idat(width: int, height: int, idat: bytes, *, entrelace: int = 0) -> bytes:
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, entrelace)
     return (
         b"\x89PNG\r\n\x1a\n"
         + _chunk(b"IHDR", ihdr)
@@ -208,6 +241,52 @@ class TestUiAuditCaptura(unittest.TestCase):
                     res = auditar_ui(_relatorio(captura=f"{nome}.png"), base_dir=base)
                     self.assertEqual(res["veredito"], "RECUSADO")
                     self.assertIn("captura_invalida", {a["tipo"] for a in res["achados"]})
+
+    def test_png_adam7_valido_aceito(self) -> None:
+        casos = (
+            ("adam7_16x16", 16, 16, _png_adam7(16, 16)),
+            ("adam7_375x667", 375, 667, _png_adam7(375, 667)),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            for nome, largura, altura, conteudo in casos:
+                with self.subTest(caso=nome):
+                    (base / f"{nome}.png").write_bytes(conteudo)
+                    res = auditar_ui(
+                        _relatorio(largura=largura, altura=altura, captura=f"{nome}.png"),
+                        base_dir=base,
+                    )
+                    self.assertEqual(res["veredito"], "DECLARADO_CONSISTENTE", res["achados"])
+                    self.assertEqual(res["achados"], [])
+        if _PillowImage is not None:
+            for nome, largura, altura, conteudo in casos:
+                with self.subTest(decodificacao=nome):
+                    with _PillowImage.open(io.BytesIO(conteudo)) as imagem:
+                        imagem.load()
+                        self.assertEqual(imagem.size, (largura, altura))
+
+    def test_png_adam7_idat_curto_recusado(self) -> None:
+        casos = (
+            ("adam7_1byte", _png_com_idat(375, 667, zlib.compress(b"\x00"), entrelace=1)),
+            ("adam7_4bytes", _png_com_idat(375, 667, zlib.compress(b"\x00\x10\x20\x30"), entrelace=1)),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            for nome, conteudo in casos:
+                with self.subTest(caso=nome):
+                    (base / f"{nome}.png").write_bytes(conteudo)
+                    res = auditar_ui(_relatorio(captura=f"{nome}.png"), base_dir=base)
+                    self.assertEqual(res["veredito"], "RECUSADO")
+                    self.assertIn("captura_invalida", {a["tipo"] for a in res["achados"]})
+
+    def test_png_entrelace_invalido_recusado(self) -> None:
+        png = _png_com_idat(375, 667, zlib.compress(b""), entrelace=2)
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            (base / "entrelace2.png").write_bytes(png)
+            res = auditar_ui(_relatorio(captura="entrelace2.png"), base_dir=base)
+            self.assertEqual(res["veredito"], "RECUSADO")
+            self.assertIn("captura_invalida", {a["tipo"] for a in res["achados"]})
 
     def test_jpeg_sem_sos_dados_ou_eoi_recusado(self) -> None:
         casos = (

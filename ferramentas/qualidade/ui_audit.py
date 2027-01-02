@@ -119,13 +119,33 @@ def _int_positivo(valor: object) -> int | None:
     return valor
 
 
+_ADAM7_PASSES = (
+    (0, 0, 8, 8),
+    (4, 0, 8, 8),
+    (0, 4, 4, 8),
+    (2, 0, 4, 4),
+    (0, 2, 2, 4),
+    (1, 0, 2, 2),
+    (0, 1, 1, 2),
+)
+
+
 def _tamanho_minimo_png(
     largura: int, altura: int, profundidade: int, cor: int, entrelace: int
-) -> int:
-    if entrelace != 0:
-        return 1
-    bytes_linha = (largura * _PNG_CANAIS[cor] * profundidade + 7) // 8
-    return altura * (1 + bytes_linha)
+) -> int | None:
+    if entrelace not in (0, 1):
+        return None
+    canais = _PNG_CANAIS[cor]
+    if entrelace == 0:
+        bytes_linha = (largura * canais * profundidade + 7) // 8
+        return altura * (1 + bytes_linha)
+    esperado = 0
+    for x0, y0, dx, dy in _ADAM7_PASSES:
+        pw = (largura - x0 + dx - 1) // dx if largura > x0 else 0
+        ph = (altura - y0 + dy - 1) // dy if altura > y0 else 0
+        if pw > 0 and ph > 0:
+            esperado += ph * (1 + (pw * canais * profundidade + 7) // 8)
+    return esperado
 
 
 def _dimensoes_png(data: bytes) -> tuple[tuple[int, int] | None, str]:
@@ -189,7 +209,8 @@ def _dimensoes_png(data: bytes) -> tuple[tuple[int, int] | None, str]:
             return None, "IDAT PNG incompleto"
     except zlib.error:
         return None, "IDAT PNG corrompido"
-    if total < _tamanho_minimo_png(largura, altura, profundidade, cor, entrelace):
+    minimo = _tamanho_minimo_png(largura, altura, profundidade, cor, entrelace)
+    if minimo is None or total < minimo:
         return None, "IDAT PNG sem pixels suficientes"
     return (largura, altura), ""
 
