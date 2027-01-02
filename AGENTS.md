@@ -7,7 +7,7 @@ O metodo e **opcional** e pode ser escolhido por tarefa:
 - **Modo Rapido**: risco baixo e reversivel; reduz leitura/cerimonia, nao as provas do resultado. Risco omitido em Rapido assume baixo; risco efetivo medio/alto recomenda Casa. Provas exigidas pelo projeto permanecem.
 - **Modo Livre** (*"nao use a casa"*): desativa metodo, memoria e orquestracao **naquela tarefa**. Restricoes fisicas de ambiente e regras do servidor Git continuam valendo sempre. Modo Livre não desliga a proteção de segredos (nada de abrir ou imprimir `.env`, chaves ou dados pessoais) nem a honestidade do relato (`PASSOU`, `FALHOU`, `NAO_MEDIDO`).
 
-Classifique pelos efeitos, nao por linhas de diff. `route --impacto` pode elevar risco; nao executa nem autoriza. Dado novo e risco medio; alterar ou apagar dado existente e risco alto. Reavalie ao descobrir efeito novo. Para tarefa simples, resultado/limite, revisao e prova (alvo/comando/resultado) no registro existente bastam; nao duplique em contrato, ADR, ficha e recibo sem finalidade. `engstack.py route` continua compativel para scripts e detalhes de risco/impacto/perfil; no dia a dia, consultar a tabela abaixo substitui rodar `route` para selecionar o guia. Se for ler as skills, use `route ... --entrada`: rota e textos em uma chamada; nao releia o que ja esta no contexto.
+Classifique pelos efeitos, nao por linhas de diff. `route --impacto` pode elevar risco; nao executa nem autoriza. Dado novo e risco medio; alterar ou apagar dado existente e risco alto. Reavalie ao descobrir efeito novo. Para tarefa simples, resultado/limite, revisao e prova (alvo/comando/resultado) no registro existente bastam; nao duplique em contrato, ADR, ficha e recibo sem finalidade. No dia a dia, consultar a tabela abaixo substitui rodar `route` para selecionar o guia. Se for ler as skills, use `route ... --entrada`: rota e textos em uma chamada; nao releia o que ja esta no contexto.
 
 ## Regras de ouro
 1. **Segredos nunca entram no contexto**: jamais abra, copie ou imprima arquivos de segredos, `.env`, chaves privadas, tokens ou dados pessoais sensiveis.
@@ -26,7 +26,6 @@ Classifique pelos efeitos, nao por linhas de diff. `route --impacto` pode elevar
 11. **Melhorar o método em Casa**. Leia a skill indicada pela rota e confira se ela atende ao caso. Reaproveite o que serve. Se houver lacuna, pesquise primeiro guias locais, soluções prontas e falhas conhecidas. Audite skills externas antes de adotá-las.
     - Proponha um PR se a alternativa superar a prática atual, se for preciso inventar uma solução complexa mesmo na primeira ocorrência ou se uma tarefa simples exigir improviso frequente. Verifique se já existe proposta equivalente. Prefira melhorar a skill, teste ou ferramenta existente. Crie outra apenas com uso, limites e teste próprios. Um improviso simples e isolado fica na tarefa.
     - Identifique o caso real, quem reutiliza e o que dispara o uso. Compare com a prática atual, mostre a contraprova e o custo de manter. Sem prova, apresente a hipótese e o teste que falta. Só abra o PR separado com autonomia do projeto e evidência. Preserve as regras vigentes até a aprovação e a integração, inclusive quando a ideia for melhor. Respeite pedidos de análise sem executar.
-
 ## Roteamento por intencao (fonte primaria)
 | Fluxo | Guia principal e apoio |
 |---|---|
@@ -39,6 +38,7 @@ Classifique pelos efeitos, nao por linhas de diff. `route --impacto` pode elevar
 | `enxugar` / `otimizar-ia` | `skills/enxugar/SKILL.md`, `skills/revisar/SKILL.md`, `skills/provar/SKILL.md`; `skills/otimizar-ia/SKILL.md`, `skills/pesquisar/SKILL.md`, `skills/provar/SKILL.md` |
 | `memoria` | `skills/memoria/SKILL.md` |
 
+Em risco alto (incluindo `dado-existente`), aplicam-se tambem os apoios dinamicos `pesquisar`, `orquestrar` e `perfis/entrega.md` quando houver entrega; `engstack.py route` continua disponivel para detalhes e scripts.
 ## Ponteiros curtos
 - CLI unificada: `python engstack.py doctor | route | check | proof | errata | memoria | auditoria | audit-skill | publicar`
 - Skills: `skills/<nome>/SKILL.md`. Guia direto por assunto: `route --intencao <x> --assunto <tela|texto|3d|som|dados|desempenho|testes|...>`
