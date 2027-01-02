@@ -456,12 +456,18 @@ def _varrer_exfil_referencias(original: str) -> list[tuple[str, str, str, int, s
     return achados
 
 
-_RX_NOME_SEGREDO_MCP = re.compile(
-    r"(?i)(?:secret|token|passw(?:or)?d|senha|auth|credential|api[_-]?key|apikey|private[_-]?key|access[_-]?key|cookie|session|(?:^|[_-])key(?:[_-]|$))"
-)
+_SEGMENTOS_CREDENCIAL_MCP = frozenset({
+    "secret", "secrets", "token", "password", "passwd", "pwd", "passphrase", "senha",
+    "credential", "credentials", "authorization", "cookie", "session", "apikey", "key", "auth",
+})
 _RX_REFERENCIA_VAR = re.compile(
-    r"\$\{[^}]*\}|\$[A-Za-z_][A-Za-z0-9_]*|\$\([^)]*\)|\{\{[^}]*\}\}|\$env:[A-Za-z_][A-Za-z0-9_]*"
+    r"\$\{[^}]*\}|\$[A-Za-z_][A-Za-z0-9_]*|\$\([^)]*\)|\{\{[^}]*\}\}|\$env:[A-Za-z_][A-Za-z0-9_]*|<[^<>]{1,200}>"
 )
+_RX_NUMERO_SIMPLES = re.compile(r"^[+-]?\d+(?:\.\d+)?$")
+_VALORES_NAO_SEGREDO_MCP = frozenset({
+    "true", "false", "yes", "no", "on", "off", "0", "1", "null",
+    "oauth", "oauth2", "oidc", "none", "basic", "auto", "default", "enabled", "disabled",
+})
 _RX_VERSAO_FIXA = re.compile(r"^v?\d+(?:\.\d+){1,2}(?:[-+][A-Za-z0-9.-]+)?$")
 
 _DOCKER_FLAGS_COM_VALOR = frozenset({
@@ -480,18 +486,25 @@ _DOCKER_FLAGS_COM_VALOR = frozenset({
 
 
 def _nome_segredo_mcp(chave: object) -> bool:
-    return isinstance(chave, str) and bool(_RX_NOME_SEGREDO_MCP.search(chave))
+    if not isinstance(chave, str):
+        return False
+    segmentos = [s for s in re.split(r"[^a-z0-9]+", chave.casefold()) if s]
+    return bool(segmentos and segmentos[-1] in _SEGMENTOS_CREDENCIAL_MCP)
 
 
 def _valor_literal_segredo(valor: object) -> bool:
     if valor is None or isinstance(valor, bool):
         return False
     if isinstance(valor, (int, float)):
-        return True
+        return False
     if not isinstance(valor, str):
         return False
     texto = valor.strip()
     if not texto:
+        return False
+    if texto.casefold() in _VALORES_NAO_SEGREDO_MCP:
+        return False
+    if _RX_NUMERO_SIMPLES.fullmatch(texto):
         return False
     if _RX_REFERENCIA_VAR.search(texto):
         return False
@@ -841,22 +854,27 @@ def _varrer_ci(rel: str, original: str) -> list[tuple[str, str, str, int, str]]:
 
     i = 0
     while i < len(linhas):
-        m = re.match(r"^(\s*)(?:-\s+)?run\s*:\s*(.*)$", linhas[i])
+        m = re.match(r"^(\s*(?:-\s+)?)(run)\s*:\s*(.*)$", linhas[i])
         if not m:
             i += 1
             continue
-        base_indent = len(m.group(1))
-        resto = m.group(2).strip()
+        coluna_run = len(m.group(1))
+        resto = m.group(3).strip()
         if resto.startswith(("|", ">")):
             j = i + 1
             achou = False
+            indent_corpo: int | None = None
             while j < len(linhas):
                 linha = linhas[j]
                 if not linha.strip():
                     j += 1
                     continue
                 indent = len(linha) - len(linha.lstrip(" "))
-                if indent <= base_indent:
+                if indent <= coluna_run:
+                    break
+                if indent_corpo is None:
+                    indent_corpo = indent
+                elif indent < indent_corpo:
                     break
                 if not achou and regra.regex.search(linha):
                     _add(j + 1)

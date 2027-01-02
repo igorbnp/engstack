@@ -265,6 +265,9 @@ class TestNovasRegras(_ScanBase):
             {"mcpServers": {"x": {"command": "node", "args": ["server.js"], "headers": {
                 "X-API-Key": "${API_KEY}", "Authorization": "Bearer ${TOKEN}",
             }}}},
+            {"mcpServers": {"x": {"command": "node", "args": ["server.js"], "env": {"TOKENIZERS_PARALLELISM": "false"}}}},
+            {"mcpServers": {"x": {"command": "node", "args": ["server.js"], "env": {"MAX_TOKENS": "2048"}}}},
+            {"mcpServers": {"x": {"command": "node", "args": ["server.js"], "env": {"AUTH_MODE": "oauth2"}}}},
         ):
             with self.subTest(limpo=cfg):
                 self.assert_limpo(self._mcp(cfg), nome="mcp.json")
@@ -289,6 +292,33 @@ class TestNovasRegras(_ScanBase):
             "        run: echo \"$TITLE ${{ github.sha }}\"\n"
         )
         self.assert_limpo({".github/workflows/seguro.yml": seguro_env}, nome=".github/workflows/seguro.yml")
+        env_antes_run_bloco = (
+            "name: ci\non: pull_request_target\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n"
+            "      - env:\n"
+            "          TITLE: ${{ github.event.pull_request.title }}\n"
+            "        run: |\n"
+            "          printf '%s\\n' \"$TITLE\"\n"
+        )
+        self.assert_limpo({".github/workflows/env_antes.yml": env_antes_run_bloco}, nome=".github/workflows/env_antes.yml")
+        env_depois_run_bloco = (
+            "name: ci\non: pull_request_target\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n"
+            "      - run: |\n"
+            "          printf '%s\\n' \"$TITLE\"\n"
+            "        env:\n"
+            "          TITLE: ${{ github.event.pull_request.title }}\n"
+        )
+        self.assert_limpo({".github/workflows/env_depois.yml": env_depois_run_bloco}, nome=".github/workflows/env_depois.yml")
+        interpolacao_no_corpo_com_env_depois = (
+            "name: ci\non: pull_request_target\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n"
+            "      - run: |\n"
+            "          printf '%s\\n' \"${{ github.event.pull_request.title }}\"\n"
+            "        env:\n"
+            "          TITLE: safe\n"
+        )
+        self.assert_positivo(
+            {".github/workflows/corpo.yml": interpolacao_no_corpo_com_env_depois},
+            "CI-001", "critica", nome=".github/workflows/corpo.yml",
+        )
         self.assert_limpo({"docs/ci.yml": inline}, nome="docs/ci.yml")
 
 
@@ -297,7 +327,9 @@ class TestSkillsAtuais(_ScanBase):
         pasta = ROOT / "skills"
         if not pasta.is_dir():
             self.skipTest("skills ausente")
-        for skill in sorted(p for p in pasta.iterdir() if p.is_dir()):
+        skills = sorted(p for p in pasta.iterdir() if p.is_dir())
+        self.assertEqual(len(skills), 12)
+        for skill in skills:
             with self.subTest(skill=skill.name):
                 res = skill_scan.escanear_skill(skill)
                 self.assertEqual(res["veredito"], "SEM_ACHADOS", res)
