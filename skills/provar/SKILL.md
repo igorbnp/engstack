@@ -1,6 +1,6 @@
 ---
 name: provar
-description: Use ao provar uma entrega antes de declarar PASSOU; separa check de proof, exige Errata executavel, provas positivas/negativas e saude funcional real.
+description: Use ao provar uma entrega antes de declarar PASSOU; exige Errata executavel, provas positivas/negativas e saude funcional real.
 ---
 
 # Provar
@@ -13,10 +13,11 @@ description: Use ao provar uma entrega antes de declarar PASSOU; separa check de
 
 - Rascunho exploratorio descartavel explicitamente marcado como nao verificado.
 
-## `check` vs `proof`
+## `check`, provas reais e `proof` opcional
 
 - **`check`** (`engstack.py check`): verificacao rapida e barata de higiene, segredos, PII e regras estaticas.
-- **`proof`** (`engstack.py proof inspect|run|verify`): prova funcional executada do comportamento real prometido (`templates/prova.json`). Um `check` verde **nao** substitui uma `proof` verde.
+- **Portao real de entrega**: `check` limpo + testes reais do comportamento prometido + revisao independente/sandbox.
+- **`proof`** (`engstack.py proof inspect|run|verify`): utilitario experimental/opcional mantido por retrocompatibilidade (`templates/prova.json`); nao e passo padrao nem portao de seguranca.
 - **`doctor`**: preflight barato e de escopo declarado. Versao de CLI nao prova o runtime/servico/driver exigido pela tarefa. Antes de investir no produto, rode uma sonda curta pela entrada real relevante (ex.: abrir e fechar navegador local, executar cena minima, ler/escrever banco descartavel), sem efeitos no ambiente real. Se a sonda nao for possivel, declare `NAO_MEDIDO` e nao promova versao a prontidao funcional. Limite do preflight: [preflight-escopo](../../docs/provas/preflight-escopo.md).
 
 ## Fluxo
@@ -52,17 +53,9 @@ Para promover artefato a ativacao ou uso real, siga o [contrato de entrega](../.
 ## Prova de pronto
 
 - `check` executado e limpo.
-- `proof verify` (ou suite automatizada equivalente) executado com casos positivos e negativos.
+- Testes reais executados com casos positivos e negativos; revisao independente/sandbox quando aplicavel.
 - Correcao de defeito acompanhada de Errata executavel reproduzivel.
 
-## Saidas novas e recibo
+## Saidas novas e recibo (`proof` opcional)
 
-- Para uma saida prometida como nova, declare `"exigir_outputs_novos": true` e
-  pelo menos um output. Inspect e run recusam preexistentes sem remove-los.
-- Use diretorio temporario exclusivo, teste os bytes e efeitos esperados.
-  Modo legado nao garante frescor; verify confere recibo e bytes, nao semantica.
-  `VALID` significa que os bytes conferem com o recibo; nada foi reexecutado.
-  Recibo ausente e `NAO_MEDIDO` (codigo 2).
-- Recibo nao pode coincidir com spec, input ou output. A identidade do destino
-  e conferida antes e depois do comando; a gravacao atomica troca o nome, sem
-  escrever pelo inode anterior. Nao e sandbox de filesystem hostil concorrente.
+So para o utilitario experimental `proof`: para saida nova, declare `"exigir_outputs_novos": true` e output; inspect/run recusam preexistentes sem remove-los. Use diretorio temporario exclusivo; `VALID` confere bytes do recibo sem reexecutar nem provar semantica; recibo ausente e `NAO_MEDIDO` (2). Recibo nao coincide com spec/input/output e a identidade do destino e conferida antes/depois.

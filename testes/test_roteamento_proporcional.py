@@ -386,8 +386,9 @@ class RoteamentoProporcional(unittest.TestCase):
         self.assertNotIn("proof verify aprovado", rapido["provas_minimas"])
         self.assertNotIn("publicacao sem force-push", rapido["provas_minimas"])
         casa = rota("--risco", "baixo", intencao="entregar")
-        self.assertIn("proof verify aprovado", casa["provas_minimas"])
+        self.assertIn("testes reais e revisao independente/sandbox", casa["provas_minimas"])
         self.assertIn("publicacao sem force-push", casa["provas_minimas"])
+        self.assertNotIn("proof verify aprovado", casa["provas_minimas"])
 
     def test_todas_intencoes_rapidas_tem_prova_de_efeito_sem_memoria(self):
         for intencao in INTENCOES:

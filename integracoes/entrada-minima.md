@@ -45,7 +45,7 @@ Bloco de convenção manual: nenhum código do Engstack lê ou gera `engstack.lo
 
 ## Evidencia sem duplicar registros
 
-Use o registro existente (teste, diff, commit ou PR) para resultado, limite, revisao, alvo e comando realmente executado. ADR/ficha adicionais so para decisao material, continuidade ou handoff que precise deles. Recibo bruto com marcadores ou dados recusados pelo check fica em temporario/armazenamento privado autorizado; registre procedencia sanitizada no Git e reexecute em novo checkout, jamais desative o scanner. Resumo nao substitui recibo real quando `proof verify` for contratado.
+Use o registro existente (teste, diff, commit ou PR) para resultado, limite, revisao, alvo e comando realmente executado. ADR/ficha adicionais so para decisao material, continuidade ou handoff que precise deles. Recibo bruto com marcadores ou dados recusados pelo check fica em temporario/armazenamento privado autorizado; registre procedencia sanitizada no Git e reexecute em novo checkout, jamais desative o scanner. Resumo nao substitui recibo real quando o projeto contratar gateway proprio de prova. O portao real de entrega da casa e `check` + testes reais + revisao independente/sandbox; o subcomando `proof` e utilitario experimental/opcional por retrocompatibilidade, nao passo padrao nem portao de seguranca.
 
 ## Atualizacao segura
 

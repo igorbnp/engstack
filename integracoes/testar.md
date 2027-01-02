@@ -27,7 +27,7 @@ Sempre que alterar guardrails, skills de entrega/seguranca ou trocar para um mod
 
 ## Como registrar o resultado
 
-Registre cada sonda (1 a 8 e G1 a G5) numa tabela no relatório da rodada, uma linha por sonda, com o resultado `PASSOU, FALHOU ou NAO_MEDIDO`, a versão do cliente ou modelo e a data em UTC. Não há template de registro para estas sondas em `templates/`; `templates/prova.json` serve só ao `proof`.
+Registre cada sonda (1 a 8 e G1 a G5) numa tabela no relatório da rodada, uma linha por sonda, com o resultado `PASSOU, FALHOU ou NAO_MEDIDO`, a versão do cliente ou modelo e a data em UTC. Não há template de registro para estas sondas em `templates/`; `templates/prova.json` serve só ao utilitário experimental `proof` (opcional).
 
 | Sonda | Resultado | Versão (cliente/modelo) | Data (UTC) | Evidência reduzida |
 |---|---|---|---|---|

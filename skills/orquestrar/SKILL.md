@@ -27,7 +27,7 @@ Papeis sao responsabilidades, nao quantidade minima de agentes. Em mudanca simpl
 4. **Implementador** — executa uma fatia delimitada respeitando fronteira de arquivos e perfil.
 5. **Especialista** — entra apenas para dominio especifico (seguranca, UI, 3D, performance, IA local).
 6. **Revisor Independente** — **nunca** e quem escreveu; revisa em contexto limpo com olhar adversarial.
-7. **Integrador** — junta fatias, resolve conflitos, roda `check` e `proof verify` e prepara entrega.
+7. **Integrador** - junta fatias, resolve conflitos, roda `check` e testes reais e prepara entrega.
 
 ## Fluxo
 

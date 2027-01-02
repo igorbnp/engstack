@@ -45,7 +45,7 @@ description: Use ao planejar mudanca media ou grande; fecha contrato curto (resu
 
 ## Regras de qualidade
 
-- Nao planeje o que nao pode ser provado. Ligue cada requisito material a uma fatia, efeito observavel e prova correspondente; prova declarada nao equivale a prova executada com recibo conferido por `proof verify`.
+- Nao planeje o que nao pode ser provado. Ligue cada requisito material a uma fatia, efeito observavel e prova correspondente; prova declarada nao equivale a prova executada com teste real e revisao.
 - Se uma suposicao for critica, transforme-a em pesquisa nivel 1/2 antes de congelar o plano.
 - Prefira a menor mudanca que resolve o problema real, sem abstracao especulativa.
 

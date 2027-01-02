@@ -30,7 +30,7 @@ Para IA local, reaproveite medições compatíveis e investigue apenas a falha q
 
 ## Fluxo 2 — Destilacao de sessao boa (`skill-distill`)
 
-1. Selecione uma sessao comprovadamente boa (`proof` verde e baixo retrabalho).
+1. Selecione uma sessao comprovadamente boa (entrega aceita e baixo retrabalho).
 2. Remova passos mortos, tentativas descartadas e dados pessoais/segredos.
 3. Extraia apenas: pre-condicoes, sequencia minima de decisoes, padroes reutilizaveis e criterios de parada.
 4. Teste a receita compacta no **modelo local/barato** em casos novos (fora da sessao original) e compare taxa de sucesso.

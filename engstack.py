@@ -113,7 +113,7 @@ _PROVAS_POR_INTENCAO: dict[str, list[str]] = {
     "criar": ["inspecao real (teclado/contraste/pixels quando UI)", "lint de prosa ou ativos locais"],
     "revisar": ["achados reproduziveis", "revisor independente diferente do autor"],
     "auditar": ["lista completa do alvo com evidencia por item", "auditoria em fases com contraprova", "relatorio de risco e severidade"],
-    "entregar": ["check limpo (--staged ou repo)", "proof verify aprovado", "publicacao sem force-push"],
+    "entregar": ["check limpo (--staged ou repo)", "testes reais e revisao independente/sandbox", "publicacao sem force-push"],
     "enxugar": [
         "comparacao antes/depois", "contraprova de comportamento preservado", "revisao cetica",
         "ao otimizar o fluxo, custo por entrega aceita e qualidade por etapa",
@@ -585,7 +585,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_proof = sub.add_parser(
         "proof",
-        help="Executa, inspeciona ou verifica provas funcionais (inspect|run|verify).",
+        help="Utilitario experimental/opcional (inspect|run|verify); nao e portao de entrega.",
         add_help=False,
     )
     p_proof.add_argument("proof_args", nargs=argparse.REMAINDER)
